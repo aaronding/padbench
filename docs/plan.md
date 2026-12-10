@@ -6025,7 +6025,11 @@ tester never asks for it.
   often its provider's nearest, and one behind a relay or a VPN, as Safari's through iCloud Private
   Relay or Firefox's through Mozilla's, is the relay's, which the network's name gives away. A pad
   that comes back, or a second one of its kind, is not sent again in that page load; the same pad
-  through the other source is. Cloudflare counts a sender's posts by their address for a minute,
+  through the other source is. A post that did not arrive, the request failing, as offline, or the
+  Worker answering that it failed, with a status from 500, is sent again the next time its kind is
+  seen, as when the pad comes back, half a minute later at the soonest and three times in all; any
+  other answer is final, the Worker's count of too many posts among them. Cloudflare counts a
+  sender's posts by their address for a minute,
   twenty at most, as it counts feedback. `just seen` groups the rows into the devices that sent
   them, a device being the network its address is in, an IPv4 address or an IPv6 /64, which a home
   keeps while its devices' own addresses change, with the same browser and system: so one person

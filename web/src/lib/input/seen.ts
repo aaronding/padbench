@@ -126,6 +126,16 @@ export interface Reporter {
   flush(): void;
 }
 
+/** How often a kind is posted in a page load, where its posts keep failing, and how long after a
+ * failed one the next waits: a headset is seen again twice a second (ui/others.svelte.ts), and a
+ * Worker that is failing is not to be asked that often. */
+const ATTEMPTS = 3;
+const RETRY_AFTER_MS = 30_000;
+
+/** What posts a report: `false`, or a promise of it, says it did not arrive and may be tried
+ * again; anything else, that it is done with. */
+export type Post = (report: Report) => unknown;
+
 /** What sends each kind of controller once a page load, by `post`, with `referrer`, the site that
  * led to padbench: a pad that comes back, or a second pad of the same kind, is not sent again, nor
  * one whose controls a map names after it was sent, but the same pad read through another source
@@ -133,21 +143,33 @@ export interface Reporter {
  * and the later parts, which bring SDL_GameControllerDB's mapping and the guess, come after the
  * page does and a pad may come before them: it goes as the map names it once one does, as numbered
  * once all has loaded and none did, and as it stands when `flush` is called, as the page is hidden
- * or left. */
-export function reporter(referrer: string | null, post: (report: Report) => void = send): Reporter {
+ * or left. A kind whose post did not arrive is sent again the next time it is seen, as when the pad
+ * comes back, once RETRY_AFTER_MS has passed by `now`, and ATTEMPTS times at most. */
+export function reporter(
+  referrer: string | null,
+  post: Post = send,
+  now: () => number = Date.now
+): Reporter {
   const sent = new Set<string>();
   const held = new Map<string, Seen>();
+  /** The kinds whose posts failed: how many did, and when the next may go. */
+  const failed = new Map<string, { count: number; next: number }>();
   const go = (kind: string, seen: Seen) => {
     held.delete(kind);
     sent.add(kind);
-    post({ ...seen, referrer });
+    void Promise.resolve(post({ ...seen, referrer })).then((arrived) => {
+      if (arrived !== false) return;
+      const count = (failed.get(kind)?.count ?? 0) + 1;
+      failed.set(kind, { count, next: now() + RETRY_AFTER_MS });
+      if (count < ATTEMPTS) sent.delete(kind);
+    });
   };
   const report = (of: DeviceInfo | Seen, settled = true, declared?: Declared) => {
     const seen = 'id' in of ? seenOf(of, declared) : of;
     if (!seen) return;
     const { source, ids, name, xinput } = seen;
     const kind = JSON.stringify({ source, ids, name, xinput });
-    if (sent.has(kind)) return;
+    if (sent.has(kind) || (failed.get(kind)?.next ?? 0) > now()) return;
     if (seen.named === 'none' && !settled) held.set(kind, seen);
     else go(kind, seen);
   };
@@ -159,12 +181,18 @@ export function reporter(referrer: string | null, post: (report: Report) => void
 }
 
 /** Posts it to padbench.com, the page's own origin, kept alive past the page, so one sent as the
- * page is left still goes. Nothing on the page waits for it, or changes whether it went. */
-function send(report: Report): void {
-  fetch('/api/seen', {
+ * page is left still goes, and says whether it arrived: not where the request failed, as offline,
+ * or the Worker answered that it had (a status from 500). Any other answer is final: the Worker
+ * turning it down, or having counted too many from this address in a minute (429), which sending
+ * again would only add to. Nothing on the page waits for it. */
+function send(report: Report): Promise<boolean> {
+  return fetch('/api/seen', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(report),
     keepalive: true
-  }).catch(() => {});
+  }).then(
+    (response) => response.status < 500,
+    () => false
+  );
 }

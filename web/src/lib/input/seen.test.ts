@@ -269,6 +269,84 @@ describe('reporter', () => {
     expect(posted).toEqual([{ ...headset, referrer: null }]);
   });
 
+  it('sends a kind again when it is next seen, where its post did not arrive', async () => {
+    const posted: Report[] = [];
+    let arrives = false;
+    let t = 0;
+    const report = reporter(
+      null,
+      (sent) => {
+        posted.push(sent);
+        return Promise.resolve(arrives);
+      },
+      () => t
+    );
+    /** Lets the post's answer be taken. */
+    const answered = () => new Promise((resolve) => setTimeout(resolve));
+    report(DUALSENSE);
+    report(DUALSENSE);
+    expect(posted).toHaveLength(1);
+    await answered();
+    // Seen again too soon, as a headset is twice a second, then once the wait has passed.
+    t = 29_000;
+    report(DUALSENSE);
+    expect(posted).toHaveLength(1);
+    t = 30_000;
+    report(DUALSENSE);
+    expect(posted).toHaveLength(2);
+    await answered();
+    // The third is the last, whether or not it arrives.
+    t = 60_000;
+    report(DUALSENSE);
+    await answered();
+    t = 600_000;
+    report(DUALSENSE);
+    expect(posted).toHaveLength(3);
+
+    // One that arrives is sent no more.
+    arrives = true;
+    report(XINPUT);
+    await answered();
+    t = 900_000;
+    report(XINPUT);
+    expect(posted).toHaveLength(4);
+  });
+
+  it('takes a failed request or a failing Worker as not arrived, and any other answer as final', async () => {
+    const answers: (number | 'offline')[] = ['offline', 503, 429, 400, 204];
+    const fetch = vi.fn(() => {
+      const answer = answers.shift();
+      return answer === 'offline' || answer === undefined
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve({ status: answer });
+    });
+    vi.stubGlobal('fetch', fetch);
+    let t = 0;
+    const report = reporter(null, undefined, () => t);
+    const pad = (n: number) => ({ ...DUALSENSE, name: `Pad ${n}` });
+    const again = async (n: number) => {
+      report(pad(n));
+      await new Promise((resolve) => setTimeout(resolve));
+      t += 30_000;
+      report(pad(n));
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+    // Offline, then a 503: sent again, which a 429 answers, and that is final.
+    await again(0);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    t += 30_000;
+    report(pad(0));
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(fetch).toHaveBeenCalledTimes(3);
+    t += 30_000;
+    report(pad(0));
+    expect(fetch).toHaveBeenCalledTimes(3);
+    // A 400 and a 204 are each final.
+    await again(1);
+    await again(2);
+    expect(fetch).toHaveBeenCalledTimes(5);
+  });
+
   it('posts it to padbench.com as JSON, and lets a failure pass', async () => {
     const fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
     vi.stubGlobal('fetch', fetch);
