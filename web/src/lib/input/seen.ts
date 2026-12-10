@@ -91,9 +91,15 @@ export function namedOf(info: DeviceInfo): Named {
   return hasNumbered(info) ? 'none' : 'source';
 }
 
+/** A pad's buttons and axes as its source declared them, before any map named them. */
+export type Declared = Pick<DeviceInfo, 'buttons' | 'axes'>;
+
 /** What is sent of a reading, or undefined for one that is not sent: the keyboard's, a
- * recording's, played back rather than read now, or the engine's, in the app. */
-export function seenOf(info: DeviceInfo): Seen | undefined {
+ * recording's, played back rather than read now, or the engine's, in the app. Its counts are its
+ * source's: the browser's through the Gamepad API, and through WebHID those of `declared`, the pad
+ * as its decoder declared it, since a map that names its controls makes two trigger buttons axes
+ * and leaves out a button that repeats another, so the reading itself lists other counts. */
+export function seenOf(info: DeviceInfo, declared: Declared = info): Seen | undefined {
   const { source, vendor, product } = info;
   if (source !== 'gamepad' && source !== 'webhid') return undefined;
   if (info.keyboard || info.recording !== undefined) return undefined;
@@ -104,18 +110,19 @@ export function seenOf(info: DeviceInfo): Seen | undefined {
     name: info.name?.slice(0, NAME_LIMIT) ?? null,
     xinput: reported?.xinput === true,
     mapping: reported?.mapping.slice(0, MAPPING_LIMIT) ?? null,
-    buttons: reported?.buttons ?? info.buttons.length,
-    axes: reported?.axes ?? info.axes.length,
+    buttons: reported?.buttons ?? declared.buttons.length,
+    axes: reported?.axes ?? declared.axes.length,
     named: namedOf(info)
   };
 }
 
 /** What `reporter` gives: takes a reading, or what to send as it is, as a later part gives it of a
  * device set aside as no controller (ui/others.svelte.ts). `settled` says whether everything that
- * could name a pad's numbered controls has loaded, so one nothing names yet is not held back.
- * `flush` sends what is held back as it stands. */
+ * could name a pad's numbered controls has loaded, so one nothing names yet is not held back, and
+ * `declared` is a reading's pad as its source declared it, where a map has named its controls
+ * since (see `seenOf`). `flush` sends what is held back as it stands. */
 export interface Reporter {
-  (of: DeviceInfo | Seen, settled?: boolean): void;
+  (of: DeviceInfo | Seen, settled?: boolean, declared?: Declared): void;
   flush(): void;
 }
 
@@ -135,8 +142,8 @@ export function reporter(referrer: string | null, post: (report: Report) => void
     sent.add(kind);
     post({ ...seen, referrer });
   };
-  const report = (of: DeviceInfo | Seen, settled = true) => {
-    const seen = 'id' in of ? seenOf(of) : of;
+  const report = (of: DeviceInfo | Seen, settled = true, declared?: Declared) => {
+    const seen = 'id' in of ? seenOf(of, declared) : of;
     if (!seen) return;
     const { source, ids, name, xinput } = seen;
     const kind = JSON.stringify({ source, ids, name, xinput });

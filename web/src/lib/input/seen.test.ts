@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AxisInfo, ButtonInfo, DeviceInfo } from './contract';
+import { nameControls } from './control-map';
 import { REFERRER_KEY, arrival, hostOf, namedOf, reporter, seenOf, type Report } from './seen';
 
 // What the website tells padbench.com of the controllers it sees, for now (docs/plan.md,
@@ -104,6 +105,26 @@ describe('seenOf', () => {
     expect(seenOf({ ...WHEEL, named: 'record' })?.named).toBe('record');
   });
 
+  it("sends a WebHID pad's counts as its decoder declared them, whatever a map makes of them", () => {
+    // A generic pad of 12 buttons and 4 axes, whose map makes two buttons its triggers, axes, and
+    // leaves out one that repeats another.
+    const declared: DeviceInfo = {
+      ...DUALSENSE,
+      key: '0079:0006',
+      vendor: 0x0079,
+      product: 0x0006,
+      buttons: Array.from({ length: 12 }, (_, i) => ({ id: `button${i}` as const })),
+      axes: Array.from({ length: 4 }, (_, i) => axis(`axis${i}` as const, 0, 255))
+    };
+    const map = { map: { a: 'button0', left_trigger: 'button6', right_trigger: 'button7' } };
+    const naming = nameControls(declared, { ...map, repeats: ['button11'] })!;
+    const named: DeviceInfo = { ...declared, ...naming, named: 'ids' };
+    expect([named.buttons.length, named.axes.length]).toEqual([9, 6]);
+    expect(seenOf(named, declared)).toMatchObject({ buttons: 12, axes: 4, named: 'ids' });
+    // Through the Gamepad API the browser's own counts go, whichever is given.
+    expect(seenOf({ ...WHEEL, named: 'sdl' }, declared)).toMatchObject({ buttons: 20, axes: 6 });
+  });
+
   it('sends nothing else, not even what the browser said of the pad', () => {
     const seen = seenOf(XINPUT);
     expect(Object.keys(seen ?? {})).toEqual([
@@ -198,6 +219,16 @@ describe('reporter', () => {
     expect(posted.map(({ ids, named }) => `${ids} ${named}`)).toEqual([
       '054c:0ce6 source',
       '346e:0002 sdl'
+    ]);
+  });
+
+  it('sends a reading with the counts of the pad as its source declared it', () => {
+    const posted: Report[] = [];
+    const report = reporter(null, (sent) => posted.push(sent));
+    const declared = { ...DUALSENSE, key: '0079:0006', vendor: 0x0079, product: 0x0006 };
+    report({ ...declared, buttons: declared.buttons.slice(2), named: 'sdl' }, true, declared);
+    expect(posted.map(({ buttons, axes, named }) => [buttons, axes, named])).toEqual([
+      [17, 6, 'sdl']
     ]);
   });
 
