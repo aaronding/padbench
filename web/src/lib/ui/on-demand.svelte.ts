@@ -12,6 +12,9 @@ export function never<T>(): Promise<T> {
 export class OnDemand<T> {
   /** What was loaded, once it is in. */
   value: T | undefined = $state.raw();
+  /** Whether its latest load failed, until one is tried again: what waits for it knows it may
+   * never come this visit. */
+  failed = $state(false);
   readonly #import: () => Promise<T>;
   #loading: Promise<T> | undefined;
 
@@ -22,10 +25,13 @@ export class OnDemand<T> {
   /** Loads it, once. A load that failed is tried again at the next call, and its error goes,
    * never handled here, to the notice that says something went wrong. */
   load(): Promise<T> {
-    this.#loading ??= this.#import().then(
+    if (this.#loading) return this.#loading;
+    this.failed = false;
+    this.#loading = this.#import().then(
       (loaded) => (this.value = loaded),
       (error: unknown) => {
         this.#loading = undefined;
+        this.failed = true;
         throw error;
       }
     );

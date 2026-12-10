@@ -14,6 +14,11 @@ export function laterParts() {
   return later.value;
 }
 
+/** Whether the later parts failed to load, until they are asked for again. */
+export function laterFailed() {
+  return later.failed;
+}
+
 /** Loads the later parts, once; see OnDemand.load. */
 export function loadLater() {
   return later.load();

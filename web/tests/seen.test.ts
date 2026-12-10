@@ -184,6 +184,18 @@ test.describe('in Chrome on Linux', () => {
       .poll(() => sent.map(({ body }) => (body as { named: unknown }).named))
       .toEqual(['none']);
   });
+  // Help has no tester, so nothing loads there that would name the pad, and nothing is waited for.
+  test('padbench.com sends a pad nothing names from Help, where no tester loads what could name it', async ({
+    page,
+    baseURL
+  }) => {
+    const sent = await asPadbench(page, baseURL);
+    await numberedPad(page, 'Some Pad (Vendor: 1234 Product: abcd)');
+    await page.goto('https://padbench.com/help');
+    await expect
+      .poll(() => sent.map(({ body }) => (body as { named: unknown }).named))
+      .toEqual(['none']);
+  });
 });
 
 test.describe('in Chrome on Windows', () => {

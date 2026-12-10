@@ -29,7 +29,7 @@
   import Dialogs from '../dialogs/Dialogs.svelte';
   import { focusHeading, headingId } from '../headings';
   import { KeyboardMode, setKeyboardMode } from '../keyboard-mode.svelte';
-  import { laterParts, loadLaterAfterPaint } from '../later.svelte';
+  import { laterFailed, laterParts, loadLaterAfterPaint } from '../later.svelte';
   import { PadNames, setPadNames } from '../pad-names.svelte';
   import { PadWrites, setPadWrites } from '../pad-writes.svelte';
   import DetailsPanel from './DetailsPanel.svelte';
@@ -85,11 +85,19 @@
       (info, rest, live) =>
         names.resolve(screen, info, recorded.map) ?? guesses?.name(screen, info, rest, live)
     );
-    // Once the models are read, or failed to be, and the later parts are in, nothing more that
-    // loads can name a pad.
-    if (guesses && (screen.models !== undefined || screen.modelsFailed)) {
-      controllers.namingSettled = true;
-    }
+  });
+
+  // Until the models are read and the later parts are in, or either has failed, what loads may
+  // yet name a pad nothing names, which padbench.com is told of only then (input/seen.ts): after
+  // the naming above, so a pad goes as they name it. Once the screen is gone, as when Help opens
+  // before they are in, nothing more will.
+  $effect(() => {
+    const models = screen.models !== undefined || screen.modelsFailed;
+    const later = laterParts() !== undefined || laterFailed();
+    controllers.namingPending = !(models && later);
+    return () => {
+      controllers.namingPending = false;
+    };
   });
 
   // The choice follows the controllers as they come and go, and a pad from one source to the
