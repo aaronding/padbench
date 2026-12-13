@@ -55,7 +55,9 @@ public sealed class SwitchProTests
             if (entry["motion"] is JsonArray motionExpected)
             {
                 long[] motion = new long[6];
-                format.Extras!.Read(data, [], motion, out long level, out BatteryStatus status);
+                long level = 0;
+                BatteryStatus status = BatteryStatus.Unknown;
+                format.Extras!.Read(data, [], motion, ref level, ref status);
                 if (string.Join(",", motion) != string.Join(",", motionExpected.Select(m => m!.GetValue<long>())))
                 {
                     problems.Add($"{about}: motion {string.Join(",", motion)}.");

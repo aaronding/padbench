@@ -248,7 +248,7 @@ public static class SwitchPro
 
         public BatteryInfo? Battery { get; } = new() { Raw = $"[{BatteryAt}]", Max = 4 };
 
-        public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, out long level, out BatteryStatus status)
+        public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, ref long level, ref BatteryStatus status)
         {
             ReadOnlySpan<byte> sample = data.Slice(LatestSample, 12);
             motion[0] = -Value(sample, 4);

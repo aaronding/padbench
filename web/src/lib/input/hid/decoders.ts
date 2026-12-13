@@ -10,6 +10,7 @@ import { DUALSHOCK_4_MODEL, DUALSHOCK_4_SECOND_MODEL } from './dualshock4';
 import type { PadModel } from './formats';
 import { genericModel } from './generic';
 import { SWITCH_2_PRO_MODEL } from './switch2pro';
+import { STEAM_CONTROLLER_MODELS } from './steam';
 import { NINTENDO, SWITCH_PRO_MODEL } from './switchpro';
 import type { HIDDevice, HIDDeviceFilter } from './webhid-types';
 
@@ -18,7 +19,8 @@ export const DECODED: readonly PadModel[] = [
   DUALSHOCK_4_MODEL,
   DUALSHOCK_4_SECOND_MODEL,
   SWITCH_PRO_MODEL,
-  SWITCH_2_PRO_MODEL
+  SWITCH_2_PRO_MODEL,
+  ...STEAM_CONTROLLER_MODELS
 ];
 
 /** The model decoder for a pad's ids, where padbench has one. */

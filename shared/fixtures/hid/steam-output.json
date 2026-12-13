@@ -1,0 +1,159 @@
+{
+  "about": "The Steam Controller's link, from SDL's SDL_hidapi_steam_triton.c and steam/controller_structs.h: the feature report that turns its mouse and keyboard off, Vibrate's motors as SDL takes them, and the link's writes of both.",
+  "setting": "01870309",
+  "motors": [
+    {
+      "level": 0,
+      "bytes": "0000"
+    },
+    {
+      "level": 1,
+      "bytes": "0101"
+    },
+    {
+      "level": 128,
+      "bytes": "8080"
+    },
+    {
+      "level": 204,
+      "bytes": "cccc"
+    },
+    {
+      "level": 255,
+      "bytes": "ffff"
+    }
+  ],
+  "plays": [
+    {
+      "about": "Opened, it turns the pad's mouse and keyboard off at once, and again every 3 seconds.",
+      "asks": [
+        {
+          "t": 1000000
+        }
+      ],
+      "until": 7500000,
+      "writes": [
+        [1000000, "feature", "01870309"],
+        [4000000, "feature", "01870309"],
+        [7000000, "feature", "01870309"]
+      ]
+    },
+    {
+      "about": "Vibrate's left motor at 0.8 for 100 ms: written at once, again every 40 ms while it plays, and its rest twice to stop it.",
+      "asks": [
+        {
+          "t": 1000000
+        },
+        {
+          "t": 1010000,
+          "rumble": [204, 0]
+        },
+        {
+          "t": 1110000,
+          "rumble": [0, 0]
+        }
+      ],
+      "until": 1300000,
+      "writes": [
+        [1000000, "feature", "01870309"],
+        [1010000, "output", "80000000cccc"],
+        [1050000, "output", "80000000cccc"],
+        [1090000, "output", "80000000cccc"],
+        [1110000, "output", "80"],
+        [1150000, "output", "80"]
+      ]
+    },
+    {
+      "about": "A change while it plays is written at once, and its refresh 40 ms after it.",
+      "asks": [
+        {
+          "t": 1000000
+        },
+        {
+          "t": 1100000,
+          "rumble": [255, 0]
+        },
+        {
+          "t": 1120000,
+          "rumble": [0, 255]
+        },
+        {
+          "t": 1200000,
+          "rumble": [0, 0]
+        }
+      ],
+      "until": 1300000,
+      "writes": [
+        [1000000, "feature", "01870309"],
+        [1100000, "output", "80000000ffff"],
+        [1120000, "output", "80000000000000ffff"],
+        [1160000, "output", "80000000000000ffff"],
+        [1200000, "output", "80"],
+        [1240000, "output", "80"]
+      ]
+    },
+    {
+      "about": "The setting falls due while a rumble plays, and goes first.",
+      "asks": [
+        {
+          "t": 1000000
+        },
+        {
+          "t": 3980000,
+          "rumble": [204, 204]
+        },
+        {
+          "t": 4100000,
+          "rumble": [0, 0]
+        }
+      ],
+      "until": 4200000,
+      "writes": [
+        [1000000, "feature", "01870309"],
+        [3980000, "output", "80000000cccc00cccc"],
+        [4000000, "feature", "01870309"],
+        [4020000, "output", "80000000cccc00cccc"],
+        [4060000, "output", "80000000cccc00cccc"],
+        [4100000, "output", "80"],
+        [4140000, "output", "80"]
+      ]
+    },
+    {
+      "about": "Putting back what was set stops a rumble going on, and the setting is written no more.",
+      "asks": [
+        {
+          "t": 1000000
+        },
+        {
+          "t": 1500000,
+          "rumble": [255, 255]
+        },
+        {
+          "t": 1520000,
+          "putBack": true
+        }
+      ],
+      "until": 8000000,
+      "writes": [
+        [1000000, "feature", "01870309"],
+        [1500000, "output", "80000000ffff00ffff"],
+        [1520000, "output", "80"],
+        [1560000, "output", "80"]
+      ]
+    },
+    {
+      "about": "Putting back with nothing playing writes nothing more.",
+      "asks": [
+        {
+          "t": 1000000
+        },
+        {
+          "t": 2000000,
+          "putBack": true
+        }
+      ],
+      "until": 8000000,
+      "writes": [[1000000, "feature", "01870309"]]
+    }
+  ]
+}

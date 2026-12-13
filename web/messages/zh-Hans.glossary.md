@@ -12,6 +12,8 @@ message's wording here is made there too.
   - **ST-DS4, ST-XB, ST-NS:** Valve's Simplified Chinese strings for Steam's controller settings,
     at [SteamDatabase/SteamTracking@27d30dd](https://github.com/SteamDatabase/SteamTracking/tree/27d30dd4ada79f949c7041334d629ab06483d799/ClientExtracted/controller_base/localization):
     `dualshock_4_schinese.txt`, `xbox_one_schinese.txt` and `switch_controller_schinese.txt`.
+  - **ST-SC:** the same commit's strings for Steam's own controllers, the Steam Deck's among them,
+    `steam_controller_schinese.txt`.
   - **ST-UI, ST-SH:** the same commit's Steam client strings, `steamui/localization/steamui_schinese.json`
     and `shared_schinese.json`.
   - **GP:** GP2040-CE's web configurator in zh-CN,
@@ -66,6 +68,7 @@ The makers' pages most often cited:
 | Create, Options, Mute                               | 创建, 选项, 静音                     | S Sony「创建键」「选项键」「静音键」; F ST-DS4                                                                         |                                                                                                                                                           |
 | View, Menu, Share (Xbox)                            | 视图, 菜单, 共享                     | S Microsoft「视图和菜单按钮」; S xbox.com「共享按键」                                                                  | Steam says 分享                                                                                                                                           |
 | Home, Capture (Nintendo)                            | 主页, 截图                           | S Tencent「主页键」「截图键」; F ST-NS「截图键」                                                                       |                                                                                                                                                           |
+| Steam, Quick Access, trackpads (Steam)              | Steam, 快捷访问, 左触控板, 右触控板  | F ST-UI「这是快捷访问键。」; F ST-SC「左触控板点击」                                                                   | Steam's 触控板 for its trackpads, apart from a Sony pad's 触摸板; the back buttons stay as Steam names them, L4, L5, R4 and R5                            |
 | vibration, rumble                                   | 振动                                 | S PlayStation settings「振动强度」; S Microsoft「4 个振动电机」; F ST-UI「振动」                                       | Not 震动, which the DS4 manual and players also write                                                                                                     |
 | motor                                               | 马达                                 | U                                                                                                                      | 电机 is Microsoft's developer docs'; 马达 is the products' and players'                                                                                   |
 | linear actuator                                     | 线性马达                             | U                                                                                                                      | The word Chinese reviews use for the DualSense's and the Switch's actuators                                                                               |

@@ -57,7 +57,9 @@ public sealed class DualSenseTests
         IReportExtras extras = format.Extras!;
         var touch = new long[extras.Touch!.Contacts * 3];
         var motion = new long[7];
-        extras.Read(data, touch, motion, out long level, out BatteryStatus status);
+        long level = 0;
+        BatteryStatus status = BatteryStatus.Unknown;
+        extras.Read(data, touch, motion, ref level, ref status);
         return new JsonObject
         {
             ["touch"] = new JsonArray([.. touch.Select(v => JsonValue.Create(v))]),

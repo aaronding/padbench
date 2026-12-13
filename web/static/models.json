@@ -1557,8 +1557,9 @@
     "sony-dualsense-edge": {"brand":"Sony","name":"DualSense Edge","layout":"pad","labels":"playstation","family":"ps5","extras":["misc1","touchpad","left_paddle1","right_paddle1","left_paddle2","right_paddle2"],"ids":[{"id":"054c:0df2","bus":"usb"},{"id":"054c:0df2","bus":"bluetooth"}],"names":["^(Sony Interactive Entertainment )?DualSense Edge Wireless Controller$"]},
     "sony-dualshock-3": {"brand":"Sony","name":"DualShock 3","layout":"pad","labels":"playstation","family":"ps3","ids":[{"id":"054c:0268","bus":"usb"},{"id":"054c:0268","bus":"bluetooth"}],"names":["^(Sony )?PLAYSTATION\\(R\\)3 Controller$"]},
     "sony-dualshock-4": {"brand":"Sony","name":"DualShock 4","layout":"pad","labels":"playstation","family":"ps4","extras":["touchpad"],"ids":[{"id":"054c:05c4","bus":"usb"},{"id":"054c:05c4","bus":"bluetooth"},{"id":"054c:09cc","bus":"usb"},{"id":"054c:09cc","bus":"bluetooth"},{"id":"054c:0ba0","bus":"dongle"}],"names":["^(Sony (Computer|Interactive) Entertainment )?Wireless Controller$","^DUALSHOCK 4 Wireless Controller$","^(Sony Interactive Entertainment )?DUALSHOCK®4 USB Wireless Adaptor$"]},
+    "valve-steam-controller": {"brand":"Valve","name":"Steam Controller","layout":"pad","labels":"xbox","family":"steam","extras":["misc1","touchpad","misc2","left_paddle1","right_paddle1","left_paddle2","right_paddle2"],"ids":[{"id":"28de:1302","bus":"usb"},{"id":"28de:1303","bus":"bluetooth"},{"id":"28de:1304","bus":"dongle"},{"id":"28de:1305","bus":"dongle"}]},
     "victrix-pro-fs": {"brand":"Victrix","name":"Pro FS","layout":"arcade","labels":"playstation","extras":["touchpad"],"ids":[{"id":"0e6f:0203","mode":"ps4","bus":"usb"},{"id":"0e6f:0207","mode":"ps4","bus":"usb"},{"id":"0e6f:020a","mode":"ps4","bus":"usb"},{"id":"0e6f:0209","mode":"ps5","bus":"usb"}]},
     "victrix-pro-fs-xbox-one": {"brand":"Victrix","name":"Pro FS for Xbox One","layout":"arcade","labels":"xbox","family":"xbox-one","ids":[{"id":"0e6f:0205","bus":"usb"}]}
   },
-  "records": "758861601768c7c9353290d32af1d6d72b0a58f1b8f01be66e2a660f58d108cc"
+  "records": "2242dc97d7f04e4e1d427ce26d31ec2d68d35e9db089572945adc13c6622941b"
 }

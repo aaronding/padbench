@@ -15,6 +15,9 @@ too. Help's articles are not translated yet, and show in Simplified Chinese.
   - **ST-DS4, ST-XB, ST-NS:** Valve's Traditional Chinese strings for Steam's controller settings,
     at [SteamDatabase/SteamTracking@27d30dd](https://github.com/SteamDatabase/SteamTracking/tree/27d30dd4ada79f949c7041334d629ab06483d799/ClientExtracted/controller_base/localization):
     `dualshock_4_tchinese.txt`, `xbox_one_tchinese.txt` and `switch_controller_tchinese.txt`.
+  - **ST-SC:** the same commit's strings for Steam's own controllers, the Steam Deck's among them,
+    `steam_controller_tchinese.txt`.
+  - **ST-UI:** the same commit's Steam client strings, `steamui/localization/steamui_tchinese.json`.
 - **U (unconfirmed):** the word as Taiwan's makers' sites and players write it, not fetched from
   this machine, so it wants a look; the reason for the choice is given where it is not plain.
 
@@ -55,6 +58,7 @@ too. Help's articles are not translated yet, and show in Simplified Chinese.
 | Create, Options, Mute                               | 建立, 選項, 靜音                     | F ST-DS4「靜音按鈕」     | Steam says 創建; Sony Taiwan says 建立                                                                                                               |
 | View, Menu, Share (Xbox)                            | 檢視, 功能表, 分享                   | F ST-XB「分享按鈕」      | Microsoft Taiwan's words                                                                                                                             |
 | Home, Capture (Nintendo)                            | HOME, 擷取                           | U                        | Nintendo Taiwan's words                                                                                                                              |
+| Steam, Quick Access, trackpads (Steam)              | Steam, 快捷選單, 左觸控板, 右觸控板  | F ST-SC, ST-UI           | ST-SC「左觸控板點擊」, ST-UI「這是快捷選單鍵」; the back buttons stay L4, L5, R4 and R5                                                              |
 | vibration, rumble                                   | 震動                                 | U                        | Taiwan writes 震動 where the Simplified text writes 振动                                                                                             |
 | motor                                               | 馬達                                 | U                        |                                                                                                                                                      |
 | linear actuator                                     | 線性馬達                             | U                        |                                                                                                                                                      |

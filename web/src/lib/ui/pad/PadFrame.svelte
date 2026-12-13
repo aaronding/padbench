@@ -99,9 +99,9 @@
       --ring-glow: var(--switch-home-glow);
     }
 
-    /* An Elite's profile lights, unlit, in the deep shade of the shell a Switch Pro Controller's
-       unlit player lights take. */
-    .pad-drawing[data-skin='xbox-elite-2'] {
+    /* An Elite's profile lights and a Steam Controller's status light, unlit, in the deep shade of
+       the shell a Switch Pro Controller's unlit player lights take. */
+    .pad-drawing:is([data-skin='xbox-elite-2'], [data-skin='steam-controller']) {
       --player-off: color-mix(in oklab, var(--body), var(--edge) 55%);
     }
 
@@ -112,7 +112,8 @@
     }
 
     /* Where a shell's parts meet: the DualSense's, a Switch Pro Controller's grips and face, an
-       Xbox pad's face under its guide button, and an Elite's rubber grips. */
+       Xbox pad's face under its guide button, an Elite's rubber grips, and the tray a Steam
+       Controller's trackpads lie in. */
     .pad-drawing :global(.seam) {
       fill: none;
       stroke: var(--edge);
@@ -141,7 +142,7 @@
       filter: drop-shadow(0 0 2.5px var(--light-on));
     }
 
-    .pad-drawing :global(:is(.player, .profile)) {
+    .pad-drawing :global(:is(.player, .profile, .lamp)) {
       fill: var(--player-off);
     }
 
@@ -506,7 +507,7 @@
         --ring-off: Canvas;
       }
 
-      .pad-drawing[data-skin='xbox-elite-2'] {
+      .pad-drawing:is([data-skin='xbox-elite-2'], [data-skin='steam-controller']) {
         --player-off: Canvas;
       }
 
@@ -519,7 +520,7 @@
          it is lit, and then filled, with a dashed ring round it while it flashes. The ring round
          Home is a dashed outline while unknown, a thin solid one unlit, a heavier one dim, and
          filled bright. */
-      .pad-drawing :global(:is(.light, .player, .ring, .profile)) {
+      .pad-drawing :global(:is(.light, .player, .ring, .profile, .lamp)) {
         stroke: CanvasText;
       }
 

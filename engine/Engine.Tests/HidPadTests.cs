@@ -693,6 +693,68 @@ public sealed class HidPadTests
         Assert.IsFalse(_output.Take().OfType<BatchMessage>().Any());
     }
 
+    /// <summary>A Steam Controller's battery report, which comes before its state: nothing yet says
+    /// a finger is on either trackpad, so the pad is declared with none down, and its state, with a
+    /// finger on the left trackpad, then reads as it comes.</summary>
+    [TestMethod]
+    public void APadDeclaredFromAReportThatCarriesNoTouchHasNoFingerDown()
+    {
+        HidPad pad = SteamUsb();
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, Steam.Battery, Padded(SteamTests.BatteryReport(1, 64)));
+        DeviceMessage device = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual((2, 2), (device.Touch!.Contacts, device.Touch.Surfaces));
+        Assert.AreEqual("-1,0,0,-1,0,0", string.Join(",", device.State.Touch!));
+        Assert.AreEqual(new BatteryState { Level = 64, Status = BatteryStatus.Discharging }, device.State.Battery);
+        Assert.AreEqual(
+            "touch Read motion Read battery Read rumble Write",
+            $"touch {device.Caps.Touch} motion {device.Caps.Motion} battery {device.Caps.Battery} rumble {device.Caps.Rumble}");
+
+        _clock.Now = 1004;
+        pad.Take(_session, _clock.Now, Steam.State, SteamTests.StateReport(buttons: SteamTests.LeftTouch, pads: [-32768, 32767, 0, 0, 0, 0]));
+        _clock.Now += EngineSession.BatchIntervalUs;
+        _session.Tick();
+        BatchMessage batch = _output.Take().OfType<BatchMessage>().Single();
+        Assert.AreEqual("[1004,0,0,0,-1,32768,32767]", string.Join(" ", batch.C!.Select(row => $"[{string.Join(",", row)}]")));
+        Assert.IsNull(batch.P);
+    }
+
+    /// <summary>A Steam Controller's state first: its battery, which report 0x43 carries, is not
+    /// known, rather than empty and discharging, until that comes.</summary>
+    [TestMethod]
+    public void APadDeclaredFromAReportThatCarriesNoBatteryHasItsBatteryUnknown()
+    {
+        HidPad pad = SteamUsb();
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, Steam.State, SteamTests.StateReport());
+        DeviceMessage device = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual(new BatteryState { Level = 0, Status = BatteryStatus.Unknown }, device.State.Battery);
+
+        _clock.Now = 1004;
+        pad.Take(_session, _clock.Now, Steam.Battery, Padded(SteamTests.BatteryReport(2, 30)));
+        _clock.Now += EngineSession.BatchIntervalUs;
+        _session.Tick();
+        BatchMessage batch = _output.Take().OfType<BatchMessage>().Single();
+        Assert.AreEqual(new BatteryReading { T = 1004, Level = 30, Status = BatteryStatus.Charging }, batch.P);
+        Assert.AreEqual(device.Id, batch.Id);
+    }
+
+    /// <summary>A Steam Controller over USB, its vendor-defined collection declaring its state and
+    /// battery reports and its rumble, as Windows gives them.</summary>
+    private static HidPad SteamUsb() => new(
+        Steam.Models[0],
+        "Steam Controller",
+        new HidDescription
+        {
+            ProductName = "Steam Controller",
+            Collections = [new HidTopLevel { UsagePage = 0xff00, Usage = 1, InputReports = [[0x42, 45], [0x43, 45]] }],
+        },
+        new Dictionary<byte, int> { [0x80] = 9 });
+
+    /// <summary>A report padded to the length of the longest, as Windows reads every input report
+    /// of the Steam Controller's collection.</summary>
+    private static byte[] Padded(byte[] report) => [.. report, .. new byte[45 - report.Length]];
+
     /// <summary>A Switch Pro Controller over USB whose link is <paramref name="link"/>.</summary>
     private static HidPad Linked(FakeLink link) => new(
         SwitchPro.Model with { Link = (_, _) => link },

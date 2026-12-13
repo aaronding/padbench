@@ -1,0 +1,22 @@
+{
+  "brand": "Valve",
+  "name": "Steam Controller",
+  "layout": "pad",
+  "labels": "xbox",
+  "family": "steam",
+  "extras": [
+    "misc1",
+    "touchpad",
+    "misc2",
+    "left_paddle1",
+    "right_paddle1",
+    "left_paddle2",
+    "right_paddle2"
+  ],
+  "ids": [
+    { "id": "28de:1302", "bus": "usb" },
+    { "id": "28de:1303", "bus": "bluetooth" },
+    { "id": "28de:1304", "bus": "dongle" },
+    { "id": "28de:1305", "bus": "dongle" }
+  ]
+}

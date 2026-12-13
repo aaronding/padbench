@@ -59,7 +59,9 @@ public sealed class DualShock4Tests
     {
         var touch = new long[6];
         var motion = new long[7];
-        format.Extras!.Read(data, touch, motion, out long level, out BatteryStatus status);
+        long level = 0;
+        BatteryStatus status = BatteryStatus.Unknown;
+        format.Extras!.Read(data, touch, motion, ref level, ref status);
         return (touch, motion, level, status);
     }
 

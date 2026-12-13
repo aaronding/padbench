@@ -115,6 +115,11 @@ internal static partial class HidNative
     [LibraryImport("hid.dll")]
     public static unsafe partial byte HidD_GetFeature(SafeFileHandle device, void* buffer, uint length);
 
+    /// <summary>Writes the feature report whose id is in the buffer's first byte, which Windows
+    /// wants the device's whole feature report length.</summary>
+    [LibraryImport("hid.dll")]
+    public static unsafe partial byte HidD_SetFeature(SafeFileHandle device, void* buffer, uint length);
+
     [LibraryImport("hid.dll")]
     public static partial int HidP_GetCaps(nint preparsed, out Caps caps);
 

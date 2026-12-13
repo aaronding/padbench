@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { normalizeAxis, type DeviceInfo } from '$lib/input/contract';
+  import { normalizeAxis, type DeviceInfo, type TouchInfo } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import type { Family } from '$lib/model/models';
@@ -117,8 +117,9 @@
       | undefined;
     /** Where the direction reads in numpad notation. */
     readouts: { el: Element; digit: number }[];
-    /** The touchpad's fingers, where the drawing has a touchpad and the device reads touch. */
-    touch: Touch | undefined;
+    /** Each touch surface's fingers, where the drawing has the surface and the device reads
+     * touch: a touchpad's, or each trackpad's in turn. */
+    touch: Touch[];
   }
 
   /** A finger drawn on the touchpad: the contact it follows, where it is on the surface and so on
@@ -132,10 +133,10 @@
     path: { x: number; y: number; at: number }[];
   }
 
-  /** The touchpad's box in the drawing, how far it narrows towards the bottom, how much lower its
-   * top edge's ends are than its middle, the radius of its top corners and its bottom ones,
-   * between which its sides run straight, its drawn shape's outline, the touch surface's range,
-   * and its fingers. */
+  /** A touch surface's box in the drawing, how far it narrows towards the bottom, how much lower
+   * its top edge's ends are than its middle, the radius of its top corners and its bottom ones,
+   * between which its sides run straight, its drawn shape's outline, the surface's range, the
+   * first of the declared contacts it tracks, and its fingers. */
   interface Touch {
     x: number;
     y: number;
@@ -148,6 +149,7 @@
     outline: DOMPoint[] | undefined;
     rangeX: number;
     rangeY: number;
+    first: number;
     fingers: Finger[];
   }
 
@@ -156,10 +158,22 @@
   /** How many points along the touchpad's drawn shape stand for its outline. */
   const OUTLINE_POINTS = 240;
 
-  function touchOf(info: DeviceInfo): Touch | undefined {
-    const group = root.querySelector<SVGGElement>('[data-fingers]');
-    if (!group || !info.touch) return undefined;
+  /** The drawing's touch surfaces, as many as the device declares, each the group of fingers in
+   * the drawing's order and the shape of the control its data-fingers names, its touchpad's
+   * unless it names another, as a trackpad's click. */
+  function touchOf(info: DeviceInfo): Touch[] {
+    if (!info.touch) return [];
+    // The contacts are shared evenly between the surfaces, in order (TouchInfo).
+    const surfaces = info.touch.surfaces ?? 1;
+    const contacts = info.touch.contacts / surfaces;
+    const groups = [...root.querySelectorAll<SVGGElement>('[data-fingers]')].slice(0, surfaces);
+    return groups.map((group, k) => touchIn(group, info.touch!, k * contacts, contacts));
+  }
+
+  /** The surface `group` draws, whose fingers follow its `contacts` from `first`, a finger each. */
+  function touchIn(group: SVGGElement, info: TouchInfo, first: number, contacts: number): Touch {
     const n = (name: string) => Number(group.dataset[name]);
+    const control = group.dataset.fingers || 'touchpad';
     return {
       x: n('x'),
       y: n('y'),
@@ -169,17 +183,22 @@
       crown: n('crown') || 0,
       radius: n('radius') || 0,
       foot: n('foot') || 0,
-      outline: outlineOf(root.querySelector<SVGGeometryElement>('[data-control="touchpad"] .cap')),
-      rangeX: Math.max(1, info.touch.width - 1),
-      rangeY: Math.max(1, info.touch.height - 1),
-      fingers: [...group.querySelectorAll<SVGGElement>('[data-finger]')].map((el) => ({
-        el,
-        tip: el.querySelector('circle')!,
-        trail: el.querySelector('polyline')!,
-        id: -1,
-        at: undefined,
-        path: []
-      }))
+      outline: outlineOf(
+        root.querySelector<SVGGeometryElement>(`[data-control="${control}"] .cap`)
+      ),
+      rangeX: Math.max(1, info.width - 1),
+      rangeY: Math.max(1, info.height - 1),
+      first,
+      fingers: [...group.querySelectorAll<SVGGElement>('[data-finger]')]
+        .slice(0, contacts)
+        .map((el) => ({
+          el,
+          tip: el.querySelector('circle')!,
+          trail: el.querySelector('polyline')!,
+          id: -1,
+          at: undefined,
+          path: []
+        }))
     };
   }
 
@@ -232,9 +251,11 @@
     return [cx + (x - cx) * inner, cy + (y - cy) * inner];
   }
 
-  /** Moves the fingers to the contacts down now, `[id, x, y]` each, and trims their trails. */
+  /** Moves a surface's fingers to its contacts down now, `[id, x, y]` each among all the
+   * declared contacts', and trims their trails. */
   function drawFingers(touch: Touch, contacts: readonly number[] | undefined, now: number): void {
-    touch.fingers.forEach((finger, i) => {
+    touch.fingers.forEach((finger, f) => {
+      const i = touch.first + f;
       const id = contacts?.[i * 3] ?? -1;
       if (id < 0) {
         if (finger.id >= 0) {
@@ -379,7 +400,7 @@
         part.moved = moved;
         part.el.classList.toggle('moved', moved);
       }
-      if (parts.touch) drawFingers(parts.touch, controller.touch, now);
+      for (const touch of parts.touch) drawFingers(touch, controller.touch, now);
       const dpad = parts.dpad;
       if (!dpad) return;
       const up = pressed[dpad.up] === true;

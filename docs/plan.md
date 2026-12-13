@@ -1352,10 +1352,13 @@ same TypeScript objects directly.
   source reads them for that pad, and the line's state carries their latest values beside the
   axes', so a snapshot stays exact. Every value is a raw integer, as the pad sends it:
   - **Touch:** `touch` declares a touch surface: how many contacts it tracks at once (two on the
-    DualSense), and its width and height in raw units (1920 by 1080), from the top left. A touch
-    row in `c` is `[time, id, x, y]` for each contact in turn: `id` is the pad's own number for
-    the finger, which changes when a new finger lands, and −1 while no finger is on it, when its
-    `x` and `y` hold whatever the pad last sent. A row goes only when something in it changed.
+    DualSense), and its width and height in raw units (1920 by 1080), from the top left. A pad
+    with several surfaces of one size, as the Steam Controller's two trackpads, declares them
+    together, with `surfaces`, how many there are, its contacts shared between them in order, the
+    same number on each; absent, there is one. A touch row in `c` is `[time, id, x, y]` for each
+    contact in turn: `id` is the pad's own number for the finger, which changes when a new finger
+    lands, and −1 while no finger is on it, when its `x` and `y` hold whatever the pad last sent.
+    A row goes only when something in it changed.
   - **Motion:** `motion` declares the gyroscope and the accelerometer, signed 16-bit values as the
     pad sends them: their nominal full scale, the degrees a second and the g a raw 32768 stands for
     (2000 and 4 on the DualSense, so about 16.4 units per degree a second and 8192 per g); the
@@ -1556,18 +1559,19 @@ same TypeScript objects directly.
 - **Versions:** within a major version, lines only gain new message types and new optional fields,
   which an older UI skips. Anything else is a new major, including a new value in any closed list,
   such as a reason code or a control id. The UI and the engine ship together in the app, so that
-  costs nothing there. The protocol is at 0.11: the device line's axes gained `assumed` and
-  `calibrated`, which a UI that speaks 0.10 skips. At 0.10 the device line gained `triggerRumble`,
-  which a UI that speaks 0.9 skips, and the `rumble` command `leftTrigger` and `rightTrigger`, keys
-  an older engine rejects. At 0.9 the device line gained `colours`, `playerLights`, `home` and
-  `tones`, and the batch `l`, which a UI that speaks 0.8 skips; the `light` command's `home` and
-  `flashing` are keys an older engine rejects, and the `tone` command one it rejects as unknown. At
-  0.8 the device line gained `light`, `players` and `triggers`, and the `light` and `trigger`
-  commands are ones an older engine rejects as unknown. At 0.7 the items in `hid`'s collections
-  became a new optional field, which a UI that speaks 0.6 skips. At 0.6 the device line gained
-  `rumble`, and the `rumble` command, like `keyboard` at 0.5, is one an older engine rejects as
-  unknown. The keys a command may name are a closed list the engine reads, not one it writes, so a
-  key added later needs only an engine that knows it.
+  costs nothing there. The protocol is at 0.12: the device line's `touch` gained `surfaces`, which a
+  UI that speaks 0.11 skips, drawing every contact on its one surface. At 0.11 the device line's
+  axes gained `assumed` and `calibrated`, which a UI that speaks 0.10 skips. At 0.10 the device line
+  gained `triggerRumble`, which a UI that speaks 0.9 skips, and the `rumble` command `leftTrigger`
+  and `rightTrigger`, keys an older engine rejects. At 0.9 the device line gained `colours`,
+  `playerLights`, `home` and `tones`, and the batch `l`, which a UI that speaks 0.8 skips; the
+  `light` command's `home` and `flashing` are keys an older engine rejects, and the `tone` command
+  one it rejects as unknown. At 0.8 the device line gained `light`, `players` and `triggers`, and
+  the `light` and `trigger` commands are ones an older engine rejects as unknown. At 0.7 the items
+  in `hid`'s collections became a new optional field, which a UI that speaks 0.6 skips. At 0.6 the
+  device line gained `rumble`, and the `rumble` command, like `keyboard` at 0.5, is one an older
+  engine rejects as unknown. The keys a command may name are a closed list the engine reads, not one
+  it writes, so a key added later needs only an engine that knows it.
 
 ### Multi-mode boards
 
@@ -2613,6 +2617,51 @@ Windows and from Chrome:
   lights or Home ring, which a front view does not show or the pad lacks. **Its stage** is
   Nintendo's (see The stage), with its player lights and its rumble by strength.
 
+### The Steam Controller
+
+Valve's Steam Controller of 2026 is read through WebHID and the app's engine, which turn off the
+mouse and keyboard it acts as, decode its reports, its trackpads, motion and battery among them,
+and rumble it (below). None is on hand, so it is built against reports made from SDL's reading of
+it and checked with a player's pad. The first Steam Controller, of 2015, which Valve stopped making
+in 2019, is not read: nothing decodes or draws it, and its ids keep only the family SDL's list gives
+them. From SDL's `SDL_hidapi_steam_triton.c` (SDL calls the controller Triton) and the mapping
+`SDL_gamepad.c` gives it:
+
+- **What it presents:** `28de:1302` over USB and `28de:1303` over Bluetooth LE; through its
+  wireless dongle, the Puck, the dongle's own ids, `28de:1304` or `28de:1305` (SDL's Proteus and
+  Nereid dongles), on which SDL reads a controller through each of interfaces 2 to 5. SDL finds it
+  by these ids, not by a gamepad usage, and so do padbench's pickers and the engine, the pickers
+  listing it by product, as they list every pad padbench decodes. Whether a browser's Gamepad API
+  shows it at all, and as what, is for a test with one to find, as is what each browser reaches of
+  it over Bluetooth and through the Puck. Steam, while it runs, may take it over and show programs
+  a virtual pad of its own instead, `28de:11ff`, which is not the controller.
+- **It acts as a mouse and keyboard until told otherwise,** as Valve's pads do with nothing driving
+  them. SDL turns that off with a feature report that sets it, and sends it again every 3 seconds
+  while it reads the pad, since the pad turns it back on by itself when nothing does. WebHID's
+  reader and the engine do the same for as long as they read it, and nothing more as they close it,
+  so the pad goes back to being a mouse within seconds.
+- **Its reports** come about every 4 ms, though its descriptor asks for every millisecond (SDL's
+  note), and carry the face buttons, the d-pad, L and R, View and Menu, the Steam button and the
+  Quick Access button, the stick clicks, both triggers' travel, the four back buttons, L4, L5, R4
+  and R5, both trackpads, each its touch, its place and its click, the touch sensors in both sticks
+  and both grips, the motion sensors at 2000 degrees a second and 2 g full scale, and its battery
+  and whether it charges.
+- **Its controls** are named as SDL's mapping names them: the Quick Access button `misc1`, R4
+  `right_paddle1`, L4 `left_paddle1`, R5 `right_paddle2`, L5 `left_paddle2`, the left trackpad's
+  click `touchpad` and the right's `misc2`, each labelled as the pad prints it. The touch sensors
+  in its sticks and grips, which no control of the contract names, show in the Raw tab.
+- **Two touch surfaces:** its trackpads are declared together as two surfaces (see Engine
+  messages), one contact each, the left's then the right's, 65536 by 65536 from the top left, as
+  SDL places a finger. The pad numbers no fingers, so each contact's id is its own, 0 on the left
+  and 1 on the right, and −1 while no finger is on it.
+- **It is drawn as itself,** traced from Valve's front render of it at its published width (see
+  Controller drawings): each trackpad showing the fingers on it and lighting as it clicks, as the
+  DualSense's touchpad does, and the back buttons as tabs below the grips, as the Elite's paddles
+  are. Its record names it Valve's Steam Controller, a pad with Xbox's labels.
+- **No stage of its own:** Vibrate plays the vibration test through its rumble, through WebHID and
+  the engine, by SDL's command, sent again every 40 ms while a motor plays, since the pad stops a
+  motor it hears nothing about for about 50 ms.
+
 ### Light test
 
 A controller hardly ever reports what its lights show: the computer or the controller's own
@@ -3027,7 +3076,7 @@ more of the pad and of the player first than anything else here.
 
 | Platform | Backends | Planned |
 |---|---|---|
-| **Windows** | XInput for Xbox and XInput-mode pads (max 4, counts state changes only; the guide button through the undocumented `XInputGetStateEx`). HID reads through Windows' HID parser for Sony, Switch, DirectInput sticks and generic pads, with the true rate up to 8 kHz. GameInput, if testing shows it gives Xbox pads a true rate. Raw Input for keyboards. WASAPI for a DualSense's haptics over USB, played as sound on its audio. The Xbox pads' trigger motors through the output report of the HID interface Windows gives them, since XInput sets only the grips' | Built together with the web |
+| **Windows** | XInput for Xbox and XInput-mode pads (max 4, counts state changes only; the guide button through the undocumented `XInputGetStateEx`). HID reads through Windows' HID parser for Sony, Switch, Steam, DirectInput sticks and generic pads, with the true rate up to 8 kHz. GameInput, if testing shows it gives Xbox pads a true rate. Raw Input for keyboards. WASAPI for a DualSense's haptics over USB, played as sound on its audio. The Xbox pads' trigger motors through the output report of the HID interface Windows gives them, since XInput sets only the grips' | Built together with the web |
 | **macOS** | IOKit HID for raw reports. GameController for pads Apple's drivers own, such as wired Xbox (state snapshots only). Keyboards need Input Monitoring | Later |
 | **Linux** | evdev for kernel-driven pads and keyboards, with kernel timestamps. hidraw for raw reports, which needs a udev rule | Later |
 | **iOS, Android** | No app. The website covers them through the Gamepad API | — |
@@ -3050,8 +3099,11 @@ versioned by release date. It ships SDL builds for Windows, macOS, Linux, Androi
   worth a custom build pipeline now; it can be done later without touching our code. Unused parts
   are never started, so they cost essentially no memory.
 - **Read-only unless asked:** SDL's hints are set before `SDL_Init`: enhanced reports `auto`, player
-  and home LEDs off. Nothing writes to a pad unless the user asked for that write, but for the
-  handshake a Switch Pro Controller needs before it reports at all (see Nintendo's handshake).
+  and home LEDs off. Nothing writes to a pad unless the user asked for that write, but for what a
+  pad needs before it reports as a controller at all: the handshake a Switch Pro Controller needs
+  (see Nintendo's handshake), the setup a Switch 2 Pro Controller needs (see The Switch 2 Pro
+  Controller), and the setting that keeps a Steam Controller's mouse and keyboard off (see The
+  Steam Controller).
   Milestone 12 confirms with a USB capture that the engine sends nothing else to an idle pad.
 - **A GPU test,** if padbench ever has one, would not use SDL: the browser's WebGL or WebGPU runs
   the same test on the website and inside WebView2.
@@ -3274,8 +3326,9 @@ toggle while its card shows; the other segment and the tools are plain until poi
 reads as one group rather than a row of buttons. Then Layout, a button with its icon, whose tooltip
 names how the pad is drawn ("Pad · PlayStation"), opens the choices: each layout, a leverless
 board's two drawings as one (see Layout); the label sets are on the drawing itself (see The stage).
-A pad drawn as itself, a DualSense, a DualShock 4, a Switch Pro Controller or one of the three Xbox
-pads (see Controller drawings), has no Layout, since its drawing is the pad.
+A pad drawn as itself, a DualSense, a DualShock 4, a Switch Pro Controller, one of the three Xbox
+pads or the Steam Controller (see Controller drawings), has no Layout, since its drawing is the
+pad.
 
 Then Games, a button with an arcade stick's icon, which opens the tests the pad can take, each a
 game named by its game alone, beside an icon of its own, and each opening in a dialog of its own:
@@ -3694,8 +3747,9 @@ tooltips and for screen readers, so the bar stays small beside the pad's name.
     checks, the SOCD check and the fighting-game test, padbench has already; third-party pads, which
     take the stage of the family they present as, as the Tarantula Pro takes the PlayStation stage,
     while what they claim beyond it, such as an 8 kHz rate or Hall effect sticks, is what the tester
-    measures of any pad; and Valve's Steam Controller and the Steam Deck's own controls, with their
-    trackpads and haptics, which no record names yet.
+    measures of any pad; and Valve's Steam Controller, drawn as itself (see Controller drawings),
+    whose motors the vibration test plays (see The Steam Controller), and the Steam Deck's own
+    controls, which padbench reads later (see Later).
 - **Connection and battery,** together between the pad's shoulder buttons, L1 and R1 or LB and RB,
   centred above its top edge, like a phone's status bar (on a board, in its top left corner, level
   with its small buttons), wherever the source reports them: USB, Bluetooth or a dongle as its icon
@@ -4964,7 +5018,7 @@ Details:
   cards only they fill, and their tags. Card borders stay neutral, and links are underlined in the
   text's colour or the accent's. Neither colour is a setting.
 - **No logos or copied artwork,** in the drawings and the labels alike, as Controller drawings sets
-  out: real pads' shapes only in the seven pads drawn as themselves.
+  out: real pads' shapes only in the eight pads drawn as themselves.
 
 Starting set: **Default** and **High contrast**, which doubles as an accessibility feature.
 Default's dark mode is a blue-black ground (`#05060a`) with cyan (`#4df3ff`) and violet
@@ -4983,10 +5037,10 @@ The drawings are padbench's own, in one flat style with soft depth. A pad in the
 a pad is, its shoulder buttons and triggers standing behind its body; the boards keep straight edges
 and small cut corners on their rectangles, to match the sharp corners of the rest of the UI.
 Buttons, sticks and the lever's ball stay round, as the real parts are. They depend on nothing but
-the named controls, so they are built ahead of the rest of the tester (see Milestones). Seven pads
+the named controls, so they are built ahead of the rest of the tester (see Milestones). Eight pads
 are drawn as themselves instead, in their own shapes: the DualSense, the DualShock 4, the Switch Pro
-Controller, the Switch 2 Pro Controller, and three of Microsoft's, the Xbox One controller, the Xbox
-Wireless Controller of the Series X|S and the Elite Series 2 (below).
+Controller, the Switch 2 Pro Controller, three of Microsoft's, the Xbox One controller, the Xbox
+Wireless Controller of the Series X|S and the Elite Series 2, and Valve's Steam Controller (below).
 
 | Drawing | For | Shows |
 |---|---|---|
@@ -4999,6 +5053,7 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
 | **Xbox One controller** | A pad recognised as an Xbox One controller, the first model or the One S, or presenting as one by its ids, `045e:02d1`, `045e:02dd` or `045e:02ea` over USB, or `045e:02fd` or `045e:0b20` over Bluetooth | The real pad's shape, traced from a front photograph of the One S: large LB and RB standing above the top edge and wrapping over its corners, with LT and RT behind them; the grips flaring out low down; the face's top edge dipping under the large guide button; the left stick high on the left and the d-pad, a cross in a round well, below it and inward; the face buttons high on the right, and the right stick below them and inward; View and Menu between; in outlines, as the DualSense |
 | **Xbox Wireless Controller** | A pad recognised as the Series X\|S's Xbox Wireless Controller, or presenting as one by its ids, `045e:0b12` or `045e:0b13` | The real pad's shape, traced from a front photograph of it: the One's layout under smaller bumpers, the face running flat up to the top edge with the guide button on it, Share under the guide button, and the d-pad a cross on a round plate; in outlines, as the DualSense |
 | **Xbox Elite Series 2** | A pad recognised as one, or presenting as one by its ids, `045e:0b00`, `045e:0b05` or `045e:0b22` | The real pad's shape, traced from a front photograph of it: an outline and bumpers close to the One's, the edges of its rubber grips down each grip's outer side and across its handle, the face dipping under the guide button, the d-pad a dish on its plate with sixteen marks round it, the three profile lights beside it, the profile button under the guide button, and its four paddles, P1 to P4, as tabs below the grips; in outlines, as the DualSense |
+| **Steam Controller** | A pad recognised as Valve's Steam Controller, or presenting as one by its ids, `28de:1302` over USB, `28de:1303` over Bluetooth, or `28de:1304` or `28de:1305` through its receivers | The real pad's shape, traced from Valve's straight front render of it at its published 159 mm wide: a broad body, its grips running down and out to round tips; LB and RB standing above the top edge, with LT and RT behind them; the d-pad, a cross, high on the left and the face buttons high on the right, View and Menu between them with the status light between those, and the Steam button under it; the sticks side by side over the edge of the tray that holds the two trackpads, rounded squares each turned so its outer top corner is the higher, with Quick Access, a pill with three dots, between them; L4, L5, R4 and R5 as tabs below the grips, as back buttons are; each labelled as it prints them; in outlines, as the DualSense |
 | **Pad, PlayStation labels** | PlayStation-style pads | A flat top, wide round the touchpad, short L1 and R1 on its corners with L2 and R2 behind them, and long grips reaching down and out; sticks side by side below, a d-pad of four separate buttons pointing inward, a touchpad narrowing towards the bottom with create and options standing beside it as slim bars leaning with its edges, their icons printed above them, guide between the sticks with mute as a slim bar at their lower edge |
 | **Fight pad** | Pads made for fighting games, such as HORI's Fighting Commander OCTA and Razer's Raion, in each label set | In the likeness of HORI's Fighting Commander OCTA: long, flat shoulder buttons along the top edge, a broad body and short grips, a large d-pad on an octagonal plate where a pad's left stick would be, one stick below it with no click, six face buttons in two rows with R1 and R2 among them, L1 and L2 on the right shoulder, the stick clicks on the left shoulder (L3 in front, R3 behind), and the direction in numpad notation. The PC one, for Xbox's labels and Nintendo's, is squarer, its d-pad and stick on one plate, the guide button at the top with the small buttons in a row under it; the PlayStation one is rounder, with the touchpad across the top, Create and Options beside it and the PS button under it |
 | **Arcade stick** | Sticks with a lever | A lever in a square gate, a short bar on each side that lights for the direction the stick reports, the direction in numpad notation on the ball, eight buttons, back, guide, start, both stick clicks, and a touchpad's button where the stick has one |
@@ -5023,8 +5078,10 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   wrongly. The PlayStation set's words are the DualSense's, so a pad of the PS4's family keeps its
   Share, and one of the PS3's its Select and Start, whoever made it; a pad of the Switch 2's family
   keeps its GL and GR, where every set numbers back buttons as the Elite does, and its C, which no
-  set names; a model's own family decides for a pad its record names, so a PS5 pad in PS4 mode keeps
-  its Create.
+  set names; a pad of the Steam family keeps its L4, L5, R4 and R5, its Steam and Quick Access
+  buttons, and its trackpads, Left trackpad and Right trackpad, though Xbox's labels name the rest;
+  a model's own family decides for a pad its record names, so a PS5 pad in PS4 mode keeps its
+  Create.
 - **A pad is drawn for its labels,** in its family's likeness, so a player tells an Xbox,
   PlayStation or Nintendo pad at a glance. Each label set's pad has its family's layout, where the
   sticks, d-pad and small buttons sit and the kind of d-pad, and an outline in its family's
@@ -5040,23 +5097,27 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   Fighting Commander OCTA, the PC one for Xbox's labels and Nintendo's and the PlayStation one for
   PlayStation's. The 3D pad (see The cards) is the label set's pad's
   outline, curved as the drawing draws it, given thickness.
-- **The DualSense, the DualShock 4, the two Switch Pro Controllers and the three Xbox pads are
-  drawn as themselves,** as other pad testers draw them: their own parts are what the tester
-  tests, and the PlayStation and Nintendo stages are built around their triggers, lights,
-  touchpads, motors and motion, as Xbox's will be around its impulse triggers (see The stage).
-  Each has the real pad's outline and parts. The DualSense's proportions are measured from the
-  pad, and its outline runs through landmarks placed by hand; the others are traced from front
-  photographs of the pads, each checked by laying the drawing over its photograph, and their
-  outlines match the published sizes: the Switch Pro Controller's 152 by 106 mm, L and R included,
-  the Switch 2 Pro Controller's 148 by 105 mm, so too, the DualShock 4's 162 by 98 mm, its
-  body's, which L1 and R1 stand about 3 mm above, and the Xbox pads' 153 mm wide, the Series' body
-  its published 102 mm deep, which the bumpers stand about 3 mm above. The Elite's width is taken
-  as the others', which its face buttons' spacing in its photograph, the same as theirs, bears out.
-  Their shoulders and triggers sit behind the body, so only what stands above its top edge shows,
-  as on the pads. A trigger stands behind its shoulder too, so its fill rises from behind the
-  shoulder, in the shoulder's shape, from the shoulder's top to the trigger's: all of the trigger
-  that shows fills from the first pull. A photograph from the front hides an Xbox pad's triggers
-  behind its bumpers, so they are drawn standing above them as the Sony pads' are. They are drawn
+- **The DualSense, the DualShock 4, the two Switch Pro Controllers, the three Xbox pads and the
+  Steam Controller are drawn as themselves,** as other pad testers draw them: their own parts are
+  what the tester tests, and the PlayStation and Nintendo stages are built around their triggers,
+  lights, touchpads, motors and motion, as Xbox's will be around its impulse triggers (see The
+  stage). Each has the real pad's outline and parts. The DualSense's proportions are measured from
+  the pad, and its outline runs through landmarks placed by hand; the others are traced from front
+  photographs of the pads, the Steam Controller from Valve's straight front render of it, as from a
+  photograph, each checked by laying the drawing over its image, and their outlines match the
+  published sizes: the Switch Pro Controller's 152 by 106 mm, L and R included, the Switch 2 Pro
+  Controller's 148 by 105 mm, so too, the DualShock 4's 162 by 98 mm, its body's, which L1 and R1
+  stand about 3 mm above, the Xbox pads' 153 mm wide, the Series' body its published 102 mm deep,
+  which the bumpers stand about 3 mm above, and the Steam Controller's 159 mm wide. The Elite's
+  width is taken as the others', which its face buttons' spacing in its photograph, the same as
+  theirs, bears out. The Steam Controller keeps its render's proportions, which make it 116 mm deep
+  against the 111 mm Valve publishes, and its bumpers, which a front view shows only about 2 mm
+  above the top edge, stand about 4 mm above it, enough to carry their labels. Their shoulders and
+  triggers sit behind the body, so only what stands above its top edge shows, as on the pads. A
+  trigger stands behind its shoulder too, so its fill rises from behind the shoulder, in the
+  shoulder's shape, from the shoulder's top to the trigger's: all of the trigger that shows fills
+  from the first pull. A front view hides the triggers of the Xbox pads and the Steam Controller
+  behind their bumpers, so they are drawn standing above them as the Sony pads' are. They are drawn
   in the colours every drawing has, the same `--pad-*` tokens, so each follows the mode and the
   skin as the other drawings do, with no black parts. Only what the pads show of themselves has
   colours of its own: the light bar, drawn in the colour the light test set (see Light test) with
@@ -5068,33 +5129,34 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   lights show, and as padbench left them once it has (see Light test). In their shapes and these
   lights, these drawings are the exception to the style above. They keep the rule below, no logos
   or copied artwork: they are padbench's own SVG, and the PS button is drawn plain, Share and
-  Options carry no words, and Home and an Xbox pad's guide button carry the house every drawing's
-  guide button carries. A pressed control lights as on every drawing. While the
+  Options carry no words, and Home, an Xbox pad's guide button and the Steam button carry the house
+  every drawing's guide button carries. A pressed control lights as on every drawing. While the
   light test counts a DualSense's player lights, a lens over the touchpad's lower half shows the
   five larger, in their three groups, lit as padbench set them, in a bezel of their own whose point
   marks the row under the touchpad, and it goes when the count ends (see Light test).
 
   A pad is drawn as one when it is recognised as one of them, or presents as one by its ids,
-  `054c:0ce6`, `054c:05c4` or `054c:09cc`, `057e:2009`, and Microsoft's for the Xbox pads (see the
-  table), whoever made it, since a pad that reports those ids sends those reports, and is most often
-  the pad itself; or, where the browser gives no ids, by a name only that model could be, as Safari
-  names a DualShock 4 "Wireless Controller" (see Model matching). The exception is a pad padbench
-  knows is another model: by its answer to "Which pad is this?", as a Tarantula Pro's in its PS4
-  mode would be, by a name that settles it, as GP2040-CE's PS4 mode does, or by "None of these",
-  which says it is none of the models offered, the DualShock 4 among them. That pad gets the drawing
-  of what it is, and Layout back. The One S's first Bluetooth id, `045e:02e0`, is not among the ids:
-  genuine pads have moved off it with their firmware, and 8BitDo's pads present it. Chrome on
-  Windows gives a wired Xbox pad no ids, naming it "Xbox 360 Controller (XInput STANDARD GAMEPAD)",
-  so there it is drawn as a pad with Xbox labels until WebHID reads the device Windows makes for it,
-  `045e:02ff`, which presents as the One: the pad is then drawn as the One through both readings
-  until the player says which pad it is, as "Which pad is this?" offers the three, which share that
-  device's id, and the answer holds for both readings (see Model matching). Without WebHID, a search
-  answers it for this visit alone. Over Bluetooth, in other browsers and in the app, its ids tell. A
-  pad drawn as itself has no Layout (see Pad tools), and a layout or label set chosen for its key
-  waits, unused, until it is drawn otherwise. The two Sony pads are one component fed from one
-  table, as the label sets' pads are, the Switch Pro Controller a component of its own, fed from a
-  table of its own, which the Switch 2 Pro Controller shares, and the three
-  Xbox pads one component fed from a third. The Sony and Xbox pads share the part that draws their
+  `054c:0ce6`, `054c:05c4` or `054c:09cc`, `057e:2009`, Microsoft's for the Xbox pads and Valve's
+  for the Steam Controller (see the table), whoever made it, since a pad that reports those ids
+  sends those reports, and is most often the pad itself; or, where the browser gives no ids, by a
+  name only that model could be, as Safari names a DualShock 4 "Wireless Controller" (see Model
+  matching). The exception is a pad padbench knows is another model: by its answer to "Which pad is
+  this?", as a Tarantula Pro's in its PS4 mode would be, by a name that settles it, as GP2040-CE's
+  PS4 mode does, or by "None of these", which says it is none of the models offered, the DualShock 4
+  among them. That pad gets the drawing of what it is, and Layout back. The One S's first Bluetooth
+  id, `045e:02e0`, is not among the ids: genuine pads have moved off it with their firmware, and
+  8BitDo's pads present it. Chrome on Windows gives a wired Xbox pad no ids, naming it "Xbox 360
+  Controller (XInput STANDARD GAMEPAD)", so there it is drawn as a pad with Xbox labels until WebHID
+  reads the device Windows makes for it, `045e:02ff`, which presents as the One: the pad is then
+  drawn as the One through both readings until the player says which pad it is, as "Which pad is
+  this?" offers the three, which share that device's id, and the answer holds for both readings (see
+  Model matching). Without WebHID, a search answers it for this visit alone. Over Bluetooth, in
+  other browsers and in the app, its ids tell. A pad drawn as itself has no Layout (see Pad tools),
+  and a layout or label set chosen for its key waits, unused, until it is drawn otherwise. The two
+  Sony pads are one component fed from one table, as the label sets' pads are, the Switch Pro
+  Controller a component of its own, fed from a table of its own, which the Switch 2 Pro Controller
+  shares, the three Xbox pads one component fed from a third, and the Steam Controller a component
+  of its own, fed from a fourth. The Sony, Xbox and Steam pads share the part that draws their
   shoulders and analog triggers behind the body.
 - **The Switch Pro Controller's lights.** It is drawn in outlines, as the DualSense is, though it
   stores its body's, buttons' and grips' colours, which the Controller tab shows instead (see
@@ -5112,6 +5174,13 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   the shade of the Switch Pro Controller's unlit player lights, since padbench cannot read the
   profile. Its d-pad is drawn as the faceted dish in its photograph, a cross on a round plate, with
   the marks printed round it.
+- **The Steam Controller's own parts.** It is drawn in outlines, as the DualSense is, with the edge
+  of the tray its trackpads lie in as a line, from under the sticks round the trackpads and down the
+  grips, where it fades out. Its trackpads are rounded squares that light when clicked, the left as
+  `touchpad` and the right as `misc2`, as SDL names their clicks, each showing the finger on it
+  where a source reads the trackpads (see The Steam Controller), its fingers turned with it; Quick
+  Access is a pill with its three dots; and its status light, between View and Menu, is drawn
+  unlit, in the shade of the Elite's profile lights, since padbench cannot read it.
 - **The player chooses the layout,** on the website and in the app alike: the picker is part of the
   shared UI, so both have it, in the stage's Layout and in the pad's What it is (see Details panel).
   Recognition only proposes a layout, from the model list, and from the device type where the engine
@@ -5119,11 +5188,13 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   one label set, the drawing offers the label sets, along its top edge (see The stage). The choice
   is remembered per device key, in local storage in both.
 - **Back buttons and paddles** show on a pad or a fight pad only when the device has them: the
-  Elite's paddles, the DualSense Edge's back buttons, the Switch 2 Pro Controller's GL and GR.
+  Elite's paddles, the DualSense Edge's back buttons, the Switch 2 Pro Controller's GL and GR, the
+  Steam Controller's L4, L5, R4 and R5.
   They are tabs below the grips along their inner edge, the upper above the lower, labelled P1 to
-  P4 as the Elite prints them, or as the pad's family prints them, as the Switch 2's GL and GR,
-  as the list of controls labels them too. The Elite drawn as itself always shows its four so,
-  behind its body, as they are on the pad's back; where its source does not report them, they
+  P4 as the Elite prints them, or as the pad's family prints them, as the Switch 2's GL and GR and
+  the Steam family's L4 to R5, as the list of controls labels them too. The Elite and the Steam
+  Controller drawn as themselves always show their four so, behind the body, as they are on the
+  pad's back; where its source does not report them, they
   never light. C, the button the Switch 2's pads add, shows likewise only when the device has it,
   on Nintendo's pad, low in the middle between the d-pad and the right stick, as on the Switch 2
   Pro Controller, and labelled as its family prints it, or blank; the other drawings have no place
@@ -5155,22 +5226,24 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   behind. (Razer's Raion does this in its L3/R3 bumper mode; in its other mode it repeats R1 and
   R2 on the right shoulder, which the drawing shows on the face.)
 - **No logos or copied artwork.** Every drawing and every label is padbench's own SVG, never traced
-  from Sony's, Nintendo's or Microsoft's artwork or from another tester's, and none carries a
-  maker's logo or wordmark. Only the seven pads drawn as themselves (above) keep their real shapes;
-  every other drawing stands for the many pads that carry a family's labels in a body of their own,
-  so it keeps padbench's own outline. Every drawing's labels are in one neutral colour, never the
-  coloured symbols or letters some pads print. The guide button carries a house, or PlayStation's
-  "PS" in plain rounded letters, never a console logo. The other function buttons carry icons in the
-  same spirit: Create three rays fanning up, Options three lines, Mute a microphone struck through,
-  Share an arrow pointing up. PlayStation's symbols and the small function buttons' icons are drawn
-  as shapes, so they look the same in every system font. So are they wherever a label is shown as
-  text, in the details and on the cards: ✕ ○ □ △, the d-pad's arrows, Nintendo's − and +, the
-  function buttons' icons (Create, Options, Mute, PS), Share's arrow wherever a pad prints Share (a
-  DualShock 4's too, where the DualSense has Create), and the touchpad, which has nothing printed on
-  it, as its outline, narrowing towards the bottom: each as the shape alone, with the text kept for
-  screen readers, so the labels line up as squares. Letters (A, L1, ZL) stay text, and so does
-  another word the set's icon does not stand for, such as a DualShock 3's Select and Start. Every
-  label shown as text is in the text colour.
+  from Sony's, Nintendo's, Microsoft's or Valve's artwork or from another tester's, and none carries
+  a maker's logo or wordmark. Only the eight pads drawn as themselves (above) keep their real
+  shapes; every other drawing stands for the many pads that carry a family's labels in a body of
+  their own, so it keeps padbench's own outline. Every drawing's labels are in one neutral colour,
+  never the coloured symbols or letters some pads print. The guide button carries a house, or
+  PlayStation's "PS" in plain rounded letters, never a console logo. The other function buttons
+  carry icons in the same spirit: Create three rays fanning up, Options three lines, Mute a
+  microphone struck through, Share an arrow pointing up, Quick Access three dots in a row.
+  PlayStation's symbols and the small function buttons' icons are drawn as shapes, so they look the
+  same in every system font. So are they wherever a label is shown as text, in the details and on
+  the cards: ✕ ○ □ △, the d-pad's arrows, Nintendo's − and +, the function buttons' icons (Create,
+  Options, Mute, PS), Share's arrow wherever a pad prints Share (a DualShock 4's too, where the
+  DualSense has Create), the house on a Steam pad's Steam button and the three dots on its Quick
+  Access button, and the touchpad, which has nothing printed on it, as its outline, narrowing
+  towards the bottom: each as the shape alone, with the text kept for screen readers, so the labels
+  line up as squares. Letters (A, L1, ZL) stay text, and so does another word the set's icon does
+  not stand for, such as a DualShock 3's Select and Start, or a Steam pad's trackpads. Every label
+  shown as text is in the text colour.
 - **Built once, changed through the DOM.** Inline SVG in Svelte components in
   `web/src/lib/ui/pad/`. Every control is an element with `data-control="south"` (and so on);
   live input sets the class `pressed` on it, `--x` and `--y` (−1 to 1) on the element with
@@ -5182,18 +5255,17 @@ Wireless Controller of the Series X|S and the Elite Series 2 (below).
   the last 150 ms, so a swipe reads as a swipe. It shows wherever
   the source reads touch: WebHID and the app, not the Gamepad API. A click of the touchpad
   lights it as any button.
-- **The motors, while Vibrate tests them** (see Vibration test). A drawing with grips, every pad
-  and fight pad and every pad drawn as itself, shows a motor in each grip,
-  where the pads hold theirs, from the press until the test ends, and while the motor test plays
-  one: a small motor seen from its side, its can and the weight its shaft spins off centre, or on
-  a DualSense and a Switch Pro Controller a round magnet in its ring, as their voice coil and
-  linear actuators are. On Xbox's stage the drawing shows a motor on each trigger too, a smaller
-  can, while the motor test plays that trigger's. The one playing is lit and shakes, the left, the
-  heavier, in wider and slower strokes than the right; with both playing, both do, and between
-  steps both rest. Where the system asks for less motion, the one playing is lit and keeps still.
-  As with the lights, they show what padbench asked for, never what the pad did. The arcade stick
-  and the leverless boards have no grips and show none; the words beside Vibrate say
-  which is playing on every pad.
+- **The motors, while Vibrate tests them** (see Vibration test). A drawing with grips, every pad and
+  fight pad and every pad drawn as itself, shows a motor in each grip, where the pads hold theirs,
+  from the press until the test ends, and while the motor test plays one: a small motor seen from
+  its side, its can and the weight its shaft spins off centre, or on a DualSense, a Switch Pro
+  Controller and the Steam Controller a round magnet in its ring, as their voice coil and linear
+  actuators are. On Xbox's stage the drawing shows a motor on each trigger too, a smaller can, while
+  the motor test plays that trigger's. The one playing is lit and shakes, the left, the heavier, in
+  wider and slower strokes than the right; with both playing, both do, and between steps both rest.
+  Where the system asks for less motion, the one playing is lit and keeps still. As with the lights,
+  they show what padbench asked for, never what the pad did. The arcade stick and the leverless
+  boards have no grips and show none; the words beside Vibrate say which is playing on every pad.
 - **Moved is not clicked.** A stick or lever off centre takes the class `moved`: a stick past a
   tenth of its travel, or past its drift and three times its typical wander where that is
   further, since within them it reads as at rest (see The stage). It lights a stick's gate ring
@@ -5399,28 +5471,29 @@ runs next to games.
   recording, since it streams for as long as the test measures and answers that request (see
   Recordings). The memory targets under Desktop are process numbers, measured in the go/no-go checks
   and again before each release.
-- **Load budget:** what the home page's first paint can wait on, its HTML and the styles and
-  scripts it names, comes to at most 172 KB gzipped, none of it the later parts', and the one font
-  it preloads, Space Grotesk's Latin letters, to at most 24 KB more (see Styling). The lockup, its
+- **Load budget:** what the home page's first paint can wait on, its HTML and the styles and scripts
+  it names, comes to at most 173 KB gzipped, none of it the later parts', and the one font it
+  preloads, Space Grotesk's Latin letters, to at most 24 KB more (see Styling). The lockup, its
   power-on and the landing's demo, all drawn in CSS and the page's own drawing, take it past the
   160 KB it held before, and keeping a menu's list on the screen and a phone's two layouts, held
-  upright and sideways, past 168 KB, and setting aside a headset the Gamepad API lists as a
-  controller, past 170 KB; Lighthouse's scores, measured on the built site, are the check
-  that the page still paints as fast. It takes in
-  what Help costs every page, about 2.3 KB: SvelteKit's code for running a page's `load`, which
-  every page carries once one route has one, as Help's articles do, and the chunks the bundler
-  splits off from the tester's own for the logo and the pickers Help's pages share with it (see
-  Help center). Gzip stands in for the compression Cloudflare chooses, so the number is the same on
-  every machine. The scripts in `<head>`, `mode.js` and `language.js`, are served without their
-  comments, which the build strips (`web/scripts/build.ts`), and each language's pages carry its
-  own words alone (see Translations from day one). About and Privacy come with their own pages,
-  which are prerendered with them open, and with the later parts, so the home page's first paint
-  carries neither. English's and Simplified Chinese's home pages, which most visitors read, keep the
-  budget: English's comes to 169.5 KB, and Chinese's, whose words weigh more and which preloads no
-  font, to 171.2 KB; the other languages', with fewer readers, are not held to it.
-  `tests/loading.test.ts` checks the two against the build, that no file an English page loads, then
-  or later, holds a Chinese character, and that the later parts load once the page has painted,
-  before any pad, and that a pad that comes first waits for them.
+  upright and sideways, past 168 KB, setting aside a headset the Gamepad API lists as a controller,
+  past 170 KB, and reading the Steam Controller, whose decoder comes with the first paint as every
+  pad's does, its trackpads included, past 172 KB; Lighthouse's scores, measured on the built site,
+  are the check that the page still paints as fast. It takes in what Help costs every page, about
+  2.3 KB: SvelteKit's code for running a page's `load`, which every page carries once one route has
+  one, as Help's articles do, and the chunks the bundler splits off from the tester's own for the
+  logo and the pickers Help's pages share with it (see Help center). Gzip stands in for the
+  compression Cloudflare chooses, so the number is the same on every machine. The scripts in
+  `<head>`, `mode.js` and `language.js`, are served without their comments, which the build strips
+  (`web/scripts/build.ts`), and each language's pages carry its own words alone (see Translations
+  from day one). About and Privacy come with their own pages, which are prerendered with them open,
+  and with the later parts, so the home page's first paint carries neither. English's and Simplified
+  Chinese's home pages, which most visitors read, keep the budget: English's comes to 170.2 KB, and
+  Chinese's, whose words weigh more and which preloads no font, to 172.0 KB; the other languages',
+  with fewer readers, are not held to it. `tests/loading.test.ts` checks the two against the build,
+  that no file an English page loads, then or later, holds a Chinese character, and that the later
+  parts load once the page has painted, before any pad, and that a pad that comes first waits for
+  them.
 
 ## Spec sheets
 
@@ -7037,7 +7110,8 @@ record's map.
 
 Pads of other makers, in the modes they present as, Nintendo's, PS4 and XInput among them, in the
 browsers of milestone 9. The app keeps up with every step, tested locally and not released. On
-hand: the Beitong A1N2, GameSir's G7 Pro 8K and Tarantula Pro, and the GP2040-CE board.
+hand: the Beitong A1N2, GameSir's G7 Pro 8K and Tarantula Pro, and the GP2040-CE board. Valve's
+Steam Controller is not on hand: it is built against fakes and checked by a player who has one.
 
 - [ ] A guided capture of a pad whose motion sensors read zero, as GP2040-CE's PS4 and Switch Pro
       modes send, accepted by the captures' check, in their README, `fixtures.ts` and
@@ -7050,8 +7124,21 @@ hand: the Beitong A1N2, GameSir's G7 Pro 8K and Tarantula Pro, and the GP2040-CE
       standard order Chromium puts it in (#4).
 - [ ] **The SOCD check on the GP2040-CE board** at each of its SOCD settings, as a pad and as a
       keyboard.
+- [x] **Valve's Steam Controller drawn as itself** (see Controller drawings), traced from Valve's
+      front render at its published width, for its ids and its model, with its trackpads, Quick
+      Access, and L4, L5, R4 and R5 as it prints them; tested against the rules the Xbox pads'
+      drawings keep, and end to end with a faked pad.
+- [ ] **Valve's Steam Controller read** (see The Steam Controller), at `28de:1302`, `28de:1303` and
+      through its Puck: its record; its ids in the pickers and the engine; its mouse and keyboard
+      turned off, and kept off, while WebHID or the engine reads it; its decoder in both, with its
+      back buttons, trackpads, motion and battery; a touch declaration of several surfaces, in the
+      contract and the engine's messages, and the fingers on its drawing's trackpads; and its
+      rumble. Tested against reports made from SDL's reading, and end to end with a faked pad; then,
+      with a player's pad, through Check every control and the file it shares (see Sending a pad's
+      details), in Chrome on the website, and what the Gamepad API shows of it there.
 - [ ] **Done when** each pad on hand, in each of its modes, is named, drawn and read in each browser
-      of milestone 9 and the app, as far as that browser gives it.
+      of milestone 9 and the app, as far as that browser gives it; and the Steam Controller, against
+      fakes, is named, drawn and read in full through WebHID and the app.
 
 ### 12. The Windows app, linked from the website
 
@@ -7239,6 +7326,10 @@ any other.
 - **A DualSense Edge's stick calibration,** in its memory alone, once one is on hand: its ends are
   sent twice and answered otherwise, and its modules save only with a wire soldered inside them,
   which padbench never asks for.
+- **The Steam Deck's own controls,** at `28de:1205`, read as the Steam Controller is (see The Steam
+  Controller), from SDL's `SDL_hidapi_steamdeck.c`: its mouse and keyboard turned off, and kept off
+  as SDL keeps them, while WebHID or the engine reads it; its decoder, with its back buttons,
+  trackpads, motion and battery; and its controls drawn as themselves.
 - **For developers,** in Help (see Help center).
 - **The other languages,** after milestone 9, one at a time in the order Translations from day one
   gives, each the screen's messages first and Help's after.

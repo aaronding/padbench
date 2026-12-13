@@ -16,7 +16,8 @@
     | 'share'
     | 'create'
     | 'mute'
-    | 'touchpad';
+    | 'touchpad'
+    | 'more';
 
   const SYMBOLS: Record<string, GlyphName> = {
     '✕': 'cross',
@@ -81,5 +82,10 @@
     <path
       d="M -6.5 -5.5 H 6.5 Q 8 -5.5 7.8 -4 L 6.6 3.6 Q 6.4 5 5 5 H -5 Q -6.4 5 -6.6 3.6 L -7.8 -4 Q -8 -5.5 -6.5 -5.5 Z"
     />
+  {:else if name === 'more'}
+    <!-- Three dots in a row, as Steam's Quick Access button prints them. -->
+    <circle class="solid" cx="-6" r="1.8" />
+    <circle class="solid" r="1.8" />
+    <circle class="solid" cx="6" r="1.8" />
   {/if}
 </g>

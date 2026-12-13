@@ -119,7 +119,9 @@ public sealed class Switch2ProTests
         }
 
         long[] motion = new long[6];
-        Chosen.Extras.Read(data, [], motion, out _, out _);
+        long level = 0;
+        BatteryStatus status = BatteryStatus.Unknown;
+        Chosen.Extras.Read(data, [], motion, ref level, ref status);
 
         // The gyroscope's x, z and −y, then the accelerometer's.
         CollectionAssert.AreEqual(new long[] { 10, 30, 20, 100, 4096, 200 }, motion);
@@ -180,7 +182,9 @@ public sealed class Switch2ProTests
     private static (long Level, BatteryStatus Status) Battery(byte power)
     {
         byte[] data = Report((1, power));
-        Plain.Extras!.Read(data, [], [], out long level, out BatteryStatus status);
+        long level = 0;
+        BatteryStatus status = BatteryStatus.Unknown;
+        Plain.Extras!.Read(data, [], [], ref level, ref status);
         return (level, status);
     }
 }

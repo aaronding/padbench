@@ -7,6 +7,7 @@ import { EXTRA_BUTTONS, LAYOUTS, PADDLES, shownControls, type ExtraButton } from
 import PadDrawing from './PadDrawing.svelte';
 import { DRAWINGS, SKINS, type Skin } from './skins';
 import type { SonySkin } from './sony';
+import { STEAM_SKIN } from './steam';
 import { XBOX_SKINS } from './xbox';
 
 function draw(
@@ -205,8 +206,8 @@ describe('the controller drawings', () => {
     }
   });
 
-  it('fill the triggers of the Sony and Xbox pads from behind their shoulders, in the shoulders’ shape', () => {
-    for (const skin of [...SONY, ...XBOX_SKINS]) {
+  it('fill the triggers of the Sony, Xbox and Steam pads from behind their shoulders, in the shoulders’ shape', () => {
+    for (const skin of [...SONY, ...XBOX_SKINS, STEAM_SKIN] as const) {
       const svg = skinned(skin);
       for (const side of ['left', 'right']) {
         const shoulder = svg.match(
@@ -378,6 +379,47 @@ describe('the controller drawings', () => {
       const depth = (before.match(/<g[\s>]/g) ?? []).length - (before.match(/<\/g>/g) ?? []).length;
       expect(depth, mark).toBe(0);
     }
+  });
+
+  it('draw the Steam Controller with its trackpads, Quick Access and back buttons as it prints them, and no word of Valve’s', () => {
+    const svg = skinned(STEAM_SKIN);
+    expect(svg).toContain(`data-skin="${STEAM_SKIN}"`);
+    // Its skin's name aside, nothing in it names Valve or Steam.
+    expect(svg.replace(`data-skin="${STEAM_SKIN}"`, '')).not.toMatch(/valve|steam/i);
+    // Its trackpads click, the left as SDL's touchpad and the right as misc2, and each has a finger
+    // of its own, the left's first, as the pad declares its surfaces, outlined by its click.
+    for (const control of ['touchpad', 'misc2']) {
+      expect(svg).toContain(`class="control trackpad" data-control="${control}"`);
+    }
+    expect([...svg.matchAll(/data-fingers="([^"]*)"/g)].map(([, control]) => control)).toEqual([
+      'touchpad',
+      'misc2'
+    ]);
+    expect(svg.match(/data-finger="0"/g)).toHaveLength(2);
+    expect(svg).not.toMatch(/data-light\b|data-player=/);
+    // View, Menu, Quick Access and the Steam button carry their icons: the Steam button the house
+    // every drawing's guide button carries, and Quick Access its three dots.
+    for (const control of ['back', 'start', 'misc1', 'guide']) {
+      expect(part(svg, control)).toContain('class="glyph"');
+    }
+    expect(part(svg, 'guide')).toContain('d="M -7 -0.5 L 0 -7 L 7 -0.5');
+    expect(part(svg, 'misc1').match(/<circle class="solid"/g)).toHaveLength(3);
+    // L4, L5, R4 and R5, behind the body, as they are on its back.
+    const body = svg.indexOf('class="body"');
+    for (const [control, label] of [
+      ['left_paddle1', 'L4'],
+      ['left_paddle2', 'L5'],
+      ['right_paddle1', 'R4'],
+      ['right_paddle2', 'R5']
+    ]) {
+      expect(part(svg, control)).toContain(`>${label}<`);
+      expect(svg.indexOf(`data-control="${control}"`)).toBeLessThan(body);
+    }
+    // Its status light, in no control, so it never lights; the tray's edge; and its actuators in
+    // its grips.
+    expect(svg.match(/class="lamp"/g)).toHaveLength(1);
+    expect(svg.match(/class="seam"/g)).toHaveLength(1);
+    expect(svg.match(/<circle class="weight[^"]*" r="7"/g)).toHaveLength(2);
   });
 
   it('show what is printed on the controller', () => {

@@ -4,7 +4,7 @@ namespace Engine.Core.Hid;
 /// lists them for WebHID.</summary>
 public static class Decoders
 {
-    public static IReadOnlyList<PadModel> All { get; } = [DualSense.Model, DualShock4.Model, DualShock4.SecondModel, SwitchPro.Model, Switch2Pro.Model];
+    public static IReadOnlyList<PadModel> All { get; } = [DualSense.Model, DualShock4.Model, DualShock4.SecondModel, SwitchPro.Model, Switch2Pro.Model, .. Steam.Models];
 
     /// <summary>The model decoder for a pad's ids, where the engine has one.</summary>
     public static PadModel? For(ushort vendor, ushort product) =>

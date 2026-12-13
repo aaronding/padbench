@@ -212,7 +212,7 @@ public static class DualShock4
 
         public BatteryInfo? Battery { get; } = new() { Raw = $"[{offset + BatteryAt}]", Max = 10 };
 
-        public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, out long level, out BatteryStatus status)
+        public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, ref long level, ref BatteryStatus status)
         {
             for (int i = 0; i < 6; i++)
             {
