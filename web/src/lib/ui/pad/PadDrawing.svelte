@@ -11,6 +11,7 @@
   import { FIGHT_PADS, PADS } from './pads';
   import type { Skin } from './skins';
   import SonyPad from './SonyPad.svelte';
+  import SteamPad from './SteamPad.svelte';
   import { isXbox } from './xbox';
   import XboxPad from './XboxPad.svelte';
   import type { Motor, TriggerMotor } from '../vibrate';
@@ -30,7 +31,9 @@
   //     the fight pad's d-pad, shows the direction in numpad notation (model/notation.ts);
   //   - on a pad with a touchpad, each element with data-finger inside the one with data-fingers is
   //     a finger: shown while it is down, with its tip moved to where it is and its trail through
-  //     where it just was.
+  //     where it just was. A pad with several touch surfaces, as the Steam Controller's trackpads,
+  //     has an element with data-fingers for each, in the order the pad declares them, each naming
+  //     the control whose `.cap` outlines it (`touchpad` where it names none).
   // It is hidden from screen readers, who get the Controller tab's grid of controls, and always
   // runs left to right: a controller's left stick is on the left in every language.
   //
@@ -38,15 +41,15 @@
   // pad's back buttons or paddles, and C, the Switch 2's, where the pad has a place for it, and an
   // arcade stick's or a leverless board's touchpad's button among its small buttons (layouts.ts).
   // They carry the words of the family `printed` names where it prints its own. `skin` draws a
-  // DualSense, a DualShock 4, a Switch Pro Controller, a Switch 2 Pro Controller or an Xbox One,
-  // Series X|S or Elite Series 2 controller as itself, in the colours every drawing has, whatever
-  // the layout, with its lights as `lights` says. A Sony pad's light bar and player lights are
-  // drawn as padbench set them; the light bar glows while it is lit (data-lit), and `lens` shows
-  // the player lights magnified while the light test counts them. A Switch Pro Controller's
-  // player lights are drawn as the pad reports them, lit and flashing, and its Home ring as
-  // padbench last set it, or as unknown until then. `motors` shows a drawing's motors in its grips
-  // while Vibrate tests them (data-motors): the one playing, both, or `still` between steps, and
-  // an Xbox pad's trigger motors while the motor test plays one (Motors.svelte).
+  // DualSense, a DualShock 4, a Switch Pro Controller, a Switch 2 Pro Controller, an Xbox One,
+  // Series X|S or Elite Series 2 controller or a Steam Controller as itself, in the colours every
+  // drawing has, whatever the layout, with its lights as `lights` says. A Sony pad's light bar and
+  // player lights are drawn as padbench set them; the light bar glows while it is lit (data-lit),
+  // and `lens` shows the player lights magnified while the light test counts them. A Switch Pro
+  // Controller's player lights are drawn as the pad reports them, lit and flashing, and its Home
+  // ring as padbench last set it, or as unknown until then. `motors` shows a drawing's motors in
+  // its grips while Vibrate tests them (data-motors): the one playing, both, or `still` between
+  // steps, and an Xbox pad's trigger motors while the motor test plays one (Motors.svelte).
   let {
     layout,
     labels,
@@ -81,6 +84,8 @@
     <NintendoPad {skin} players={lights?.players} flashing={lights?.flashing} home={lights?.home} />
   {:else if skin && isXbox(skin)}
     <XboxPad {skin} />
+  {:else if skin === 'steam-controller'}
+    <SteamPad />
   {:else if skin}
     <SonyPad {skin} players={lights?.players} {lens} />
   {:else if layout === 'pad'}

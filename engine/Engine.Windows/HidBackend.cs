@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Engine.Core;
 using Engine.Core.Hid;
@@ -48,6 +49,15 @@ namespace Engine.Windows;
 /// or its reads reached it through WinUSB, its player lights are set the same way, by their command
 /// alone. See docs/plan.md, The Switch 2 Pro Controller.
 ///
+/// A Steam Controller presents a keyboard, a mouse and a vendor-defined collection, which holds its
+/// controls, and Windows gives each top-level collection a path of its own, keeping the keyboard and
+/// mouse to itself. So a model whose controls are in a vendor-defined collection is opened there,
+/// by its ids, and only there, and through its Puck only on the interfaces SDL reads a pad through,
+/// 2 to 5, as Windows names them in their paths (<c>&amp;mi_02</c> and so on). Its link turns its
+/// mouse and keyboard off as it opens, and keeps them off, through a feature report, which the
+/// writer sends as Windows sends feature reports, through <c>HidD_SetFeature</c>. See docs/plan.md,
+/// The Steam Controller.
+///
 /// A DualSense over USB is also a USB audio device, whose third and fourth channels drive its
 /// actuators, and plays its tones there, through <see cref="PadAudio"/>: its interface's container,
 /// which its audio endpoint shares, is watched, and the pad declares tones while Windows mixes that
@@ -75,6 +85,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     /// interface has, as WebHID's picker filters by.</summary>
     private static readonly ushort[] ControllerUsages = [0x04, 0x05, 0x08];
 
+    /// <summary>The first vendor-defined usage page: those from it on are a vendor's own.</summary>
+    private const ushort VendorDefined = 0xff00;
+
     private readonly Dictionary<string, Reader> _readers = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Interfaces looked at and passed over, such as keyboards, mice and controllers whose
@@ -99,7 +112,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         _wake = wake;
         sink.Log(
             LogLevel.Info,
-            "Reading HID pads: the DualSense, the DualShock 4, the Switch Pro Controller and the Switch 2 Pro Controller by decoders of their own, and every other gamepad, joystick or multi-axis controller but Nintendo's by its report descriptor.",
+            "Reading HID pads: the DualSense, the DualShock 4, the Switch Pro Controller, the Switch 2 Pro Controller and the Steam Controller by decoders of their own, and every other gamepad, joystick or multi-axis controller but Nintendo's by its report descriptor.",
             standing: true);
     }
 
@@ -437,8 +450,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             try
             {
                 if (HidNative.HidP_GetCaps(preparsed, out caps) != HidNative.HidpStatusSuccess
-                    || caps.UsagePage != 0x01
-                    || !ControllerUsages.Contains(caps.Usage)
+                    || !ReadsThrough(path, attributes.VendorId, attributes.ProductId, caps.UsagePage, caps.Usage)
                     || caps.InputReportByteLength < 2)
                 {
                     return null;
@@ -499,6 +511,41 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             // Switch 2 Pro Controller it finds.
             SetupContainer = model == Switch2Pro.Model ? container ?? Guid.Empty : null,
         };
+    }
+
+    /// <summary>
+    /// Whether the engine reads a pad through the top-level collection at <paramref name="path"/>,
+    /// of <paramref name="usagePage"/> and <paramref name="usage"/>, on a device of
+    /// <paramref name="vendor"/> and <paramref name="product"/>: for a model whose controls are in a
+    /// vendor-defined collection, as the Steam Controller's are, that collection alone, on one of
+    /// the interfaces the model carries pads through where it names them; for every other pad, a
+    /// joystick's, gamepad's or multi-axis controller's, as WebHID's picker filters by.
+    /// </summary>
+    public static bool ReadsThrough(string path, ushort vendor, ushort product, ushort usagePage, ushort usage)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (Decoders.For(vendor, product) is { VendorCollection: true } model)
+        {
+            return usagePage >= VendorDefined
+                && (model.Interfaces is not { } interfaces || (InterfaceOf(path) is int number && interfaces.Contains(number)));
+        }
+
+        return usagePage == 0x01 && ControllerUsages.Contains(usage);
+    }
+
+    /// <summary>The USB interface an interface's path names, as Windows names a composite device's
+    /// interfaces, <c>&amp;mi_02</c> for its interface 2, in either case; null where it names
+    /// none.</summary>
+    public static int? InterfaceOf(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        const string Token = "&mi_";
+        int at = path.IndexOf(Token, StringComparison.OrdinalIgnoreCase);
+        return at >= 0
+            && at + Token.Length + 2 <= path.Length
+            && int.TryParse(path.AsSpan(at + Token.Length, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int number)
+            ? number
+            : null;
     }
 
     /// <summary>
@@ -766,10 +813,13 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
         }
 
         /// <summary>Hands the writer a report the pad's link asks for, at the length Windows gives
-        /// the pad's output reports, opening the writer on the first.</summary>
+        /// the pad's output reports, or its feature reports for a feature report, opening the
+        /// writer on the first. A report of a kind the pad's descriptor declares none of is
+        /// dropped.</summary>
         public void Send(LinkWrite write)
         {
-            if (_stopping)
+            int length = write.Feature ? featureLength : OutputLength;
+            if (_stopping || length < 1)
             {
                 return;
             }
@@ -780,10 +830,10 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                 return;
             }
 
-            byte[] report = new byte[OutputLength];
+            byte[] report = new byte[length];
             report[0] = write.Id;
-            write.Data.AsSpan(0, Math.Min(write.Data.Length, OutputLength - 1)).CopyTo(report.AsSpan(1));
-            _writer.Send(report);
+            write.Data.AsSpan(0, Math.Min(write.Data.Length, length - 1)).CopyTo(report.AsSpan(1));
+            _writer.Send(report, write.Feature);
         }
 
         /// <summary>Hands the report that sets the motors to the pad's writer, opening it on the
@@ -1148,10 +1198,11 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
     /// <summary>
     /// Writes to one pad through a second handle to it, opened for writing only and shared, as the
     /// reader's is. A thread of its own reads the model's feature report once, then writes each
-    /// report a link handed it, in order, and what the pad's <see cref="OutputWrites"/> gives it
-    /// each time it is asked, so the session never waits on a write, and a pad slower than the
-    /// writes sent to it skips to what was set last. Every report is written at the length Windows
-    /// gives the pad's output reports, as it asks, padded with zeros. The XInput backend writes an
+    /// report a link handed it, in order, an output report or a feature report as the link asked,
+    /// and what the pad's <see cref="OutputWrites"/> gives it each time it is asked, so the session
+    /// never waits on a write, and a pad slower than the writes sent to it skips to what was set
+    /// last. Every report is written at the length Windows gives the pad's reports of its kind, as
+    /// it asks, padded with zeros. The XInput backend writes an
     /// Xbox pad's trigger motors through one, with whole reports alone.
     /// </summary>
     internal sealed class Writer : IDisposable
@@ -1162,7 +1213,7 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
 
         private readonly SafeFileHandle _device;
         private readonly OutputWrites? _writes;
-        private readonly ConcurrentQueue<byte[]> _handed = new();
+        private readonly ConcurrentQueue<(byte[] Report, bool Feature)> _handed = new();
         private readonly Bus _bus;
         private readonly int _outputLength;
         private readonly int _featureLength;
@@ -1225,11 +1276,12 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             _asked.Set();
         }
 
-        /// <summary>Writes a whole report, its id first, at the length Windows gives the pad's
-        /// output reports, after any handed before it.</summary>
-        public void Send(byte[] report)
+        /// <summary>Writes a whole report, its id first, after any handed before it: an output
+        /// report, at the length Windows gives the pad's output reports, or with
+        /// <paramref name="feature"/> a feature report, at the length it gives those.</summary>
+        public void Send(byte[] report, bool feature = false)
         {
-            _handed.Enqueue(report);
+            _handed.Enqueue((report, feature));
             _asked.Set();
         }
 
@@ -1267,9 +1319,9 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
                         }
 
                         bool handed = false;
-                        while (_handed.TryDequeue(out byte[]? whole))
+                        while (_handed.TryDequeue(out (byte[] Report, bool Feature) whole))
                         {
-                            Write(whole);
+                            Write(whole.Report, whole.Feature);
                             handed = true;
                         }
 
@@ -1313,14 +1365,19 @@ public sealed class HidBackend(IEngineClock clock) : IInputBackend, IPadOutputs
             }
         }
 
-        /// <summary>Writes a report handed whole. A write that fails is not tried again, as
+        /// <summary>Writes a report handed whole, an output report through <c>WriteFile</c> or, with
+        /// <paramref name="feature"/>, a feature report through <c>HidD_SetFeature</c>. A write
+        /// that fails is not tried again, as
         /// <see cref="Send(byte[], byte*, OutputState, OutputParts, byte[], int)"/>'s is
         /// not.</summary>
-        private unsafe void Write(byte[] whole)
+        private unsafe void Write(byte[] whole, bool feature)
         {
             fixed (byte* pointer = whole)
             {
-                if (!HidNative.WriteFile(_device, pointer, whole.Length, out _, 0))
+                bool written = feature
+                    ? HidNative.HidD_SetFeature(_device, pointer, (uint)whole.Length) != 0
+                    : HidNative.WriteFile(_device, pointer, whole.Length, out _, 0);
+                if (!written)
                 {
                     _failed = true;
                 }

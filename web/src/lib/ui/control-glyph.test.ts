@@ -34,10 +34,18 @@ describe('labelGlyph', () => {
     expect(labelGlyph('touchpad', 'Touchpad', 'xbox')?.name).toBe('touchpad');
   });
 
+  it('draws a Steam pad’s Steam button as the house and its Quick Access button as three dots', () => {
+    expect(labelGlyph('guide', 'Steam', 'xbox')).toEqual({ name: 'home', turn: 0 });
+    expect(labelGlyph('misc1', 'Quick Access', 'xbox')).toEqual({ name: 'more', turn: 0 });
+  });
+
   it("gives no icon to another word the set's own icon does not stand for", () => {
     // A DualShock 3's Select and Start.
     expect(labelGlyph('back', 'Select', 'playstation')).toBeUndefined();
     expect(labelGlyph('start', 'Start', 'playstation')).toBeUndefined();
+    // A Steam pad's trackpads, which keep their words.
+    expect(labelGlyph('touchpad', 'Left trackpad', 'xbox')).toBeUndefined();
+    expect(labelGlyph('misc2', 'Right trackpad', 'xbox')).toBeUndefined();
   });
 
   it('leaves letters as text', () => {

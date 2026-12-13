@@ -250,7 +250,10 @@ public sealed record Capabilities
 }
 
 /// <summary>A touch surface: up to <c>contacts</c> fingers at once, each at a raw x from 0 to
-/// <c>width</c> - 1 and y from 0 to <c>height</c> - 1, from the top left.</summary>
+/// <c>width</c> - 1 and y from 0 to <c>height</c> - 1, from the top left. <c>surfaces</c>, where
+/// there are several of that size, as the Steam Controller's two trackpads, says how many: the
+/// contacts are shared between them in order, the same number on each. Absent means one, as from
+/// an engine older than protocol 0.12.</summary>
 public sealed record TouchInfo
 {
     public required string Raw { get; init; }
@@ -260,6 +263,8 @@ public sealed record TouchInfo
     public required long Width { get; init; }
 
     public required long Height { get; init; }
+
+    public int? Surfaces { get; init; }
 }
 
 /// <summary>A pad's gyroscope and accelerometer, sent raw and uncalibrated as signed 16-bit

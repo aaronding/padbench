@@ -213,12 +213,16 @@ export const WRITES = [
  * A touch surface, such as the DualSense's touchpad. It tracks up to `contacts` fingers at once,
  * each at a raw `x` from 0 to `width` − 1 and `y` from 0 to `height` − 1, from the top left as
  * the player holds the pad. `raw` says where it sits in the report, for the raw report view.
+ * `surfaces`, where there are several of that size, as the Steam Controller's two trackpads, says
+ * how many: the contacts are shared between them in order, the same number on each. Absent means
+ * one, as from an engine older than protocol 0.12.
  */
 export interface TouchInfo {
   raw: string;
   contacts: number;
   width: number;
   height: number;
+  surfaces?: number;
 }
 
 /**
@@ -712,7 +716,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.11';
+export const PROTOCOL = '0.12';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**

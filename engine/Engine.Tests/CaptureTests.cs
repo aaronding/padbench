@@ -204,7 +204,9 @@ public sealed partial class CaptureTests
         var problems = new List<string>();
         var touch = new long[(extras.Touch?.Contacts ?? 0) * 3];
         var motion = new long[extras.Motion is null ? 0 : extras.Motion.Clock is null ? 6 : 7];
-        extras.Read(data, touch, motion, out _, out BatteryStatus status);
+        long level = 0;
+        BatteryStatus status = BatteryStatus.Unknown;
+        extras.Read(data, touch, motion, ref level, ref status);
         if (extras.Touch is { } surface)
         {
             var down = new List<int>();

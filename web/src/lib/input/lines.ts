@@ -612,12 +612,16 @@ const EXTRAS = ['touch', 'motion', 'battery', 'playerLights'] as const;
 /** A number of something a device declares, such as a touch surface's contacts: from 1. */
 const size = (value: unknown, name: string) => integer(value, name, 1);
 
+/** A touch declaration, whose surfaces, where it gives them, share its contacts evenly. */
 function touchInfo(value: unknown, name: string): TouchInfo {
   const touch = object(value, name);
   string(touch.raw, `${name}.raw`);
-  size(touch.contacts, `${name}.contacts`);
+  const contacts = size(touch.contacts, `${name}.contacts`);
   size(touch.width, `${name}.width`);
   size(touch.height, `${name}.height`);
+  optional(touch, 'surfaces', (v) =>
+    size(contacts / size(v, `${name}.surfaces`), `${name}.contacts per surface`)
+  );
   return touch as unknown as TouchInfo;
 }
 

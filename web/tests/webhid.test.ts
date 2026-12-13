@@ -607,6 +607,10 @@ const ANY = [
   { vendorId: 0x054c, productId: 0x09cc },
   { vendorId: 0x057e, productId: 0x2009 },
   { vendorId: 0x057e, productId: 0x2069 },
+  { vendorId: 0x28de, productId: 0x1302 },
+  { vendorId: 0x28de, productId: 0x1303 },
+  { vendorId: 0x28de, productId: 0x1304 },
+  { vendorId: 0x28de, productId: 0x1305 },
   { usagePage: 1, usage: 4 },
   { usagePage: 1, usage: 5 },
   { usagePage: 1, usage: 8 }

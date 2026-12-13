@@ -145,8 +145,9 @@ public sealed class HidPad
             return;
         }
 
-        ReadExtras(format, data);
-        if (format != _format && !SameControls(format, _format))
+        bool declares = format != _format && !SameControls(format, _format);
+        ReadExtras(format, data, declares);
+        if (declares)
         {
             Declare(sink, format, t);
             sink.Report(Id, t, reportId, data);
@@ -296,28 +297,40 @@ public sealed class HidPad
     private static bool SameControls(ReportFormat format, ReportFormat? other) =>
         other is not null && format.Buttons == other.Buttons && format.Axes == other.Axes;
 
-    /// <summary>Reads a report's touch, motion and battery into the scratch state, sized for
-    /// <paramref name="format"/>'s extras; nothing for a format without them.</summary>
-    private void ReadExtras(ReportFormat format, ReadOnlySpan<byte> data)
+    /// <summary>
+    /// Reads a report's touch, motion and battery into the scratch state, sized for
+    /// <paramref name="format"/>'s extras; nothing for a format without them. For a pad about to
+    /// be declared, with <paramref name="fresh"/>, they start afresh, as
+    /// web/src/lib/input/hid/reader.ts's <c>extrasFor</c> starts them, and stay so until a report
+    /// says otherwise: no finger down, the motion at 0 and the battery's status unknown, for a pad
+    /// whose touch or battery comes in another report than the one it is declared from, as the
+    /// Steam Controller's battery does (see <see cref="Steam"/>).
+    /// </summary>
+    private void ReadExtras(ReportFormat format, ReadOnlySpan<byte> data, bool fresh)
     {
         IReportExtras? extras = format.Extras;
         int touch = extras?.Touch is { } info ? info.Contacts * 3 : 0;
         int motion = extras?.Motion is { } sensors ? (sensors.Clock is null ? 6 : 7) : 0;
-        if (_readTouch.Length != touch)
+        if (fresh || _readTouch.Length != touch)
         {
             _readTouch = new long[touch];
+            for (int i = 0; i < touch; i += 3)
+            {
+                _readTouch[i] = -1;
+            }
         }
 
-        if (_readMotion.Length != motion)
+        if (fresh || _readMotion.Length != motion)
         {
             _readMotion = new long[motion];
         }
 
-        if (extras is not null)
+        if (fresh)
         {
-            extras.Read(data, _readTouch, _readMotion, out long level, out BatteryStatus status);
-            _readBattery = (level, status);
+            _readBattery = (0, BatteryStatus.Unknown);
         }
+
+        extras?.Read(data, _readTouch, _readMotion, ref _readBattery.Level, ref _readBattery.Status);
     }
 
     /// <summary>Sends each of touch, motion and the battery that changed since it was last

@@ -224,10 +224,12 @@ export function stickRange({ min, center, max, assumed }: AxisRange) {
   return assumed ? { min, center, max, assumed } : { min, center, max, calibrated: true as const };
 }
 
-/** An output report to write: its id, and its bytes after the id. */
+/** An output report to write: its id, and its bytes after the id; or, `feature`, a feature
+ * report, as the Steam Controller takes its settings (steam-link.ts). */
 export interface OutputWrite {
   readonly id: number;
   readonly data: Uint8Array<ArrayBuffer>;
+  readonly feature?: true;
 }
 
 /** What a write of a link's carries out of what was asked of it, where it carries anything: the

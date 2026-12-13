@@ -90,8 +90,9 @@ const ARCADE: readonly Control[] = [
 
 // The controls of a pad drawn as itself: a pad's, with the touchpad on the Sony pads, Mute on a
 // DualSense alone, Capture on a Switch Pro Controller, whose ZL and ZR are triggers that only
-// click, and on a Switch 2 Pro Controller C, GL and GR besides, Share on the Series' Xbox pad, and
-// the four paddles on an Elite.
+// click, and on a Switch 2 Pro Controller C, GL and GR besides, Share on the Series' Xbox pad, the
+// four paddles on an Elite, and on a Steam Controller Quick Access, its trackpads' clicks, the left
+// as SDL's touchpad and the right as its misc2, and its four back buttons.
 const NO_MISC1 = PAD.filter((control) => control !== 'misc1');
 const SKINNED: Record<Skin, readonly Control[]> = {
   dualsense: [...PAD, 'touchpad'],
@@ -100,7 +101,8 @@ const SKINNED: Record<Skin, readonly Control[]> = {
   'switch-2-pro': [...PAD, 'misc2', 'left_paddle1', 'right_paddle1'],
   'xbox-one': NO_MISC1,
   'xbox-series': PAD,
-  'xbox-elite-2': [...NO_MISC1, ...PADDLES]
+  'xbox-elite-2': [...NO_MISC1, ...PADDLES],
+  'steam-controller': [...PAD, 'touchpad', 'misc2', ...PADDLES]
 };
 
 // Every control a drawing shows. A control a drawing lacks is never "broken", only unseen. A fight

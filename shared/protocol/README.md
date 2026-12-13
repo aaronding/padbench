@@ -83,3 +83,12 @@ that said it, passed on raw; and a tone and a Home ring for the XInput pad, each
 after the `log` line saying why. Last, the genuine pad's full stream is asked for, and it is
 declared again under its id, with the colours it stores, before the ack. The device lines in the
 other files leave `home`, `tones` and `playerLights` out, as an engine older than 0.9 does.
+
+`messages/steam.jsonl` is a Steam Controller over USB, read through its vendor-defined collection,
+as the engine declares it: its two trackpads one touch declaration of two surfaces, `surfaces` 2,
+one contact each, which a UI that speaks 0.11 skips. It is declared from its battery's report,
+which comes first, so its state holds no finger down and its motion at 0, with the battery's level
+and status; then its state at rest, with a motion row, and a finger on each trackpad, then the
+right lifted, each a touch row. The touch declarations in the other files leave `surfaces` out, as
+an engine older than 0.12 does. `invalid/messages/touch-surfaces-uneven.jsonl` declares three
+contacts on two surfaces, which do not share them evenly.

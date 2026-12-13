@@ -56,6 +56,7 @@ A commit that spans rows runs each row's checks; `just verify` covers them all.
 | Recordings' files | `lib/input/recording.ts`, `lib/ui/recording.ts` | `recordings` |
 | Nintendo's drawing | `lib/ui/pad/nintendo.ts`, `NintendoPad.svelte` | `nintendo` |
 | Xbox's drawing | `lib/ui/pad/xbox-pads.ts`, `XboxPad.svelte` | `xbox` |
+| Steam's drawing | `lib/ui/pad/steam-pad.ts`, `SteamPad.svelte` | `steam` |
 | Arcade sticks and leverless boards | `lib/ui/pad/`: `ArcadeStick`, `AttackButtons`, `Case`, `FunctionRow`, `Key`, `Leverless`, `LeverlessKeys` and `Readout`, each `.svelte` | `screen` |
 | About, Privacy and the error notice | `routes/(tester)/about/`, `routes/(tester)/privacy/`, `lib/ui/ErrorNotice.svelte`, `lib/ui/dialogs/test-details.ts` | `dialogs errors home privacy head` |
 

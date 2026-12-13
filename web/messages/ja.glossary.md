@@ -12,6 +12,8 @@ translated yet, and show in English.
   - **ST-DS4, ST-XB, ST-NS:** Valve's Japanese strings for Steam's controller settings, at
     [SteamDatabase/SteamTracking@27d30dd](https://github.com/SteamDatabase/SteamTracking/tree/27d30dd4ada79f949c7041334d629ab06483d799/ClientExtracted/controller_base/localization):
     `dualshock_4_japanese.txt`, `xbox_one_japanese.txt` and `switch_controller_japanese.txt`.
+  - **ST-SC:** the same commit's strings for Steam's own controllers, the Steam Deck's among them,
+    `steam_controller_japanese.txt`.
   - **ST-UI, ST-SH:** the same commit's Steam client strings, `steamui/localization/steamui_japanese.json`
     and `shared_japanese.json`.
   - **GP:** GP2040-CE's web configurator in ja-JP,
@@ -64,6 +66,7 @@ translated yet, and show in English.
 | Create, Options, Mute                               | クリエイト, オプション, ミュート             | F ST-DS4「クリエイトボタン」; U Sony「オプションボタン」「ミュートボタン」                                      | Steam prints OPTIONS and MUTE                                                                                                                      |
 | View, Menu, Share (Xbox)                            | ビュー, メニュー, シェア                     | F ST-XB「ビューボタン」「メニューボタン」; U Microsoft「シェア ボタン」                                         | Steam says 共有ボタン                                                                                                                              |
 | Home, Capture (Nintendo)                            | HOME, キャプチャー                           | F ST-NS「キャプチャーボタン」; U Nintendo「HOMEボタン」                                                         |                                                                                                                                                    |
+| Steam, Quick Access, trackpads (Steam)              | Steam, クイックアクセス, 左パッド, 右パッド  | F ST-UI「こちらがクイックアクセスボタンです」; F ST-SC「左パッドクリック」                                      | The back buttons stay as Steam names them, L4, L5, R4 and R5                                                                                       |
 | vibration, rumble                                   | 振動                                         | F ST-UI「…ハプティクスが振動したら…」                                                                           |                                                                                                                                                    |
 | motor                                               | モーター                                     | U                                                                                                               | An actuator is driven (駆動), not played                                                                                                           |
 | linear actuator                                     | リニアアクチュエーター                       | U                                                                                                               |                                                                                                                                                    |

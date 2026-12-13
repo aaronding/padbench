@@ -28,6 +28,8 @@ class FakeDevice extends EventTarget {
   /** The output reports written, by id, and whether to refuse them; and the firmware's update
    * version its feature report 0x20 gives, none to refuse the read, or 'empty' to give no bytes. */
   sent: [number, Uint8Array][] = [];
+  /** The feature reports written, by id. */
+  featuresSent: [number, Uint8Array][] = [];
   refuseWrites = false;
   updateVersion: number | 'empty' | undefined = 0x0224;
   /** What other feature reports give, by id: their bytes, or 'never' for a read that never ends;
@@ -75,6 +77,11 @@ class FakeDevice extends EventTarget {
     if (this.refuseWrites) throw new DOMException('Failed to write the report.', 'NotAllowedError');
     this.sent.push([id, new Uint8Array(data as ArrayBuffer)]);
     this.onSend?.(id);
+  }
+  async sendFeatureReport(id: number, data: BufferSource) {
+    if (!this.opened)
+      throw new DOMException('The device must be opened first.', 'InvalidStateError');
+    this.featuresSent.push([id, new Uint8Array(data as ArrayBuffer)]);
   }
   /** Sends an input report, which the page's WebHID handled at `timeMs`. */
   report(id: number, bytes: Uint8Array, timeMs: number) {
@@ -127,6 +134,22 @@ const reports = (...declared: Declared): HIDCollectionInfo[] => [
 const withOutputs = (inputs: Declared, outputs: Declared): HIDCollectionInfo[] => [
   { usagePage: 0x01, usage: 0x05, inputReports: items(inputs), outputReports: items(outputs) }
 ];
+
+/** The Steam Controller over USB: its vendor-defined collection, which declares its state and
+ * battery reports, its rumble and the feature report that sets its settings. */
+const steamUsb = () =>
+  new FakeDevice(0x28de, 0x1302, 'Steam Controller', [
+    {
+      usagePage: 0xff00,
+      usage: 0x01,
+      inputReports: items([
+        [0x42, 45],
+        [0x43, 14]
+      ]),
+      outputReports: items([[0x80, 9]]),
+      featureReports: items([[0x01, 63]])
+    }
+  ]);
 
 const dualSenseUsb = () =>
   new FakeDevice(
@@ -309,6 +332,42 @@ describe('HidReader', () => {
       motion: [0, 0, 0, 0, 0, 0, 0],
       battery: { level: 0, status: 'discharging' }
     });
+  });
+
+  it('declares a pad from a report that carries no touch with no finger down', async () => {
+    // A Steam Controller's battery report, which comes before its state: nothing yet says a finger
+    // is on either trackpad.
+    const pad = steamUsb();
+    await started(pad);
+    expect(pad.featuresSent.map(([id, data]) => [id, data[0]])).toEqual([[0x01, 0x87]]);
+    pad.report(0x43, Uint8Array.of(1, 64, ...new Array(12).fill(0)), 1000);
+    const [[, info, state]] = of('connected') as [string, DeviceInfo, DeviceState][];
+    expect(info.touch).toMatchObject({ contacts: 2, surfaces: 2 });
+    expect(state.touch).toEqual([-1, 0, 0, -1, 0, 0]);
+    expect(state.battery).toEqual({ level: 64, status: 'discharging' });
+
+    // Its state, with a finger on the left trackpad, then reads as it comes.
+    const touched = new Uint8Array(45);
+    const view = new DataView(touched.buffer);
+    view.setUint32(1, 2 ** 25, true);
+    view.setInt16(17, -32768, true);
+    view.setInt16(19, 32767, true);
+    pad.report(0x42, touched, 1004);
+    await wait(16);
+    expect(batches()[0].touch).toEqual([[1_004_000, 0, 0, 0, -1, 32768, 32767]]);
+  });
+
+  it('declares a pad from a report that carries no battery with its battery unknown', async () => {
+    // A Steam Controller's state first: its battery, which report 0x43 carries, is not known, rather
+    // than empty and discharging, until that comes.
+    const pad = steamUsb();
+    await started(pad);
+    pad.report(0x42, new Uint8Array(45), 1000);
+    const [[, , state]] = of('connected') as [string, DeviceInfo, DeviceState][];
+    expect(state.battery).toEqual({ level: 0, status: 'unknown' });
+    pad.report(0x43, Uint8Array.of(2, 30, ...new Array(12).fill(0)), 1004);
+    await wait(16);
+    expect(batches()[0].battery).toEqual({ t: 1_004_000, level: 30, status: 'charging' });
   });
 
   it('sends touch and motion rows as they change, and the battery when it does', async () => {

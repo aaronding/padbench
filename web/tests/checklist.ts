@@ -109,7 +109,8 @@ export const CHECKLIST: Checklist = {
         gamepad: [
           'controllers.test.ts › the controller drawing follows a press, a stick and a trigger',
           'xbox.test.ts › the xbox-series is drawn as itself, with no Layout, its triggers filling as they are pulled',
-          'nintendo.test.ts › a Switch Pro Controller is drawn as itself, with no Layout, and Light and Vibrate in its tools'
+          'nintendo.test.ts › a Switch Pro Controller is drawn as itself, with no Layout, and Light and Vibrate in its tools',
+          'steam-drawing.test.ts › the Steam Controller is drawn as itself, with no Layout, its triggers filling as they are pulled'
         ],
         webhid: [
           'webhid.test.ts › a DualShock 4 is read by its own decoder, with its touchpad, motion and battery',
@@ -167,7 +168,8 @@ export const CHECKLIST: Checklist = {
         },
         webhid: [
           'webhid.test.ts › a Bluetooth DualSense switches to its full report from its Controller tab, after the warning',
-          'webhid.test.ts › a DualShock 4 is read by its own decoder, with its touchpad, motion and battery'
+          'webhid.test.ts › a DualShock 4 is read by its own decoder, with its touchpad, motion and battery',
+          'steam.test.ts › a Steam Controller added through "+" has its mouse and keyboard turned off, and is read'
         ],
         engine: [
           "controllers.test.ts › a DualSense read by the engine's HID reader shows its bus, rate and raw reports",
@@ -402,7 +404,9 @@ export const CHECKLIST: Checklist = {
           ]
         },
         webhid: [
-          'webhid.test.ts › a DualShock 4 is read by its own decoder, with its touchpad, motion and battery'
+          'webhid.test.ts › a DualShock 4 is read by its own decoder, with its touchpad, motion and battery',
+          "steam.test.ts › a Steam Controller's trackpads each show their finger in its Raw tab",
+          "steam.test.ts › a finger on each of a Steam Controller's trackpads shows on that trackpad in its drawing"
         ],
         engine: [
           'controllers.test.ts › a finger on a DualSense read by the engine moves on the drawn touchpad, trailing',
@@ -642,13 +646,9 @@ export const CHECKLIST: Checklist = {
         gamepad: [
           'screen.test.ts › Vibrate is offered where it can run, and the Controller tab lists what padbench reaches'
         ],
-        webhid: {
-          not: 'Every pad WebHID rumbles, a DualSense, a DualShock 4 and the Switch Pro Controllers, has a stage of its own, where Vibrate opens the motor test.',
-          shownBy: [
-            'webhid.test.ts › on the PlayStation stage, Vibrate opens the motor test, choosing WebHID on a DualSense the browser cannot rumble',
-            'webhid.test.ts › a Switch Pro Controller is shaken hands with, then read with its motion and battery'
-          ]
-        },
+        webhid: [
+          "steam.test.ts › Vibrate plays a Steam Controller's motors through report 0x80, each alone, then both"
+        ],
         engine: [
           'controllers.test.ts › Vibrate rumbles a pad the engine can, and warns before switching a Bluetooth Sony pad'
         ],

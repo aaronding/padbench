@@ -224,7 +224,7 @@ public static class Switch2Pro
 
         public BatteryInfo? Battery { get; } = new() { Raw = $"[{Power}]", Max = Levels };
 
-        public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, out long level, out BatteryStatus status) =>
+        public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, ref long level, ref BatteryStatus status) =>
             (level, status) = ReadPower(data[Power]);
     }
 
@@ -238,7 +238,7 @@ public static class Switch2Pro
 
         public BatteryInfo? Battery => null;
 
-        public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, out long level, out BatteryStatus status)
+        public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, ref long level, ref BatteryStatus status)
         {
             motion[0] = Word(data, 3);
             motion[1] = Word(data, 5);
@@ -246,7 +246,6 @@ public static class Switch2Pro
             motion[3] = Word(data, 0);
             motion[4] = Word(data, 2);
             motion[5] = -Word(data, 1);
-            (level, status) = (0, BatteryStatus.Unknown);
         }
 
         /// <summary>The accelerometer's x, y and z, then the gyroscope's, by

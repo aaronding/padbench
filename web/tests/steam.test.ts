@@ -1,0 +1,322 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+// The Steam Controller through WebHID (docs/plan.md, The Steam Controller): added through "+", by
+// its ids, since it presents no gamepad; its link turns its mouse and keyboard off as WebHID's
+// reader opens it, and again every 3 seconds, after which its reports reach the tester, which
+// names it, reads its controls and labels its buttons as it prints them, and reads its battery
+// from a report of its own. WebHID is faked in the page, and workers taken away, since a worker
+// would see the browser's own: the page then reads with the same code, as it does in a browser
+// whose workers lack WebHID.
+
+interface FakeSteam {
+  /** The feature reports and output reports written to it, each its id and bytes in hexadecimal,
+   * the zeros after the last byte left out. */
+  features: [number, string][];
+  sent: [number, string][];
+  /** The filters the picker was opened with. */
+  filters: Record<string, number>[][];
+  /** The buttons' 32 bits, and the sticks', triggers' and trackpads' values, its reports carry:
+   * each trackpad's x, y and pressure, the left's then the right's. */
+  buttons: number;
+  sticks: number[];
+  triggers: number[];
+  pads: number[];
+}
+
+type Fakes = { fakeSteam: FakeSteam };
+
+/** Fakes the pad over USB through WebHID, not yet approved: its vendor-defined collection, which
+ * declares its state and battery reports, its rumble and its settings. It sends nothing until its
+ * mouse and keyboard are turned off, then report 0x42 every 4 ms and its battery, report 0x43,
+ * every 100 ms, at 64% and discharging. The Gamepad API lists no pad, as a browser's lists none
+ * for it. */
+async function fakeSteam(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const fakes = window as unknown as Fakes;
+    const state: FakeSteam = {
+      features: [],
+      sent: [],
+      filters: [],
+      buttons: 0,
+      sticks: [0, 0, 0, 0],
+      triggers: [0, 0],
+      pads: [0, 0, 0, 0, 0, 0]
+    };
+    fakes.fakeSteam = state;
+    const hex = (data: BufferSource) => {
+      const bytes = ArrayBuffer.isView(data)
+        ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+        : new Uint8Array(data);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0'))
+        .join('')
+        .replace(/(00)+$/, '');
+    };
+    const report = (reportId: number, bytes: number) => ({
+      reportId,
+      items: [{ reportSize: 8, reportCount: bytes }]
+    });
+    class SteamPad extends EventTarget {
+      readonly vendorId = 0x28de;
+      readonly productId = 0x1302;
+      readonly productName = 'Steam Controller';
+      readonly collections = [
+        {
+          usagePage: 0xff00,
+          usage: 1,
+          inputReports: [report(0x42, 45), report(0x43, 14), report(0x45, 45), report(0x47, 45)],
+          outputReports: [report(0x80, 9)],
+          featureReports: [report(0x01, 63)]
+        }
+      ];
+      opened = false;
+      reporting: ReturnType<typeof setInterval> | undefined;
+      ticks = 0;
+      async open() {
+        this.opened = true;
+      }
+      async close() {
+        this.opened = false;
+      }
+      async forget() {}
+      async receiveFeatureReport() {
+        return new DataView(new ArrayBuffer(0));
+      }
+      async sendReport(reportId: number, data: BufferSource) {
+        state.sent.push([reportId, hex(data)]);
+      }
+      async sendFeatureReport(reportId: number, data: BufferSource) {
+        state.features.push([reportId, hex(data)]);
+        this.start();
+      }
+      emit(reportId: number, data: DataView) {
+        const event = new Event('inputreport');
+        Object.defineProperties(event, {
+          device: { value: this },
+          reportId: { value: reportId },
+          data: { value: data }
+        });
+        this.dispatchEvent(event);
+      }
+      /** Reports from now on, as a pad whose mouse and keyboard are off. */
+      start() {
+        this.reporting ??= setInterval(() => {
+          if (!this.opened) return;
+          const view = new DataView(new ArrayBuffer(45));
+          view.setUint8(0, this.ticks & 0xff);
+          view.setUint32(1, state.buttons >>> 0, true);
+          state.triggers.forEach((v, i) => view.setInt16(5 + 2 * i, v, true));
+          state.sticks.forEach((v, i) => view.setInt16(9 + 2 * i, v, true));
+          state.pads.forEach((v, i) => view.setInt16(17 + 2 * i, v, true));
+          view.setInt16(37, 16384, true);
+          this.emit(0x42, view);
+          if (this.ticks++ % 25 === 0) {
+            const battery = new DataView(new ArrayBuffer(14));
+            battery.setUint8(0, 1);
+            battery.setUint8(1, 64);
+            this.emit(0x43, battery);
+          }
+        }, 4);
+      }
+    }
+    const pad = new SteamPad();
+    const approved: SteamPad[] = [];
+    const hid = Object.assign(new EventTarget(), {
+      getDevices: async () => [...approved],
+      // "+" lists it by its ids; the fake user approves it.
+      requestDevice: async ({ filters }: { filters: Record<string, number>[] }) => {
+        state.filters.push(filters);
+        if (!filters.some((f) => f.vendorId === 0x28de && f.productId === 0x1302)) return [];
+        if (!approved.includes(pad)) approved.push(pad);
+        return [pad];
+      }
+    });
+    Object.defineProperty(Navigator.prototype, 'hid', { configurable: true, get: () => hid });
+    Object.defineProperty(window, 'Worker', { configurable: true, value: undefined });
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [null, null, null, null]
+    });
+  });
+}
+
+const fake = (page: Page) => ({
+  features: () => page.evaluate(() => (window as unknown as Fakes).fakeSteam.features),
+  sent: () => page.evaluate(() => (window as unknown as Fakes).fakeSteam.sent),
+  set: (change: Partial<Pick<FakeSteam, 'buttons' | 'sticks' | 'triggers' | 'pads'>>) =>
+    page.evaluate((change) => Object.assign((window as unknown as Fakes).fakeSteam, change), change)
+});
+
+/** Opens the tester, once the page reads pads and knows the models. */
+async function open(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-webhid', 'live');
+  await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
+}
+
+/** Adds the pad through "+", which opens WebHID's picker for any controller. */
+async function add(page: Page): Promise<void> {
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Add a controller through WebHID…' })
+    .click();
+}
+
+/** What Copy details, in the pad's Controller tab, puts on the clipboard. */
+async function copied(page: Page): Promise<string> {
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  const section = page.locator('article.controller [data-send]');
+  await section.getByRole('button', { name: 'Copy details' }).click();
+  await expect(section.getByRole('button', { name: 'Copied' })).toBeVisible();
+  return (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
+}
+
+/** The pad's drawing, once it reads controls. */
+const drawn = (page: Page, selector: string) => page.locator(`.live-pad ${selector}`);
+
+/** The setting that turns its mouse and keyboard off, as the fake records it. */
+const OFF: [number, string] = [0x01, '870309'];
+
+test.beforeEach(async ({ context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+});
+
+test('a Steam Controller added through "+" has its mouse and keyboard turned off, and is read', async ({
+  page
+}) => {
+  await fakeSteam(page);
+  const pad = fake(page);
+  await open(page);
+  await add(page);
+
+  // The setting goes as the reader opens it; its reports follow, and it is named by its record.
+  await expect.poll(pad.features).toEqual([OFF]);
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Valve Steam Controller');
+
+  // A pressed lights its drawing's A; Back is read from the bit SDL reads it from.
+  await expect(drawn(page, '[data-control="south"]')).not.toHaveClass(/pressed/);
+  await pad.set({ buttons: 0x1 });
+  await expect(drawn(page, '[data-control="south"]')).toHaveClass(/pressed/);
+  await pad.set({ buttons: 1 << 14 });
+  await expect(drawn(page, '[data-control="back"]')).toHaveClass(/pressed/);
+
+  // Its back buttons, drawn below the grips, labelled as it prints them, and pressed by their bits.
+  await expect(drawn(page, '[data-control="left_paddle1"]')).toHaveText('L4');
+  await expect(drawn(page, '[data-control="right_paddle2"]')).toHaveText('R5');
+  await pad.set({ buttons: 1 << 17 });
+  await expect(drawn(page, '[data-control="left_paddle1"]')).toHaveClass(/pressed/);
+  await pad.set({ buttons: 0 });
+
+  // Copy details says what WebHID reported of it, its motion and its battery, from report 0x43.
+  const details = await copied(page);
+  expect(details).toContain('Product name: "Steam Controller"\n');
+  expect(details).toContain('"usagePage":65280');
+  expect(details).toContain('Motion: Uncalibrated, so values are approximate\n');
+  expect(details).toContain('Battery: Level 64 of 100, discharging\n');
+});
+
+test('a Steam Controller has its mouse and keyboard turned off again every 3 seconds', async ({
+  page
+}) => {
+  await fakeSteam(page);
+  const pad = fake(page);
+  await open(page);
+  await add(page);
+  await expect.poll(pad.features).toEqual([OFF]);
+  await expect.poll(pad.features, { timeout: 5_000 }).toEqual([OFF, OFF]);
+});
+
+test("a Steam Controller's trackpads each show their finger in its Raw tab", async ({ page }) => {
+  await fakeSteam(page);
+  const pad = fake(page);
+  await open(page);
+  await add(page);
+  await expect(drawn(page, '[data-control="south"]')).toBeVisible();
+  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+  const touch = page.locator('article.controller [data-touch]');
+  await expect(touch).toHaveText('No finger');
+  // A finger on each trackpad, by the touch bits, the left's at its top left and the right's a
+  // little right of its middle and down: each trackpad's contact, by its own number.
+  await pad.set({ buttons: (2 ** 25) | (2 ** 21), pads: [-32768, 32767, 900, 100, -200, 900] });
+  const fingers = touch.locator('.contact');
+  await expect(fingers).toHaveText(['Finger 0 at 0, 0', 'Finger 1 at 32868, 32967']);
+  // The left lifted.
+  await pad.set({ buttons: 2 ** 21 });
+  await expect(fingers).toHaveText(['Finger 1 at 32868, 32967']);
+});
+
+test("a finger on each of a Steam Controller's trackpads shows on that trackpad in its drawing", async ({
+  page
+}) => {
+  await fakeSteam(page);
+  const pad = fake(page);
+  await open(page);
+  await add(page);
+  const left = drawn(page, '[data-fingers="touchpad"] [data-finger="0"]');
+  const right = drawn(page, '[data-fingers="misc2"] [data-finger="0"]');
+  await expect(left).toHaveAttribute('visibility', 'hidden');
+  await expect(right).toHaveAttribute('visibility', 'hidden');
+  // Where each tip is drawn on the page, its trackpad turned with it.
+  const at = (finger: Locator) =>
+    finger.locator('circle').evaluate((tip) => {
+      const { x, y, width, height } = tip.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    });
+  const box = (control: string) =>
+    drawn(page, `[data-control="${control}"] .cap`).evaluate((cap) => {
+      const { left, top, right, bottom } = cap.getBoundingClientRect();
+      return { left, top, right, bottom };
+    });
+  // The left's finger at its trackpad's top left and the right's at its middle, each inside the
+  // trackpad that reads it.
+  await pad.set({ buttons: (2 ** 25) | (2 ** 21), pads: [-32768, 32767, 900, 0, 0, 900] });
+  await expect(left).toHaveAttribute('visibility', 'visible');
+  await expect(right).toHaveAttribute('visibility', 'visible');
+  for (const [finger, control] of [
+    [left, 'touchpad'],
+    [right, 'misc2']
+  ] as const) {
+    const tip = await at(finger);
+    const pad = await box(control);
+    expect(tip.x).toBeGreaterThan(pad.left);
+    expect(tip.x).toBeLessThan(pad.right);
+    expect(tip.y).toBeGreaterThan(pad.top);
+    expect(tip.y).toBeLessThan(pad.bottom);
+  }
+  const corner = await at(left);
+  const leftPad = await box('touchpad');
+  expect(corner.x - leftPad.left).toBeLessThan((leftPad.right - leftPad.left) / 3);
+  expect(corner.y - leftPad.top).toBeLessThan((leftPad.bottom - leftPad.top) / 3);
+  const middle = await at(right);
+  const rightPad = await box('misc2');
+  expect(Math.abs(middle.x - (rightPad.left + rightPad.right) / 2)).toBeLessThan(4);
+  expect(Math.abs(middle.y - (rightPad.top + rightPad.bottom) / 2)).toBeLessThan(4);
+  // The left lifted, and the right's finger stays.
+  await pad.set({ buttons: 2 ** 21 });
+  await expect(left).toHaveAttribute('visibility', 'hidden');
+  await expect(right).toHaveAttribute('visibility', 'visible');
+});
+
+test("Vibrate plays a Steam Controller's motors through report 0x80, each alone, then both", async ({
+  page
+}) => {
+  await fakeSteam(page);
+  const pad = fake(page);
+  await open(page);
+  await add(page);
+  await expect(drawn(page, '[data-control="south"]')).toBeVisible();
+  await page
+    .locator('#stage .pad-tools')
+    .getByRole('button', { name: 'Vibrate', exact: true })
+    .click();
+  // Each motor at 0.8 of its most, the left's speed after the report's third byte and the right's
+  // after its sixth, then at rest, as the vibration test steps through them: what report 0x80
+  // carries, each change once.
+  const played = async () =>
+    (await pad.sent())
+      .filter(([id]) => id === 0x80)
+      .map(([, hex]) => hex)
+      .filter((hex, i, all) => hex !== all[i - 1]);
+  await expect
+    .poll(played, { timeout: 5_000 })
+    .toEqual(['000000cccc', '', '000000000000cccc', '', '000000cccc00cccc', '']);
+});

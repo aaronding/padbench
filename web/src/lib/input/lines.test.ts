@@ -128,6 +128,7 @@ const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'touch-read-undeclared.jsonl': ['bad_field', /^touch is declared only when caps\.touch is read/],
   'touch-row-length.jsonl': ['bad_field', /^c\[0\] has 4 items, not 7/],
   'touch-rows-out-of-order.jsonl': ['out_of_order', /^c\[1\] /],
+  'touch-surfaces-uneven.jsonl': ['bad_field', /^touch\.contacts per surface /],
   'touch-without-contacts.jsonl': ['bad_field', /^touch\.contacts /],
   'touch-without-declaration.jsonl': ['bad_field', /^c on device 2/],
   'unknown-bus.jsonl': ['bad_field', /^bus /],

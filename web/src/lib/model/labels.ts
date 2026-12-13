@@ -32,12 +32,26 @@ const SIDEWAYS = new Set(['057e:2006', '057e:2007']);
 
 /** Words a family's pads print where their set has others: the PlayStation set's are the
  * DualSense's, and the pads before it named those buttons differently, the PS4's Share, and the
- * PS3's Select and Start; and the Switch 2's pads print GL and GR on their back buttons, where
- * every set shares the Elite's numbers, and C on the button they add. */
+ * PS3's Select and Start; the Switch 2's pads print GL and GR on their back buttons, where every
+ * set shares the Elite's numbers, and C on the button they add; and Steam's pads, the Steam
+ * Controller, the Steam Deck and HORI's pad for Steam, have the Steam button where the Xbox set has
+ * its guide button, and Quick Access where it has Share, and Steam names their back buttons L4 and
+ * L5 on the left and R4 and R5 on the right, the upper first, and their trackpads' clicks, which
+ * SDL reports as the touchpad's, the left, and as misc2, the right. */
 const WORDS: Readonly<Partial<Record<Family, Partial<Record<Control, () => string>>>>> = {
   ps4: { back: m.label_share },
   ps3: { back: m.label_select, start: m.label_start },
-  'switch-2': { left_paddle1: () => 'GL', right_paddle1: () => 'GR', misc2: () => 'C' }
+  'switch-2': { left_paddle1: () => 'GL', right_paddle1: () => 'GR', misc2: () => 'C' },
+  steam: {
+    guide: m.label_steam,
+    misc1: m.label_quick_access,
+    touchpad: m.label_left_trackpad,
+    misc2: m.label_right_trackpad,
+    left_paddle1: () => 'L4',
+    left_paddle2: () => 'L5',
+    right_paddle1: () => 'R4',
+    right_paddle2: () => 'R5'
+  }
 };
 
 type Ids = Pick<DeviceInfo, 'vendor' | 'product'>;

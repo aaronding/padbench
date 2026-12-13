@@ -39,9 +39,11 @@ public interface IReportExtras
     /// <summary>
     /// Reads them from a report its format's <see cref="ReportFormat.Read"/> accepted: a touch
     /// row's values into <paramref name="touch"/>, a motion row's into <paramref name="motion"/>,
-    /// each sized for what is declared, and the battery's level and status.
+    /// each sized for what is declared, and the battery's level and status. What the report does
+    /// not carry is left as it was, as the Steam Controller's state reports leave its battery to
+    /// its report 0x43 (see <see cref="Steam"/>).
     /// </summary>
-    void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, out long level, out BatteryStatus status);
+    void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, ref long level, ref BatteryStatus status);
 }
 
 /// <summary>
@@ -228,8 +230,10 @@ public enum LinkPart
 }
 
 /// <summary>A report a link writes: its id, its bytes after the id, and what of what was asked of
-/// the link it carries out, where it carries anything.</summary>
-public sealed record LinkWrite(byte Id, byte[] Data, LinkPart? Carries = null);
+/// the link it carries out, where it carries anything; an output report, or, with
+/// <paramref name="Feature"/>, a feature report, as the Steam Controller takes its settings (see
+/// <see cref="SteamLink"/>).</summary>
+public sealed record LinkWrite(byte Id, byte[] Data, LinkPart? Carries = null, bool Feature = false);
 
 /// <summary>What a link does at a time: write a report, after which it is asked again at once, or
 /// wait until <see cref="Wake"/> and be asked again, unless a report comes first; neither while
@@ -326,6 +330,17 @@ public sealed record PadModel
     /// channels drive their actuators, as a DualSense is, so a reader may play tones on them as
     /// sound (see docs/plan.md, The DualSense's haptics).</summary>
     public bool HapticAudio { get; init; }
+
+    /// <summary>Whether its controls are in a vendor-defined top-level collection, of usage page
+    /// 0xff00 or above, as the Steam Controller's are beside the keyboard and mouse it acts as,
+    /// rather than in a joystick's, gamepad's or multi-axis controller's: a reader opens such a
+    /// collection by the model's ids, as SDL does.</summary>
+    public bool VendorCollection { get; init; }
+
+    /// <summary>For a model whose device carries pads through some of its USB interfaces alone, as
+    /// the Steam Controller's Puck carries one through each of its interfaces 2 to 5, where SDL
+    /// reads them: those interfaces' numbers. Null for a model read through any.</summary>
+    public IReadOnlyList<int>? Interfaces { get; init; }
 
     /// <summary>For a model that sends its full report only once a host has shaken hands with it,
     /// as the Switch Pro Controller does: the link for a pad on a bus, whose descriptor declares

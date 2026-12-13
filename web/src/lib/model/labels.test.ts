@@ -164,6 +164,23 @@ describe('deviceLabel', () => {
     expect(deviceLabel({ id: 'left_paddle1', raw: 'B19' }, { labels: 'nintendo' })).toBe('P3');
   });
 
+  it('calls a Steam pad’s back buttons L4 to R5, its trackpads by side, and Steam and Quick Access by name', () => {
+    const steam = { labels: 'xbox', printed: 'steam' } as const;
+    expect(deviceLabel({ id: 'left_paddle1', raw: 'B19' }, steam)).toBe('L4');
+    expect(deviceLabel({ id: 'left_paddle2', raw: 'B21' }, steam)).toBe('L5');
+    expect(deviceLabel({ id: 'right_paddle1', raw: 'B18' }, steam)).toBe('R4');
+    expect(deviceLabel({ id: 'right_paddle2', raw: 'B20' }, steam)).toBe('R5');
+    expect(deviceLabel({ id: 'touchpad', raw: 'B22' }, steam)).toBe('Left trackpad');
+    expect(deviceLabel({ id: 'misc2', raw: 'B16' }, steam)).toBe('Right trackpad');
+    expect(deviceLabel({ id: 'guide', raw: 'B10' }, steam)).toBe('Steam');
+    expect(deviceLabel({ id: 'misc1', raw: 'B15' }, steam)).toBe('Quick Access');
+    expect(deviceLabel(back, steam)).toBe('View');
+    // In another set the player chose, its words give way to the set's.
+    expect(deviceLabel({ id: 'left_paddle1', raw: 'B19' }, { ...steam, labels: 'nintendo' })).toBe(
+      'P3'
+    );
+  });
+
   it('keeps Xbox’s labels for a lone Joy-Con, which Chrome turns sideways', () => {
     expect(labelSetOf({ vendor: 0x057e, product: 0x2006 })).toBe('xbox');
     expect(labelSetOf({ vendor: 0x057e, product: 0x2007 })).toBe('xbox');
