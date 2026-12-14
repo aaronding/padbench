@@ -336,6 +336,7 @@ interface Tracked {
   motion?: readonly number[];
   battery?: DeviceState['battery'];
   playerLights?: DeviceState['playerLights'];
+  capsense?: number;
   /** The latest time anything from it carried. */
   t: Micros;
   /** The time of its latest declaration: what comes after is later. */
@@ -421,7 +422,7 @@ export class NamedControls implements InputSink {
 
   /** The device's state now, as the declaration made at its latest time gives it. */
   #state(device: Tracked): DeviceState {
-    const { naming, held, values, count, touch, motion, battery, playerLights } = device;
+    const { naming, held, values, count, touch, motion, battery, playerLights, capsense } = device;
     device.stateT = device.t;
     const state: DeviceState = {
       t: device.t,
@@ -433,6 +434,7 @@ export class NamedControls implements InputSink {
     if (motion) state.motion = motion;
     if (battery) state.battery = battery;
     if (playerLights) state.playerLights = playerLights;
+    if (capsense !== undefined) state.capsense = capsense;
     if (!naming) return state;
     const named = nameState(naming, state);
     device.named = [...named.axes];
@@ -485,6 +487,7 @@ export class NamedControls implements InputSink {
     device.motion = state.motion;
     device.battery = state.battery;
     device.playerLights = state.playerLights;
+    device.capsense = state.capsense;
   }
 
   input(batch: InputBatch): void {
@@ -533,9 +536,10 @@ export class NamedControls implements InputSink {
       }
     }
     rowsUntil(Infinity);
-    for (const extra of [out.touch, out.motion]) {
-      for (const touchOrMotion of extra ?? []) touchOrMotion[0] = later(touchOrMotion[0]);
+    for (const extra of [out.touch, out.motion, out.capsense]) {
+      for (const row of extra ?? []) row[0] = later(row[0]);
     }
+    if (out.capsense?.length) device.capsense = out.capsense.at(-1)![1];
     if (out.touch?.length) device.touch = out.touch.at(-1)!.slice(1);
     if (out.motion?.length) device.motion = out.motion.at(-1)!.slice(1);
     if (out.battery) {

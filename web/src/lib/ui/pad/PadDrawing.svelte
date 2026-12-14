@@ -33,7 +33,10 @@
   //     a finger: shown while it is down, with its tip moved to where it is and its trail through
   //     where it just was. A pad with several touch surfaces, as the Steam Controller's trackpads,
   //     has an element with data-fingers for each, in the order the pad declares them, each naming
-  //     the control whose `.cap` outlines it (`touchpad` where it names none).
+  //     the control whose `.cap` outlines it (`touchpad` where it names none);
+  //   - the class `touched` on an element with data-capsense="left_stick" (and so on, as SDL
+  //     names a pad's touch sensors) lights it while that sensor is touched: the Steam
+  //     Controller's sticks' tops and its grips.
   // It is hidden from screen readers, who get the Controller tab's grid of controls, and always
   // runs left to right: a controller's left stick is on the left in every language.
   //

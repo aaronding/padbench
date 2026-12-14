@@ -17,6 +17,7 @@ import {
   TONE_LOWEST_HZ,
   TONE_MOST_AMPLITUDE,
   deviceKey,
+  type CapSenseRow,
   type ClockCommand,
   type DeviceId,
   type DeviceInfo,
@@ -564,6 +565,7 @@ export class EngineSource implements InputSource {
         if (message.motion !== undefined) info.motion = message.motion;
         if (message.battery !== undefined) info.battery = message.battery;
         if (message.playerLights !== undefined) info.playerLights = message.playerLights;
+        if (message.capsense !== undefined) info.capsense = message.capsense;
         if (message.colours !== undefined) info.colours = message.colours;
         if (message.vendor !== undefined && message.product !== undefined) {
           info.vendor = message.vendor;
@@ -575,11 +577,12 @@ export class EngineSource implements InputSource {
           axes: message.state.axes,
           changeCount: message.n
         };
-        const { touch, motion, battery, playerLights } = message.state;
+        const { touch, motion, battery, playerLights, capsense } = message.state;
         if (touch !== undefined) state.touch = touch;
         if (motion !== undefined) state.motion = motion;
         if (battery !== undefined) state.battery = battery;
         if (playerLights !== undefined) state.playerLights = playerLights;
+        if (capsense !== undefined) state.capsense = capsense;
         const known = this.#devices.has(id);
         // A snapshot declaring a device the page already has follows a stream that broke off: a
         // lost line, one that could not be read, or an attach that went unanswered. What happened
@@ -665,6 +668,11 @@ export class EngineSource implements InputSource {
           const { t, lit, flashing } = message.l;
           input.playerLights = { t: t - offset, lit, flashing };
           if (input.playerLights.t > latest) latest = input.playerLights.t;
+        }
+        if (message.k) {
+          input.capsense = message.k.map(([t, touched]): CapSenseRow => [t - offset, touched]);
+          const last = input.capsense.at(-1);
+          if (last && last[0] > latest) latest = last[0];
         }
         this.#lastTime.set(device, latest);
         sink.input(input);

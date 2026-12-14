@@ -140,6 +140,18 @@ function hidDevice(): Record<string, unknown> {
     .find((message) => message.type === 'device');
 }
 
+/** The Steam Controller's device line from shared/protocol/messages/steam.jsonl, as the engine
+ * declares it, with its touch sensors touched as `capsense` says. */
+function steamDevice(capsense: number): Record<string, unknown> {
+  const sample = new URL('../../shared/protocol/messages/steam.jsonl', import.meta.url);
+  const device = readFileSync(sample, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line))
+    .find((message) => message.type === 'device');
+  return { ...device, state: { ...device.state, capsense } };
+}
+
 /** Waits until the page has polled the Gamepad API again, so a check that nothing changed
  * checks the new value rather than passing before it was read. */
 async function afterPoll(page: Page): Promise<void> {
@@ -810,6 +822,24 @@ test('a pad read through the Gamepad API has no thinning to turn off', async ({ 
   for (const extra of ['touch', 'motion', 'battery']) {
     await expect(page.locator(`[data-${extra}]`)).toHaveText('Not read through this source');
   }
+});
+
+test("an engine Steam Controller's touch sensors light its drawing and are named in its Raw tab", async ({
+  page
+}) => {
+  // Its left stick's top and its left grip touched, as its device line says.
+  await fakeEngine(page, steamDevice(0b0101));
+  await page.goto('/');
+  const sensor = (id: string) => page.locator(`#stage .live-pad [data-capsense="${id}"]`);
+  await expect(sensor('left_stick')).toHaveClass(/touched/);
+  await expect(sensor('left_grip')).toHaveClass(/touched/);
+  await expect(sensor('right_stick')).not.toHaveClass(/touched/);
+  await expect(sensor('right_grip')).not.toHaveClass(/touched/);
+  await openTab(page, 'Raw');
+  await expect(page.locator('article.controller [data-capsense] .sensor')).toHaveText([
+    'Left stick',
+    'Left grip'
+  ]);
 });
 
 test("the Raw tab shows an engine DualSense's touchpad, motion and battery", async ({ page }) => {

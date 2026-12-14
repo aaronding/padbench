@@ -5,7 +5,9 @@
   or in the sensors' nominal units, and so approximate, though at rest the accelerometer reads
   about 1 g either way: the tab's motion section shows the values (MotionReadout.svelte). A finger
   moves with every report, so its place is taken at most ten times a second, and reads rather than
-  flickers. What it says of each is extras.ts's, which Copy details says too. Where it says the
+  flickers. A pad with touch sensors, as the Steam Controller's in its sticks and grips, has a
+  line more, naming those touched as they are touched, a tap among them (controllers.svelte.ts,
+  `capsenseShown`). What it says of each is extras.ts's, which Copy details says too. Where it says the
   source does not read one, or only once the pad is switched to its full report, the first that
   says so has a "?", chosen by that value, which the others saying the same do without.
 -->
@@ -18,7 +20,7 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale } from '$lib/paraglide/runtime';
   import Explain from './Explain.svelte';
-  import { batteryText, motionText, unreadText } from './extras';
+  import { batteryText, capSenseNames, motionText, unreadText } from './extras';
 
   let { controller }: { controller: Controller } = $props();
 
@@ -122,6 +124,16 @@
 <dd data-motion>{motionText(info)}{@render why(explained.motion)}</dd>
 <dt>{m.details_battery()}</dt>
 <dd data-battery>{batteryText(info, controller.battery)}{@render why(explained.battery)}</dd>
+{#if info.capsense}
+  <dt>{m.details_capsense()}</dt>
+  <dd data-capsense>
+    {#each capSenseNames(info.capsense, controller.capsenseShown) as name (name)}
+      <span class="sensor">{name}</span>
+    {:else}
+      {m.details_capsense_none()}
+    {/each}
+  </dd>
+{/if}
 
 {#snippet why(support: Why | undefined)}
   {#if support}<Explain explanation={unreadExplained(support)} />{/if}
@@ -129,7 +141,8 @@
 
 <style>
   @layer components {
-    .contact:not(:last-child)::after {
+    .contact:not(:last-child)::after,
+    .sensor:not(:last-child)::after {
       content: ' · ';
     }
 

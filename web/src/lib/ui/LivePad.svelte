@@ -120,6 +120,8 @@
     /** Each touch surface's fingers, where the drawing has the surface and the device reads
      * touch: a touchpad's, or each trackpad's in turn. */
     touch: Touch[];
+    /** Each touch sensor the drawing has, by its bit among those the device declares. */
+    sensors: { bit: number; el: Element; lit: boolean }[];
   }
 
   /** A finger drawn on the touchpad: the contact it follows, where it is on the surface and so on
@@ -313,8 +315,14 @@
         el,
         digit: 5
       })),
-      touch: touchOf(info)
+      touch: touchOf(info),
+      sensors: []
     };
+    info.capsense?.sensors.forEach((sensor, bit) => {
+      for (const el of root.querySelectorAll(`[data-capsense="${sensor}"]`)) {
+        parts.sensors.push({ bit, el, lit: false });
+      }
+    });
     info.buttons.forEach((button, index) => {
       const el = find(`[data-control="${button.id}"]`);
       if (el) parts.buttons.push({ index, el, lit: false });
@@ -356,8 +364,8 @@
       const { info, pressed, triggers, axes } = controller;
       // A new description (a `changed` with other controls) means other parts.
       if (parts?.info !== info) {
-        for (const el of root.querySelectorAll('.pressed, .moved')) {
-          el.classList.remove('pressed', 'moved');
+        for (const el of root.querySelectorAll('.pressed, .moved, .touched')) {
+          el.classList.remove('pressed', 'moved', 'touched');
         }
         parts = partsFor(info);
       }
@@ -401,6 +409,13 @@
         part.el.classList.toggle('moved', moved);
       }
       for (const touch of parts.touch) drawFingers(touch, controller.touch, now);
+      const touched = controller.capsenseShown ?? 0;
+      for (const sensor of parts.sensors) {
+        const lit = (touched & (1 << sensor.bit)) !== 0;
+        if (lit === sensor.lit) continue;
+        sensor.lit = lit;
+        sensor.el.classList.toggle('touched', lit);
+      }
       const dpad = parts.dpad;
       if (!dpad) return;
       const up = pressed[dpad.up] === true;

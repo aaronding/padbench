@@ -10,6 +10,7 @@ import {
   BATTERY_STATUSES,
   BUSES,
   BUTTON_CHANGE_KINDS,
+  CAPSENSE,
   EXTRA_SUPPORT,
   WRITE_SUPPORT,
   WRITES,
@@ -27,6 +28,7 @@ import {
   type AxisInfo,
   type BatteryInfo,
   type ButtonInfo,
+  type CapSenseInfo,
   type DeviceMessage,
   type EngineMessage,
   type HidDescription,
@@ -95,12 +97,13 @@ interface Known {
   nextRow: number;
   /** The same for raw reports, which may have the declaration's own time. */
   nextReport: number;
-  /** The same for touch rows, motion rows, battery readings and player lights readings, which
-   * are later than it. */
+  /** The same for touch rows, motion rows, battery readings, player lights readings and touch
+   * sensor rows, which are later than it. */
   nextTouch: number;
   nextMotion: number;
   nextBattery: number;
   nextLights: number;
+  nextCapSense: number;
   /** How many lines had been missed in all, as of this device's latest batch or device line. */
   missedAt: number;
 }
@@ -392,6 +395,7 @@ export class LineParser {
     optional(value, 'motion', motionInfo);
     optional(value, 'battery', batteryInfo);
     optional(value, 'playerLights', playerLightsInfo);
+    optional(value, 'capsense', capSenseInfo);
     optional(value, 'colours', padColours);
 
     const caps = object(value.caps, 'caps');
@@ -442,6 +446,10 @@ export class LineParser {
       }
       playerLightsReading(state.playerLights, device.playerLights, 'state.playerLights', false);
     }
+    if ('capsense' in state !== 'capsense' in value) {
+      reject('bad_field', 'state.capsense is there exactly when touch sensors are declared');
+    }
+    if (device.capsense) capSenseTouched(state.capsense, device.capsense, 'state.capsense');
     const n = count(value.n, 'n');
     oneOf(value.stream, STREAMS, 'stream');
     optional(value, 'hid', hidDescription);
@@ -469,6 +477,7 @@ export class LineParser {
       nextMotion: t + 1,
       nextBattery: t + 1,
       nextLights: t + 1,
+      nextCapSense: t + 1,
       missedAt: this.#missedTotal + missed
     });
     this.#snapshot?.declared.add(id);
@@ -539,7 +548,7 @@ export class LineParser {
       });
     }
 
-    const { touch, motion, battery, playerLights } = known.declaration;
+    const { touch, motion, battery, playerLights, capsense } = known.declaration;
     let nextTouch = known.nextTouch;
     if ('c' in value) {
       if (!touch) reject('bad_field', `c on device ${id}, which declares no touch`);
@@ -572,6 +581,18 @@ export class LineParser {
       if (t < nextLights) reject('out_of_order', `l at ${t} goes back in time`);
       nextLights = t;
     }
+    let nextCapSense = known.nextCapSense;
+    if ('k' in value) {
+      if (!capsense) reject('bad_field', `k on device ${id}, which declares no touch sensors`);
+      array(value.k, 'k').forEach((r, i) => {
+        const row = array(r, `k[${i}]`);
+        if (row.length !== 2) reject('bad_field', `k[${i}] has ${row.length} items, not 2`);
+        const t = count(row[0], `k[${i}][0]`);
+        capSenseTouched(row[1], capsense, `k[${i}][1]`);
+        if (t < nextCapSense) reject('out_of_order', `k[${i}] at ${t} goes back in time`);
+        nextCapSense = t;
+      });
+    }
 
     known.held = held;
     known.count = n + b.length;
@@ -582,6 +603,7 @@ export class LineParser {
     known.nextMotion = nextMotion;
     known.nextBattery = nextBattery;
     known.nextLights = nextLights;
+    known.nextCapSense = nextCapSense;
     known.missedAt = missedAt;
     return lost;
   }
@@ -607,7 +629,7 @@ export class LineParser {
   }
 }
 
-const EXTRAS = ['touch', 'motion', 'battery', 'playerLights'] as const;
+const EXTRAS = ['touch', 'motion', 'battery', 'playerLights', 'capsense'] as const;
 
 /** A number of something a device declares, such as a touch surface's contacts: from 1. */
 const size = (value: unknown, name: string) => integer(value, name, 1);
@@ -650,6 +672,24 @@ function playerLightsInfo(value: unknown, name: string): PlayerLightsInfo {
   const lights = object(value, name);
   integer(lights.count, `${name}.count`, 1, 8);
   return lights as unknown as PlayerLightsInfo;
+}
+
+/** Touch sensors: at least one of SDL's, each once. */
+function capSenseInfo(value: unknown, name: string): CapSenseInfo {
+  const capsense = object(value, name);
+  string(capsense.raw, `${name}.raw`);
+  const sensors = array(capsense.sensors, `${name}.sensors`);
+  if (sensors.length === 0) reject('bad_field', `${name}.sensors is empty`);
+  sensors.forEach((sensor, i) => {
+    const id = oneOf(sensor, CAPSENSE, `${name}.sensors[${i}]`);
+    if (sensors.indexOf(id) !== i) reject('bad_field', `${name}.sensors lists ${id} twice`);
+  });
+  return capsense as unknown as CapSenseInfo;
+}
+
+/** The touch sensors touched: a bit for each declared sensor. */
+function capSenseTouched(value: unknown, capsense: CapSenseInfo, name: string): void {
+  integer(value, name, 0, 2 ** capsense.sensors.length - 1);
 }
 
 /** A colour: its red, green and blue, each from 0 to 255. */
@@ -793,6 +833,7 @@ function sameDeclaration(a: DeviceMessage, b: DeviceMessage): boolean {
     sameJson(a.motion, b.motion) &&
     sameJson(a.battery, b.battery) &&
     sameJson(a.playerLights, b.playerLights) &&
+    sameJson(a.capsense, b.capsense) &&
     sameJson(a.colours, b.colours)
   );
 }

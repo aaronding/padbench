@@ -49,6 +49,7 @@ interface Tracked {
   motion: readonly number[] | undefined;
   battery: BatteryState | undefined;
   playerLights: PlayerLightsState | undefined;
+  capsense: number | undefined;
 }
 
 export interface RecorderOptions {
@@ -163,6 +164,7 @@ export class Recorder implements InputSink {
       tracked.motion = batch.motion?.at(-1) ?? tracked.motion;
       if (batch.battery) tracked.battery = batch.battery;
       if (batch.playerLights) tracked.playerLights = batch.playerLights;
+      tracked.capsense = batch.capsense?.at(-1)?.[1] ?? tracked.capsense;
     }
     // Written before the next sink has it, which may move a row's time where it must.
     if (this.#device === batch.device) {
@@ -207,7 +209,8 @@ export class Recorder implements InputSink {
       touch: undefined,
       motion: undefined,
       battery: undefined,
-      playerLights: undefined
+      playerLights: undefined,
+      capsense: undefined
     });
   }
 }
@@ -239,7 +242,9 @@ function stateOf(tracked: Tracked): DeviceState {
   if (touch) out.touch = touch;
   if (motion) out.motion = motion;
   if (battery) out.battery = battery;
+  const capsense = tracked.capsense ?? state.capsense;
   if (lights) out.playerLights = lights;
+  if (capsense !== undefined) out.capsense = capsense;
   return out;
 }
 

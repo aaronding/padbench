@@ -403,6 +403,23 @@
       opacity: 0.5;
     }
 
+    /* A touch sensor, as the Steam Controller's: unseen until touched, then lit as a finger on a
+       touchpad is, a stick's top whole and outlined as a finger's tip is, so it shows apart from
+       the stick's click, and a grip's shell tinted, its edge being the body's own. */
+    .pad-drawing :global(.sensor) {
+      fill: transparent;
+    }
+
+    .pad-drawing :global(.sensor.touched) {
+      fill: color-mix(in oklab, var(--lit) 40%, transparent);
+    }
+
+    .pad-drawing :global(.dish.touched) {
+      fill: var(--lit);
+      stroke: var(--label);
+      stroke-width: 2;
+    }
+
     /* Pressed: lit, pushed in, and outlined more heavily, so it shows without colour too. */
     .pad-drawing :global(.pressed :is(.cap, .outline)) {
       fill: var(--lit);
@@ -564,6 +581,16 @@
 
       .pad-drawing :global(.key:not(.pressed) > :is(.cap, .dish)) {
         fill: var(--direction);
+      }
+
+      /* A touched sensor in the system's colours: a grip shaded, a stick's top filled. */
+      .pad-drawing :global(.sensor.touched) {
+        fill: CanvasText;
+        fill-opacity: 0.35;
+      }
+
+      .pad-drawing :global(.dish.touched) {
+        fill: CanvasText;
       }
 
       .pad-drawing :global(:is(.shadow, .shine)) {

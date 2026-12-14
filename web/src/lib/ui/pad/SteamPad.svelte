@@ -19,7 +19,8 @@
   // shows, each trigger filling from behind its bumper (ShouldersBehind.svelte); its back buttons
   // are behind it too, below its grips. The edge of the tray its trackpads lie in is a line with
   // no fill. Its status light is drawn unlit, since padbench cannot read it, and its motors show
-  // in its grips while Vibrate tests them (Motors.svelte).
+  // in its grips while Vibrate tests them (Motors.svelte). Its touch sensors light while touched:
+  // each stick's top, its dish, and each grip, from below its trackpad to its tip.
 
   const clip = $props.id();
   /** A control's label: the word the Steam family prints on it, or Xbox's. */
@@ -64,6 +65,9 @@
     { control: 'misc1', ...pad.quick, glyph: 'more', size: 26 }
   ];
 
+  /** The grips' touch sensors, the left's first, mirroring the right's. */
+  const GRIPS = ['left_grip', 'right_grip'] as const;
+
   const FACE = [
     ['north', 0, -1],
     ['west', -1, 0],
@@ -91,6 +95,16 @@
 
 <clipPath id="{clip}-body"><path d={body} /></clipPath>
 <g clip-path="url(#{clip}-body)">
+  {#each GRIPS as sensor, side (sensor)}
+    <ellipse
+      class="sensor"
+      data-capsense={sensor}
+      cx={side ? pad.grip.x : 600 - pad.grip.x}
+      cy={pad.grip.y}
+      rx={pad.grip.rx}
+      ry={pad.grip.ry}
+    />
+  {/each}
   <path class="seam" d={tray} />
 </g>
 
@@ -163,6 +177,7 @@
   x={pad.sticks[0][0]}
   y={pad.sticks[0][1]}
   label={label('left_stick')}
+  sensor="left_stick"
 />
 <Stick
   control="right_stick"
@@ -170,6 +185,7 @@
   x={pad.sticks[1][0]}
   y={pad.sticks[1][1]}
   label={label('right_stick')}
+  sensor="right_stick"
 />
 
 {#each pills as p (p.control)}

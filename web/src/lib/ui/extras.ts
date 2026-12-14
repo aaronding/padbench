@@ -1,9 +1,17 @@
 // What a pad's source reads of its touchpad, motion sensors and battery, in words, as the Raw tab
 // lists them (ExtrasReadout.svelte) and Copy details copies them (details/copy-details.ts): why
 // the source reads one not at all, or only once the pad is switched to its full report; whether
-// its motion is calibrated by the pad's own calibration; and its battery's level and status.
+// its motion is calibrated by the pad's own calibration; its battery's level and status; and
+// which of its touch sensors are touched.
 
-import type { BatteryState, BatteryStatus, DeviceInfo, ExtraSupport } from '$lib/input/contract';
+import type {
+  BatteryState,
+  BatteryStatus,
+  CapSenseId,
+  CapSenseInfo,
+  DeviceInfo,
+  ExtraSupport
+} from '$lib/input/contract';
 import { m } from '$lib/paraglide/messages.js';
 import { getLocale } from '$lib/paraglide/runtime';
 
@@ -39,4 +47,28 @@ export function batteryText(
     max: whole.format(info.battery.max),
     status: statusText[battery.status]()
   });
+}
+
+const capSenseName: Record<CapSenseId, () => string> = {
+  left_stick: m.details_capsense_left_stick,
+  right_stick: m.details_capsense_right_stick,
+  left_grip: m.details_capsense_left_grip,
+  right_grip: m.details_capsense_right_grip
+};
+
+/** The touch sensors touched, by name in their declared order, from their bits. */
+export function capSenseNames(capsense: CapSenseInfo, touched: number | undefined): string[] {
+  return capsense.sensors
+    .filter((_, i) => (touched ?? 0) & (1 << i))
+    .map((id) => capSenseName[id]());
+}
+
+/** Whether a touch sensor is touched, by its bit among those `capsense` declares. */
+export function capSenseTouched(
+  capsense: CapSenseInfo | undefined,
+  touched: number | undefined,
+  sensor: CapSenseId
+): boolean {
+  const i = capsense?.sensors.indexOf(sensor) ?? -1;
+  return i >= 0 && ((touched ?? 0) & (1 << i)) !== 0;
 }

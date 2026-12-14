@@ -19,6 +19,7 @@ import type {
   ButtonId,
   ButtonInfo,
   Bus,
+  CapSenseInfo,
   MotionInfo,
   PadColours,
   PlayerLightsInfo,
@@ -66,6 +67,12 @@ export interface ReportFormat {
    * status in BATTERY_STATUSES. Each array is sized for what is declared, and empty otherwise.
    */
   readExtras?(data: DataView, touch: Float64Array, motion: Float64Array, battery: Int32Array): void;
+  /** The touch sensors the format declares, as the Steam Controller's are, and how to read those
+   * touched from a report `read` accepted, a bit each in their declared order. A format whose
+   * reports carry none of them, as that pad's battery report, declares them all the same and
+   * reads none, so they stay as they were. */
+  readonly capsense?: CapSenseInfo;
+  readCapSense?(data: DataView): number;
 }
 
 /**

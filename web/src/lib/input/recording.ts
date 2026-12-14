@@ -311,6 +311,7 @@ export class RecordingWriter {
     if (info.motion) line.motion = info.motion;
     if (info.battery) line.battery = info.battery;
     if (info.playerLights) line.playerLights = info.playerLights;
+    if (info.capsense) line.capsense = info.capsense;
     if (info.colours) line.colours = info.colours;
     line.caps = info.capabilities;
     const recorded: Record<string, unknown> = {
@@ -321,6 +322,7 @@ export class RecordingWriter {
     if (info.motion && state.motion) recorded.motion = [...state.motion];
     if (info.battery && state.battery) recorded.battery = { ...state.battery };
     if (info.playerLights && state.playerLights) recorded.playerLights = { ...state.playerLights };
+    if (info.capsense) recorded.capsense = state.capsense ?? 0;
     line.state = recorded;
     line.n = state.changeCount;
     // A browser source thins nothing: every row it read is in its stream.
@@ -358,6 +360,7 @@ export class RecordingWriter {
       rows.map(([t, ...values]) => [this.#time(t, after), ...values]);
     if (batch.touch && batch.touch.length > 0) line.c = timed(batch.touch);
     if (batch.motion && batch.motion.length > 0) line.m = timed(batch.motion);
+    if (batch.capsense && batch.capsense.length > 0) line.k = timed(batch.capsense);
     if (batch.battery) {
       const { t, level, status } = batch.battery;
       line.p = { t: this.#time(t, after), level, status };
@@ -396,6 +399,7 @@ function declarationOf(info: DeviceInfo, scale: number | undefined): string {
     motion,
     battery,
     playerLights,
+    capsense,
     colours,
     hid,
     keyboard,
@@ -412,6 +416,7 @@ function declarationOf(info: DeviceInfo, scale: number | undefined): string {
     motion,
     battery,
     playerLights,
+    capsense,
     colours,
     hid,
     keyboard,
@@ -442,7 +447,7 @@ export function splitByReport(batch: InputBatch): InputBatch[] {
 
   const parts: InputBatch[] = [];
   let firstChange = batch.firstChange;
-  const next = { buttons: 0, axes: 0, touch: 0, motion: 0 };
+  const next = { buttons: 0, axes: 0, touch: 0, motion: 0, capsense: 0 };
   /** The items of a list up to `until`, from where the part before stopped. */
   const upTo = <T>(
     list: T[] | undefined,
@@ -471,8 +476,10 @@ export function splitByReport(batch: InputBatch): InputBatch[] {
     };
     const touch = upTo(batch.touch, 'touch', (row) => row[0], until);
     const motion = upTo(batch.motion, 'motion', (row) => row[0], until);
+    const capsense = upTo(batch.capsense, 'capsense', (row) => row[0], until);
     if (touch.length > 0) part.touch = touch;
     if (motion.length > 0) part.motion = motion;
+    if (capsense.length > 0) part.capsense = capsense;
     if (batch.battery && batch.battery.t <= until && !parts.some((p) => p.battery)) {
       part.battery = batch.battery;
     }

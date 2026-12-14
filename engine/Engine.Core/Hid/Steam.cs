@@ -117,6 +117,15 @@ public static class Steam
         ("touchpad", 26),
     ];
 
+    /// <summary>Its touch sensors, in SDL's order, each by its bit among the buttons' 32.</summary>
+    private static readonly (CapSense Sensor, int Bit)[] Sensors =
+    [
+        (CapSense.LeftStick, 24),
+        (CapSense.RightStick, 20),
+        (CapSense.LeftGrip, 29),
+        (CapSense.RightGrip, 28),
+    ];
+
     /// <summary>The triggers and the sticks, each by the byte its signed 16 bits start
     /// at.</summary>
     private static readonly (string Id, int Byte)[] Triggers = [("left_trigger", 5), ("right_trigger", 7)];
@@ -193,6 +202,14 @@ public static class Steam
     };
 
     private static readonly BatteryInfo BatteryDeclared = new() { Raw = Generic.FieldName(Level * 8, 8), Max = LevelMax };
+
+    /// <summary>Its touch sensors, which every format declares, and only a state report carries:
+    /// the bits from the right stick's to the left grip's.</summary>
+    private static readonly CapSenseInfo CapSenseDeclared = new()
+    {
+        Raw = Generic.FieldName((ButtonsAt * 8) + 20, 10),
+        Sensors = [.. Sensors.Select(sensor => sensor.Sensor)],
+    };
 
     /// <summary>Its models, one for each of its ids, in the order USB, Bluetooth, then the
     /// dongles.</summary>
@@ -286,7 +303,7 @@ public static class Steam
         Extras = new BatteryExtras(),
     };
 
-    /// <summary>A state report's trackpads and motion, its trackpads starting at
+    /// <summary>A state report's trackpads, motion and touch sensors, its trackpads starting at
     /// <paramref name="trackpads"/>; its battery is report 0x43's to change.</summary>
     private sealed class StateExtras(int trackpads) : IReportExtras
     {
@@ -295,6 +312,17 @@ public static class Steam
         public MotionInfo? Motion => MotionDeclared;
 
         public BatteryInfo? Battery => BatteryDeclared;
+
+        public CapSenseInfo? CapSense => CapSenseDeclared;
+
+        public void ReadCapSense(ReadOnlySpan<byte> data, ref int touched)
+        {
+            touched = 0;
+            for (int i = 0; i < Sensors.Length; i++)
+            {
+                touched |= (int)Generic.ReadBits(data, (ButtonsAt * 8) + Sensors[i].Bit, 1) << i;
+            }
+        }
 
         public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, ref long level, ref BatteryStatus status)
         {
@@ -320,8 +348,8 @@ public static class Steam
         private static long Word(ReadOnlySpan<byte> data, int n) => BinaryPrimitives.ReadInt16LittleEndian(data[(MotionAt + (2 * n))..]);
     }
 
-    /// <summary>Report 0x43's battery, the trackpads and motion left as the state reports
-    /// left them.</summary>
+    /// <summary>Report 0x43's battery, the trackpads, motion and touch sensors left as the state
+    /// reports left them.</summary>
     private sealed class BatteryExtras : IReportExtras
     {
         public TouchInfo? Touch { get; } = TouchOf(Trackpads);
@@ -329,6 +357,8 @@ public static class Steam
         public MotionInfo? Motion => MotionDeclared;
 
         public BatteryInfo? Battery => BatteryDeclared;
+
+        public CapSenseInfo? CapSense => CapSenseDeclared;
 
         public void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, ref long level, ref BatteryStatus status)
         {

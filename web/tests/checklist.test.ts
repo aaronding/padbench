@@ -56,7 +56,8 @@ const FULLEST: Required<Capabilities> = {
   home: 'write',
   tones: 'write',
   playerLights: 'read',
-  triggerRumble: 'write'
+  triggerRumble: 'write',
+  capsense: 'read'
 };
 
 /** What a source declares of every pad it reads, where that is the same whatever the pad: the

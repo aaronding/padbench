@@ -532,6 +532,29 @@ describe('EngineSource', () => {
     expect(batch.battery).toEqual({ t: 5300 - OFFSET, level: 4, status: 'charging' });
   });
 
+  it("passes on a Steam Controller's touch sensors, each change with its page time", async () => {
+    const lines = recorded('steam.jsonl');
+    const infos: DeviceInfo[] = [];
+    const states: DeviceState[] = [];
+    await start(7, {
+      ...sink,
+      connected: (device, state) => (infos.push(device), states.push(state))
+    });
+    await snapshot(lines.slice(0, 3));
+    expect(infos[0]).toMatchObject({
+      capsense: { sensors: ['left_stick', 'right_stick', 'left_grip', 'right_grip'] },
+      capabilities: { capsense: 'read' }
+    });
+    expect(states[0].capsense).toBe(0);
+
+    lines.slice(3).forEach((line) => host.replay(line));
+    const batches = calls.filter(([kind]) => kind === 'input').map(([, b]) => b as InputBatch);
+    expect(batches.flatMap((batch) => batch.capsense ?? [])).toEqual([
+      [5116 - OFFSET, 0b0100],
+      [5120 - OFFSET, 0b0110]
+    ]);
+  });
+
   it("passes on a Switch Pro Controller's colours and player lights, with page times", async () => {
     const lines = recorded('switch-pro.jsonl');
     const infos: DeviceInfo[] = [];

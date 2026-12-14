@@ -418,6 +418,19 @@ export const CHECKLIST: Checklist = {
           'recordings.test.ts › a DualSense played back is drawn as it ended: its controls held, its connection, its battery and a finger on its touchpad',
           'recordings.test.ts › a DualSense played back says in its Raw tab what its source reported and measures, and each control and axis as it ended'
         ]
+      },
+      'Touch sensors': {
+        gamepad: { not: { capsense: 'none' } },
+        webhid: [
+          "steam.test.ts › a Steam Controller's touch sensors light its sticks' tops and its grips as they are touched, and its Raw tab names them"
+        ],
+        engine: [
+          "controllers.test.ts › an engine Steam Controller's touch sensors light its drawing and are named in its Raw tab"
+        ],
+        keyboard: { not: { capsense: 'none' } },
+        recording: [
+          "steam.test.ts › a Steam Controller's touch sensors play back from its recording as they were touched"
+        ]
       }
     },
 

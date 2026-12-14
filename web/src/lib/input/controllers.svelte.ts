@@ -202,6 +202,17 @@ export class Controller {
   battery: BatteryState | undefined = $state.raw();
   /** What its player lights show, from a device that declares them, once the pad has said. */
   playerLights: PlayerLightsState | undefined = $state.raw();
+  /** Its touch sensors touched, a bit each in their declared order, from a device that declares
+   * them. A person's touch changes it a few times a second at most, so it is reactive. */
+  capsense: number | undefined = $state.raw();
+  /** The touch sensors to show as touched: those touched now, and for `BRIEF_TOUCH_MS` those
+   * touched and let go within one batch, which no frame would otherwise see, so a tap shows on the
+   * drawing and in the Raw tab while `capsense` keeps what the pad says now. */
+  capsenseShown: number | undefined = $state.raw();
+  /** The touch sensors shown for a brief touch, and each one's timer, by its index in the
+   * declared order, which lets it go `BRIEF_TOUCH_MS` after its own tap. */
+  #brief = 0;
+  #briefEnds: (ReturnType<typeof setTimeout> | undefined)[] = [];
   /** The latest time the page was hidden, or out of focus where that stops the browser too, for
    * long enough to say so, while the browser stopped reporting this pad, until its notice is
    * dismissed (screen/Notices.svelte). */
@@ -320,12 +331,18 @@ export class Controller {
     if (right) this.stats.right.sample(values[right[0]], values[right[1]], state.t);
   }
 
-  /** Takes the touch, motion, battery and player lights a device's state gives, or none. */
+  /** Takes the touch, motion, battery, player lights and touch sensors a device's state gives, or
+   * none. */
   #takeExtras(state: DeviceState): void {
     this.touch = state.touch;
     this.motion = state.motion;
     this.battery = state.battery;
     this.playerLights = state.playerLights;
+    this.capsense = state.capsense;
+    for (const ends of this.#briefEnds) clearTimeout(ends);
+    this.#briefEnds = [];
+    this.#brief = 0;
+    this.capsenseShown = state.capsense;
     const ranges = this.info.motion;
     if (ranges && state.motion) {
       const { gyro, accel } = motionUnits(state.motion, ranges.gyroRange, ranges.accelRange);
@@ -379,8 +396,8 @@ export class Controller {
     if (last) for (let i = 1; i < last.length; i++) this.axes[i - 1] = last[i];
   }
 
-  /** Takes a batch's touch and motion rows and its battery and player lights readings: only the
-   * latest of each is kept, and the motion rows are counted. */
+  /** Takes a batch's touch, motion and touch sensor rows and its battery and player lights
+   * readings: only the latest of each is kept, and the motion rows are counted. */
   takeExtras(batch: InputBatch): void {
     const touch = batch.touch?.at(-1);
     if (touch) this.touch = touch.slice(1);
@@ -402,6 +419,30 @@ export class Controller {
     if (batch.battery) this.battery = { level: batch.battery.level, status: batch.battery.status };
     const lights = batch.playerLights;
     if (lights) this.playerLights = { lit: lights.lit, flashing: lights.flashing };
+    const sensed = batch.capsense;
+    if (sensed && sensed.length > 0) {
+      // A sensor touched within the batch and let go by its end shows for a moment all the same.
+      let before = this.capsense ?? 0;
+      let rose = 0;
+      for (const [, touched] of sensed) {
+        rose |= touched & ~before;
+        before = touched;
+      }
+      this.capsense = before;
+      const brief = rose & ~before;
+      for (let i = 0; brief >> i; i++) {
+        const bit = 1 << i;
+        if (!(brief & bit)) continue;
+        this.#brief |= bit;
+        clearTimeout(this.#briefEnds[i]);
+        this.#briefEnds[i] = setTimeout(() => {
+          this.#briefEnds[i] = undefined;
+          this.#brief &= ~bit;
+          this.capsenseShown = (this.capsense ?? 0) | this.#brief;
+        }, BRIEF_TOUCH_MS);
+      }
+      this.capsenseShown = before | this.#brief;
+    }
   }
 
   /** Writes the triggers that flipped at `t`, and only those, to the reactive state, and counts
@@ -591,6 +632,10 @@ export type Announcement =
 
 /** Where the page remembers, in this browser only, that the debugging details are shown. */
 const DETAILS_KEY = 'padbench.details';
+
+/** How long a touch sensor touched and let go within one batch shows as touched, in milliseconds:
+ * long enough to see, and for the Raw tab to name it. */
+export const BRIEF_TOUCH_MS = 150;
 
 /** Two sources' presses of one control this close together, in microseconds, are one press. */
 const SAME_PRESS_US = 250_000;

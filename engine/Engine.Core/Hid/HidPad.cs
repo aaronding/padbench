@@ -46,14 +46,16 @@ public sealed class HidPad
     private long[] _readAxes = [];
     private readonly List<ButtonChange> _changes = [];
 
-    // The touch and motion values and battery reading as last sent, and where a report's are
-    // read into, sized for the format's extras.
+    // The touch and motion values, battery reading and touch sensors touched as last sent, and
+    // where a report's are read into, sized for the format's extras.
     private long[] _touch = [];
     private long[] _readTouch = [];
     private long[] _motion = [];
     private long[] _readMotion = [];
     private (long Level, BatteryStatus Status) _battery;
     private (long Level, BatteryStatus Status) _readBattery;
+    private int _capsense;
+    private int _readCapSense;
 
     // Whether its sticks are declared by what its link read; whether it was declared with player
     // lights; and what they showed as last sent.
@@ -298,7 +300,7 @@ public sealed class HidPad
         other is not null && format.Buttons == other.Buttons && format.Axes == other.Axes;
 
     /// <summary>
-    /// Reads a report's touch, motion and battery into the scratch state, sized for
+    /// Reads a report's touch, motion, battery and touch sensors into the scratch state, sized for
     /// <paramref name="format"/>'s extras; nothing for a format without them. For a pad about to
     /// be declared, with <paramref name="fresh"/>, they start afresh, as
     /// web/src/lib/input/hid/reader.ts's <c>extrasFor</c> starts them, and stay so until a report
@@ -328,13 +330,15 @@ public sealed class HidPad
         if (fresh)
         {
             _readBattery = (0, BatteryStatus.Unknown);
+            _readCapSense = 0;
         }
 
         extras?.Read(data, _readTouch, _readMotion, ref _readBattery.Level, ref _readBattery.Status);
+        extras?.ReadCapSense(data, ref _readCapSense);
     }
 
-    /// <summary>Sends each of touch, motion and the battery that changed since it was last
-    /// sent.</summary>
+    /// <summary>Sends each of touch, motion, the battery and the touch sensors that changed since it
+    /// was last sent.</summary>
     private void SendExtras(IBackendSink sink, long t)
     {
         if (!_readTouch.AsSpan().SequenceEqual(_touch))
@@ -353,6 +357,12 @@ public sealed class HidPad
         {
             _battery = _readBattery;
             sink.Battery(Id, t, _battery.Level, _battery.Status);
+        }
+
+        if (_format.Extras.CapSense is not null && _readCapSense != _capsense)
+        {
+            _capsense = _readCapSense;
+            sink.CapSense(Id, t, _capsense);
         }
     }
 
@@ -418,6 +428,7 @@ public sealed class HidPad
         Home = LinkSupport(LinkWrites.Home),
         Tones = Link is null ? _tones : LinkSupport(LinkWrites.Tones),
         PlayerLights = _readsLights ? ExtraSupport.Read : ExtraSupport.None,
+        CapSense = format.Extras?.CapSense is null ? null : ExtraSupport.Read,
     };
 
     /// <summary>Declares the pad with <paramref name="format"/>'s controls, in the state just
@@ -431,6 +442,7 @@ public sealed class HidPad
         _touch = (long[])_readTouch.Clone();
         _motion = (long[])_readMotion.Clone();
         _battery = _readBattery;
+        _capsense = _readCapSense;
         IReportExtras? extras = format.Extras;
         int[] held = [.. Enumerable.Range(0, _held.Length).Where(i => _held[i])];
 
@@ -452,6 +464,7 @@ public sealed class HidPad
                 Motion = extras?.Motion,
                 Battery = extras?.Battery,
                 PlayerLights = lights,
+                CapSense = extras?.CapSense,
                 Colours = Link?.Colours,
                 Caps = Caps(format),
                 Hid = _hid,
@@ -465,6 +478,7 @@ public sealed class HidPad
                 Motion = extras?.Motion is null ? null : [.. _motion],
                 Battery = extras?.Battery is null ? null : new BatteryState { Level = _battery.Level, Status = _battery.Status },
                 PlayerLights = _lights,
+                CapSense = extras?.CapSense is null ? null : _capsense,
             });
     }
 }

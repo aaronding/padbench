@@ -184,6 +184,11 @@ public sealed class EngineSession(
             throw new ArgumentException("A device's state has its player lights only when it declares them, and only those it has.", nameof(extras));
         }
 
+        if ((extras.CapSense is null) != (description.CapSense is null) || (extras.CapSense is int touched && !Senses(description.CapSense, touched)))
+        {
+            throw new ArgumentException("A device's state has its touch sensors exactly when it declares them, and only those it has.", nameof(extras));
+        }
+
         var device = new Device(++_lastId, description, t, axes.ToArray(), extras);
         foreach (int index in held)
         {
@@ -323,6 +328,23 @@ public sealed class EngineSession(
         {
             // Only the latest goes: the player lights are state, as the battery is.
             device.PendingLights = new PlayerLightsReading { T = t, Lit = lit, Flashing = flashing };
+        }
+    }
+
+    public void CapSense(long id, long t, int touched)
+    {
+        Device device = Find(id);
+        if (!Senses(device.Description.CapSense, touched))
+        {
+            throw new ArgumentException("A device's touch sensors touched are those it declares.", nameof(touched));
+        }
+
+        t = Advance(device, t);
+        device.CapSense = touched;
+        if (_attached)
+        {
+            // Every change goes, as button changes do: a touch can be shorter than a batch.
+            device.CapSenseRows.Add([t, touched]);
         }
     }
 
@@ -696,6 +718,11 @@ public sealed class EngineSession(
     /// switching it.</summary>
     private static bool Writes(WriteSupport? support) => support is WriteSupport.Write or WriteSupport.AfterSwitch;
 
+    /// <summary>Whether <paramref name="touched"/> names only touch sensors
+    /// <paramref name="capsense"/> declares, a bit each.</summary>
+    private static bool Senses(CapSenseInfo? capsense, int touched) =>
+        capsense is not null && touched >= 0 && touched < (1 << capsense.Sensors.Length);
+
     /// <summary>Whether player lights lit and flashing are what a device that declares
     /// <paramref name="lights"/> can show: only its own, and none both.</summary>
     private static bool Shows(PlayerLightsInfo? lights, int lit, int flashing)
@@ -785,6 +812,7 @@ public sealed class EngineSession(
             Motion = description.Motion,
             Battery = description.Battery,
             PlayerLights = description.PlayerLights,
+            CapSense = description.CapSense,
             Colours = description.Colours,
             Caps = description.Caps,
             State = new DeviceState
@@ -795,6 +823,7 @@ public sealed class EngineSession(
                 Motion = device.Motion is null ? null : [.. device.Motion],
                 Battery = device.Battery,
                 PlayerLights = device.PlayerLights,
+                CapSense = device.CapSense,
             },
             N = device.N,
             Stream = device.Stream,
@@ -826,6 +855,7 @@ public sealed class EngineSession(
             M = device.MotionRows.Count == 0 ? null : full ? [.. device.MotionRows] : [.. MotionThinning.Thin(device.MotionRows)],
             P = device.PendingBattery,
             L = device.PendingLights,
+            K = device.CapSenseRows.Count == 0 ? null : [.. device.CapSenseRows],
             R = device.Reports.Count == 0
                 ? null
                 : [
@@ -907,6 +937,7 @@ public sealed class EngineSession(
             Motion = extras.Motion is null ? null : [.. extras.Motion];
             Battery = extras.Battery;
             PlayerLights = extras.PlayerLights;
+            CapSense = extras.CapSense;
             Thinning = new Thinning(description.Axes, axes);
             TouchThinning = new TouchThinning(Touch);
             if (description.Caps.ReportRate != ReportRate.None)
@@ -949,6 +980,9 @@ public sealed class EngineSession(
 
         public PlayerLightsState? PlayerLights { get; set; }
 
+        /// <summary>Its touch sensors touched, when it declares them.</summary>
+        public int? CapSense { get; set; }
+
         /// <summary>How many button changes the device has made.</summary>
         public long N { get; set; }
 
@@ -974,6 +1008,10 @@ public sealed class EngineSession(
 
         public PlayerLightsReading? PendingLights { get; set; }
 
+        /// <summary>Every change of its touch sensors touched not yet sent, kept only while
+        /// attached and never thinned.</summary>
+        public List<long[]> CapSenseRows { get; } = [];
+
         /// <summary>The latest raw report of each report id since the last batch, kept only while
         /// attached.</summary>
         public Dictionary<byte, (long T, byte[] Data)> Reports { get; } = [];
@@ -989,7 +1027,8 @@ public sealed class EngineSession(
             || TouchRows.Count != 0
             || MotionRows.Count != 0
             || PendingBattery is not null
-            || PendingLights is not null;
+            || PendingLights is not null
+            || CapSenseRows.Count != 0;
 
         public long NextBatchAt { get; set; }
 
@@ -1008,6 +1047,7 @@ public sealed class EngineSession(
             MotionRows.Clear();
             PendingBattery = null;
             PendingLights = null;
+            CapSenseRows.Clear();
         }
     }
 }

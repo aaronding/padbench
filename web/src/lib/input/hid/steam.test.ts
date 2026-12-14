@@ -146,6 +146,32 @@ describe('the Steam Controller’s decoder', () => {
     expect(read(state(), stateReport({ buttons: touches })).held).toEqual([]);
   });
 
+  it('reads its touch sensors, the sticks’ tops and the grips, by their bits, as SDL’s capsense does', () => {
+    const format = state();
+    expect(format.capsense).toEqual({
+      raw: '[3].4-[4].5',
+      sensors: ['left_stick', 'right_stick', 'left_grip', 'right_grip']
+    });
+    // Each sensor alone, by its bit, then all four, with the trackpads' touches and the triggers'
+    // full pull, which are none of them.
+    for (const [bit, touched] of [
+      [24, 0b0001],
+      [20, 0b0010],
+      [29, 0b0100],
+      [28, 0b1000]
+    ]) {
+      expect(format.readCapSense!(stateReport({ buttons: 2 ** bit }))).toBe(touched);
+    }
+    const all = [20, 24, 28, 29].reduce((sum, bit) => sum + 2 ** bit, 0);
+    expect(format.readCapSense!(stateReport({ buttons: all }))).toBe(0b1111);
+    const others = [21, 23, 25, 27].reduce((sum, bit) => sum + 2 ** bit, 0);
+    expect(format.readCapSense!(stateReport({ buttons: others }))).toBe(0);
+    // The battery's report declares them too, and reads none, so they stay as they were.
+    const battery = formatOf(USB, 0x43, 14, 'usb')!;
+    expect(battery.capsense).toBe(format.capsense);
+    expect(battery.readCapSense).toBeUndefined();
+  });
+
   it('reads the sticks up growing, and the triggers from 0 to 32767', () => {
     const { axes } = read(
       state(),

@@ -247,6 +247,12 @@ public sealed record Capabilities
     /// <c>none</c>, as from an engine older than protocol 0.10, and from every other pad, which has
     /// none.</summary>
     public WriteSupport? TriggerRumble { get; init; }
+
+    /// <summary>Whether the engine reads the pad's touch sensors, as the Steam Controller's in its
+    /// sticks and grips. The engine says it only for a pad that has them; absent reads as
+    /// <c>none</c>, as from an engine older than protocol 0.13.</summary>
+    [JsonPropertyName("capsense")]
+    public ExtraSupport? CapSense { get; init; }
 }
 
 /// <summary>A touch surface: up to <c>contacts</c> fingers at once, each at a raw x from 0 to
@@ -326,6 +332,34 @@ public sealed record PadColours
     public required int[] Buttons { get; init; }
 
     public int[][]? Grips { get; init; }
+}
+
+/// <summary>SDL3's capsense: a touch sensor a pad may have, in SDL's order: the top of the left
+/// stick and of the right, and the left grip and the right.</summary>
+[JsonConverter(typeof(WireEnumConverter<CapSense>))]
+public enum CapSense
+{
+    [JsonStringEnumMemberName("left_stick")]
+    LeftStick,
+
+    [JsonStringEnumMemberName("right_stick")]
+    RightStick,
+
+    [JsonStringEnumMemberName("left_grip")]
+    LeftGrip,
+
+    [JsonStringEnumMemberName("right_grip")]
+    RightGrip,
+}
+
+/// <summary>A pad's touch sensors, as the Steam Controller's: which it has, each once, in the
+/// order their bits run in its state and rows. <c>raw</c> says where they sit in the
+/// report.</summary>
+public sealed record CapSenseInfo
+{
+    public required string Raw { get; init; }
+
+    public required CapSense[] Sensors { get; init; }
 }
 
 /// <summary>Player lights the engine reads, as a Switch Pro Controller's: how many the pad
@@ -431,7 +465,8 @@ public sealed record WireReport
 
 /// <summary>A device's held buttons, by index, and every axis's raw value, in declared order;
 /// and, from a device that declares them, its latest touch and motion values without their time,
-/// its battery's reading, and what its player lights show, once the pad has said.</summary>
+/// its battery's reading, what its player lights show, once the pad has said, and its touch
+/// sensors touched, a bit each in their declared order.</summary>
 public sealed record DeviceState
 {
     public required int[] Held { get; init; }
@@ -445,6 +480,9 @@ public sealed record DeviceState
     public BatteryState? Battery { get; init; }
 
     public PlayerLightsState? PlayerLights { get; init; }
+
+    [JsonPropertyName("capsense")]
+    public int? CapSense { get; init; }
 }
 
 /// <summary>Every line the engine writes. The <c>type</c> member names the record.</summary>
@@ -507,8 +545,8 @@ public sealed record DeviceMessage : EngineMessage
 
     public required AxisInfo[] Axes { get; init; }
 
-    /// <summary>Its touch surface, motion sensors, battery and player lights, each declared exactly
-    /// when <c>caps</c> says the engine reads it.</summary>
+    /// <summary>Its touch surface, motion sensors, battery, player lights and touch sensors, each
+    /// declared exactly when <c>caps</c> says the engine reads it.</summary>
     public TouchInfo? Touch { get; init; }
 
     public MotionInfo? Motion { get; init; }
@@ -516,6 +554,9 @@ public sealed record DeviceMessage : EngineMessage
     public BatteryInfo? Battery { get; init; }
 
     public PlayerLightsInfo? PlayerLights { get; init; }
+
+    [JsonPropertyName("capsense")]
+    public CapSenseInfo? CapSense { get; init; }
 
     /// <summary>The colours it stores of itself, where it does and the engine read them.</summary>
     public PadColours? Colours { get; init; }
@@ -539,8 +580,9 @@ public sealed record DeviceMessage : EngineMessage
 /// <c>a</c> rows are <c>[t, ...values]</c>, and <c>n</c> is the number of the first change in
 /// <c>b</c>. <c>r</c>, from a HID device, holds the latest raw report of each report id since
 /// the last batch. <c>c</c> and <c>m</c> hold touch and motion rows, <c>[t, ...values]</c>,
-/// <c>p</c> the battery's reading when it changed, and <c>l</c> what the player lights show when
-/// the pad said something new, each only when there is something to carry.</summary>
+/// <c>p</c> the battery's reading when it changed, <c>l</c> what the player lights show when the
+/// pad said something new, and <c>k</c> every change of the touch sensors touched,
+/// <c>[t, touched]</c>, never thinned, each only when there is something to carry.</summary>
 public sealed record BatchMessage : EngineMessage
 {
     public required long Id { get; init; }
@@ -560,6 +602,8 @@ public sealed record BatchMessage : EngineMessage
     public BatteryReading? P { get; init; }
 
     public PlayerLightsReading? L { get; init; }
+
+    public long[][]? K { get; init; }
 }
 
 /// <summary>A device's report rate, counted over the <c>windowUs</c> ending at <c>t</c>.</summary>

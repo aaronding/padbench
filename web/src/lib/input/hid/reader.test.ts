@@ -375,6 +375,38 @@ describe('HidReader', () => {
     expect(batches()[0].battery).toEqual({ t: 1_004_000, level: 30, status: 'charging' });
   });
 
+  it('declares a Steam Controller’s touch sensors, and sends a row each time those touched change', async () => {
+    const pad = steamPuck();
+    await started(pad);
+    // Its left grip held as its first state comes.
+    const report = (buttons: number) => {
+      const data = new Uint8Array(53);
+      new DataView(data.buffer).setUint32(1, buttons, true);
+      return data;
+    };
+    pad.report(0x42, report(2 ** 29), 1000);
+    const [[, info, state]] = of('connected') as [string, DeviceInfo, DeviceState][];
+    expect(info.capabilities.capsense).toBe('read');
+    expect(info.capsense?.sensors).toEqual([
+      'left_stick',
+      'right_stick',
+      'left_grip',
+      'right_grip'
+    ]);
+    expect(state.capsense).toBe(0b0100);
+    // The same again: no row. The right stick's top touched, then the battery, which leaves them
+    // as they were, then the grip let go.
+    pad.report(0x42, report(2 ** 29), 1004);
+    pad.report(0x42, report(2 ** 29 + 2 ** 20), 1008);
+    pad.report(0x43, Uint8Array.of(1, 64, ...new Array(51).fill(0)), 1010);
+    pad.report(0x42, report(2 ** 20), 1012);
+    await wait(16);
+    expect(batches().flatMap((batch) => batch.capsense ?? [])).toEqual([
+      [1_008_000, 0b0110],
+      [1_012_000, 0b0010]
+    ]);
+  });
+
   it('sends touch and motion rows as they change, and the battery when it does', async () => {
     const pad = dualSenseUsb();
     await started(pad);

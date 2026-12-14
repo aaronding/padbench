@@ -25,8 +25,9 @@ public sealed record Layout
 }
 
 /// <summary>
-/// The touch surface, motion sensors and battery a format's reports carry, and how to read them,
-/// as a format's <c>readExtras</c> does in web/src/lib/input/hid/formats.ts.
+/// The touch surface, motion sensors, battery and touch sensors a format's reports carry, and how to
+/// read them, as a format's <c>readExtras</c> and <c>readCapSense</c> do in
+/// web/src/lib/input/hid/formats.ts.
 /// </summary>
 public interface IReportExtras
 {
@@ -44,6 +45,17 @@ public interface IReportExtras
     /// its report 0x43 (see <see cref="Steam"/>).
     /// </summary>
     void Read(ReadOnlySpan<byte> data, Span<long> touch, Span<long> motion, ref long level, ref BatteryStatus status);
+
+    /// <summary>The touch sensors the format declares, as the Steam Controller's every format
+    /// does; none for any other pad's.</summary>
+    CapSenseInfo? CapSense => null;
+
+    /// <summary>Reads the touch sensors touched, a bit each in their declared order, into
+    /// <paramref name="touched"/>, from a report that carries them. A report that does not, as the
+    /// Steam Controller's battery report, leaves it as it was, as this does by default.</summary>
+    void ReadCapSense(ReadOnlySpan<byte> data, ref int touched)
+    {
+    }
 }
 
 /// <summary>

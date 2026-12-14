@@ -3,8 +3,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // The Steam Controller through WebHID (docs/plan.md, The Steam Controller): added through "+", by
 // its ids, since it presents no gamepad; its link turns its mouse and keyboard off and its motion
 // on as WebHID's reader opens it, and again every 3 seconds, after which its reports reach the
-// tester, which names it, reads its controls and motion and labels its buttons as it prints them,
-// and reads its battery from a report of its own. WebHID is faked in the page, and workers taken
+// tester, which names it, reads its controls, motion and touch sensors and labels its buttons as
+// it prints them, and reads its battery from a report of its own. WebHID is faked in the page, and workers taken
 // away, since a worker would see the browser's own: the page then reads with the same code, as it
 // does in a browser whose workers lack WebHID.
 
@@ -255,6 +255,76 @@ test("a Steam Controller's motion, which its link turns on, reads 1 g up while i
   // Its accelerometer's z, up from its face, as the DualSense's y, at 2 g full scale.
   const card = page.locator('article.controller');
   await expect(card.locator('[data-motion-accel] dd')).toHaveText(['0.00', '1.00', '0.00']);
+});
+
+test("a Steam Controller's touch sensors light its sticks' tops and its grips as they are touched, and its Raw tab names them", async ({
+  page
+}) => {
+  await fakeSteam(page);
+  const pad = fake(page);
+  await open(page);
+  await add(page);
+  const sensor = (id: string) => drawn(page, `[data-capsense="${id}"]`);
+  await expect(sensor('left_stick')).toBeAttached();
+  for (const id of ['left_stick', 'right_stick', 'left_grip', 'right_grip']) {
+    await expect(sensor(id)).not.toHaveClass(/touched/);
+  }
+  // The left stick's top and the right grip, by their bits: each lights, and no button does.
+  await pad.set({ buttons: 2 ** 24 + 2 ** 28 });
+  await expect(sensor('left_stick')).toHaveClass(/touched/);
+  await expect(sensor('right_grip')).toHaveClass(/touched/);
+  await expect(sensor('right_stick')).not.toHaveClass(/touched/);
+  await expect(sensor('left_grip')).not.toHaveClass(/touched/);
+  await expect(drawn(page, '[data-control="left_stick"]')).not.toHaveClass(/pressed/);
+  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+  const named = page.locator('article.controller [data-capsense]');
+  await expect(named.locator('.sensor')).toHaveText(['Left stick', 'Right grip']);
+  // Let go.
+  await pad.set({ buttons: 0 });
+  await expect(named).toHaveText('None touched');
+  await expect(sensor('left_stick')).not.toHaveClass(/touched/);
+  expect(await copied(page)).toContain('Touch sensors: Read through this source\n');
+});
+
+test("a Steam Controller's touch sensors play back from its recording as they were touched", async ({
+  page
+}, info) => {
+  // The debugging details shown, so Open recording is in the status bar.
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
+  await fakeSteam(page);
+  const pad = fake(page);
+  await open(page);
+  await add(page);
+  await expect(drawn(page, '[data-control="south"]')).toBeVisible();
+  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+  await page
+    .locator('article.controller')
+    .getByRole('button', { name: 'Record', exact: true })
+    .click();
+  const notice = page.locator('[data-notice="recording"]');
+  await expect(notice).toBeVisible();
+  // The right stick's top touched, then the left grip with it.
+  await pad.set({ buttons: 2 ** 20 });
+  await expect(drawn(page, '[data-capsense="right_stick"]')).toHaveClass(/touched/);
+  await pad.set({ buttons: 2 ** 20 + 2 ** 29 });
+  await expect(drawn(page, '[data-capsense="left_grip"]')).toHaveClass(/touched/);
+  const download = page.waitForEvent('download');
+  await notice.getByRole('button', { name: 'Stop and save' }).click();
+  const file = await download;
+  const path = info.outputPath(file.suggestedFilename());
+  await file.saveAs(path);
+
+  // Played back in a fresh page, with no pad, as it ended.
+  await page.goto('/');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Open recording' }).click();
+  await (await chooser).setFiles(path);
+  await expect(page.locator('[data-notice="playback"] .message')).toHaveText(/has ended\.$/, {
+    timeout: 10_000
+  });
+  await expect(drawn(page, '[data-capsense="right_stick"]')).toHaveClass(/touched/);
+  await expect(drawn(page, '[data-capsense="left_grip"]')).toHaveClass(/touched/);
+  await expect(drawn(page, '[data-capsense="left_stick"]')).not.toHaveClass(/touched/);
 });
 
 test("a Steam Controller's trackpads each show their finger in its Raw tab", async ({ page }) => {

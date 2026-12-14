@@ -52,6 +52,9 @@ export interface SteamPad {
   /** The right motor's centre, in the right grip, which the drawing shows while Vibrate tests
    * them, the left mirroring it: a linear actuator, as the grips' are. */
   motor: Point;
+  /** Where the right grip's touch sensor is drawn: the body within an ellipse, its centre and its
+   * radii, whose top rounds over the grip below the trackpad; the left one's mirrors it. */
+  grip: { x: number; y: number; rx: number; ry: number };
 }
 
 // Traced from Valve's straight front render of the pad, at its published 159 mm wide and at the
@@ -171,5 +174,6 @@ export const STEAM_PAD: SteamPad = {
     upper: { x: 437, y: 386, tilt: 62 },
     lower: { x: 456, y: 422, tilt: 62 }
   },
-  motor: [520, 385]
+  motor: [520, 385],
+  grip: { x: 530, y: 460, rx: 78, ry: 165 }
 };

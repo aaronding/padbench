@@ -783,6 +783,31 @@ describe('the recorded source', () => {
     expect(source.playback).toBeUndefined();
   });
 
+  it('plays touch sensor rows at their own pace, as it plays a button’s changes', () => {
+    const sensing = {
+      ...device,
+      capsense: { raw: '[4].5', sensors: ['left_grip'] },
+      caps: { ...device.caps, capsense: 'read' },
+      state: { ...device.state, capsense: 0 }
+    };
+    const touched = (t: number, value: number) => ({
+      type: 'batch',
+      id: 1,
+      n: 0,
+      b: [],
+      a: [],
+      k: [[t, value]]
+    });
+    const { log } = open(recording([sensing, touched(2_000, 1), touched(3_000, 0)]));
+    expect(log.calls.map((c) => c.call)).toEqual(['connected']);
+    vi.advanceTimersByTime(1);
+    expect(log.calls).toHaveLength(2);
+    expect(log.calls[1]).toMatchObject({ batch: { capsense: [[51_000, 1]] } });
+    vi.advanceTimersByTime(1);
+    expect(log.calls).toHaveLength(3);
+    expect(log.calls[2]).toMatchObject({ batch: { capsense: [[52_000, 0]] } });
+  });
+
   it('marks its pads as played from it, which take no writes', () => {
     // Every write a source may say it can make, an Xbox pad's trigger motors' among them.
     const caps = { ...device.caps, ...Object.fromEntries(WRITES.map((write) => [write, 'write'])) };
