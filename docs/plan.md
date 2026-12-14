@@ -1386,6 +1386,13 @@ same TypeScript objects directly.
     one, since a light lit and flashing shows lit, and a batch carries `l`, `{t, lit, flashing}`,
     only when they changed since the batch before, never thinned. It is absent from the state until
     the pad answers, as from one that never does.
+  - **Touch sensors,** SDL's capsense, as the Steam Controller has in the tops of its sticks and
+    in its grips: `capsense` declares where they sit in the report and which the pad has,
+    `sensors`, each once, from SDL's `left_stick`, `right_stick`, `left_grip` and `right_grip`,
+    in that order, exactly when the capability `capsense` says `read`, which a pad with none
+    leaves out. The device line's state carries `capsense`, those touched, a bit each in the
+    declared order, and a batch carries `k`, a row `[time, touched]` for every change, as a
+    button's changes go: a touch can be shorter than a batch, and none is thinned.
   - **Capabilities:** `touch`, `motion` and `battery` each say `read` (the source reads it, and the
     device declares it), `after_switch` (the pad has it, but its current report does not carry it
     until the pad is switched to its full report, as a Bluetooth Sony pad in its reduced mode), or
@@ -1559,8 +1566,10 @@ same TypeScript objects directly.
 - **Versions:** within a major version, lines only gain new message types and new optional fields,
   which an older UI skips. Anything else is a new major, including a new value in any closed list,
   such as a reason code or a control id. The UI and the engine ship together in the app, so that
-  costs nothing there. The protocol is at 0.12: the device line's `touch` gained `surfaces`, which a
-  UI that speaks 0.11 skips, drawing every contact on its one surface. At 0.11 the device line's
+  costs nothing there. The protocol is at 0.13: the device line gained `capsense`, a pad's touch
+  sensors, and a batch `k`, their rows, which a UI that speaks 0.12 skips. At 0.12 the device
+  line's `touch` gained `surfaces`, which a UI that speaks 0.11 skips, drawing every contact on
+  its one surface. At 0.11 the device line's
   axes gained `assumed` and `calibrated`, which a UI that speaks 0.10 skips. At 0.10 the device line
   gained `triggerRumble`, which a UI that speaks 0.9 skips, and the `rumble` command `leftTrigger`
   and `rightTrigger`, keys an older engine rejects. At 0.9 the device line gained `colours`,
@@ -2666,8 +2675,18 @@ the mapping `SDL_gamepad.c` gives it, and the player's pad:
   and then its Menu pressed, set the bit SDL reads Back from and then the one it reads Start from,
   so padbench reads them as SDL does. The player's pad set every bit SDL names, its triggers ran
   from 0 to 32767 and its sticks from −32767 to 32767; which of its buttons sets which other bit,
-  and which way its sticks run, is for Check every control with one to show. The touch sensors in
-  its sticks and grips, which no control of the contract names, show in the Raw tab.
+  and which way its sticks run, is for Check every control with one to show.
+- **Its touch sensors,** the tops of its sticks and its grips, which tell a thumb or a hand resting
+  on them, are read as SDL reads them, as capsense, its own kind of input beside the buttons:
+  `left_stick`, `right_stick`, `left_grip` and `right_grip`, in SDL's order, each touched or
+  not, from the bits SDL reads them from, the player's pad setting each as it was held. No button
+  reads them, so they count in no card that counts presses and Check every control asks for none
+  of them. WebHID and the engine declare them as an extra of the pad's, as its battery is (see
+  Engine messages), with every change, and the drawing lights each while it is touched: a stick's
+  top, its dish, lit as a finger on a trackpad is, and a grip's shell tinted, from below its
+  trackpad to its tip. The Raw tab names those touched, "Left stick · Right grip", or says none
+  is, and Copy details says the source reads them. A tap, touched and let go within one batch,
+  which no frame would see, shows on both for 150 ms, while the pad's state stays as it says.
 - **Two touch surfaces:** its trackpads are declared together as two surfaces (see Engine
   messages), one contact each, the left's then the right's, 65536 by 65536 from the top left, as
   SDL places a finger. The pad numbers no fingers, so each contact's id is its own, 0 on the left
@@ -4227,10 +4246,11 @@ menu holding the same tabs, before Settings (see Layout):
   by the source's value), the pad's touchpad and battery as read, and whether its motion is read,
   and calibrated by the pad's own calibration or so approximate, its values being in the tab's
   motion section, the first of the three not read, or read only once the pad is switched to its
-  full report, with a "?" that says why, by that value (see Help center), and for an engine pad the
-  axis rows and the motion rows the page receives a second, beside "Send every sample (no
-  thinning)" (see Engine messages), counts that through WebHID, where every row reaches the page,
-  would only repeat the report rate; Record, which records the pad to a file, unless it plays from
+  full report, with a "?" that says why, by that value (see Help center); for a pad with touch
+  sensors, those touched, by name, or that none is; and for an engine pad the axis rows and the
+  motion rows the page receives a second, beside "Send every sample (no thinning)" (see Engine
+  messages), counts that through WebHID, where every row reaches the page, would only repeat the
+  report rate; Record, which records the pad to a file, unless it plays from
   a recording, and Open recording, which plays one back (see Recordings); the buttons and axes live,
   as the source reports them, each control by its label beside where it sits in the pad's report
   ("B6", "[7].5", "A0", "sThumbLX"), which shows nowhere else, and under them, where the source
@@ -4331,7 +4351,8 @@ the sharing, and the pad's details in the file.
 - **Copy details** copies the test details, as Feedback attaches them (see Feedback), with what the
   source reported, as the Raw tab lists it: the buttons and axes the Gamepad API counts, a HID pad's
   product name and its collections whole, as JSON, and whether its touchpad, motion and battery are
-  read, with the battery's level but no finger's place, which changes with every report; and what
+  read, with the battery's level but no finger's place, which changes with every report, and, for
+  a pad with touch sensors, that they are read, but not which are touched; and what
   the source measures, as the Raw tab lists them, and the controls the drawing shows that have not
   been seen yet, so a button that never reached the page is named. After a check, they also say how
   many steps were done and which controls the friend skipped. The button says Copied for a moment.
@@ -5199,8 +5220,12 @@ Wireless Controller of the Series X|S and the Elite Series 2, and Valve's Steam 
   grips, where it fades out. Its trackpads are rounded squares that light when clicked, the left as
   `touchpad` and the right as `misc2`, as SDL names their clicks, each showing the finger on it
   where a source reads the trackpads (see The Steam Controller), its fingers turned with it; Quick
-  Access is a pill with its three dots; and its status light, between View and Menu, is drawn
-  unlit, in the shade of the Elite's profile lights, since padbench cannot read it.
+  Access is a pill with its three dots; its status light, between View and Menu, is drawn unlit,
+  in the shade of the Elite's profile lights, since padbench cannot read it; and its touch sensors
+  light while touched where a source reads them: a stick's top, its dish, filled and outlined as a
+  finger's tip is, so a touch shows apart from a click, and a grip's shell tinted in a dome over
+  its lower half, its edge the body's own; in forced colours the dish is filled and the grip
+  shaded in the system's text colour.
 - **The player chooses the layout,** on the website and in the app alike: the picker is part of the
   shared UI, so both have it, in the stage's Layout and in the pad's What it is (see Details panel).
   Recognition only proposes a layout, from the model list, and from the device type where the engine
@@ -5492,24 +5517,25 @@ runs next to games.
   Recordings). The memory targets under Desktop are process numbers, measured in the go/no-go checks
   and again before each release.
 - **Load budget:** what the home page's first paint can wait on, its HTML and the styles and scripts
-  it names, comes to at most 173 KB gzipped, none of it the later parts', and the one font it
+  it names, comes to at most 174 KB gzipped, none of it the later parts', and the one font it
   preloads, Space Grotesk's Latin letters, to at most 24 KB more (see Styling). The lockup, its
   power-on and the landing's demo, all drawn in CSS and the page's own drawing, take it past the
   160 KB it held before, and keeping a menu's list on the screen and a phone's two layouts, held
   upright and sideways, past 168 KB, setting aside a headset the Gamepad API lists as a controller,
   past 170 KB, and reading the Steam Controller, whose decoder comes with the first paint as every
-  pad's does, its trackpads included, past 172 KB; Lighthouse's scores, measured on the built site,
-  are the check that the page still paints as fast. It takes in what Help costs every page, about
-  2.3 KB: SvelteKit's code for running a page's `load`, which every page carries once one route has
-  one, as Help's articles do, and the chunks the bundler splits off from the tester's own for the
-  logo and the pickers Help's pages share with it (see Help center). Gzip stands in for the
-  compression Cloudflare chooses, so the number is the same on every machine. The scripts in
+  pad's does, its trackpads included, past 172 KB, and its touch sensors past 173 KB; Lighthouse's
+  scores, measured on the built site, are the check that the page still paints as fast. It takes in
+  what Help costs every page, about 2.3 KB: SvelteKit's code for running a page's `load`, which
+  every page carries once one route has one, as Help's articles do, and the chunks the bundler
+  splits off from the tester's own for the logo and the pickers Help's pages share with it (see
+  Help center). Gzip stands in for the compression Cloudflare chooses, so the number is the same on
+  every machine. The scripts in
   `<head>`, `mode.js` and `language.js`, are served without their comments, which the build strips
   (`web/scripts/build.ts`), and each language's pages carry its own words alone (see Translations
   from day one). About and Privacy come with their own pages, which are prerendered with them open,
   and with the later parts, so the home page's first paint carries neither. English's and Simplified
-  Chinese's home pages, which most visitors read, keep the budget: English's comes to 170.2 KB, and
-  Chinese's, whose words weigh more and which preloads no font, to 172.0 KB; the other languages',
+  Chinese's home pages, which most visitors read, keep the budget: English's comes to 171.2 KB, and
+  Chinese's, whose words weigh more and which preloads no font, to 173.0 KB; the other languages',
   with fewer readers, are not held to it. `tests/loading.test.ts` checks the two against the build,
   that no file an English page loads, then or later, holds a Chinese character, and that the later
   parts load once the page has painted, before any pad, and that a pad that comes first waits for
@@ -7151,11 +7177,12 @@ Steam Controller is not on hand: it is built against fakes and checked by a play
 - [ ] **Valve's Steam Controller read** (see The Steam Controller), at `28de:1302`, `28de:1303` and
       through its Puck: its record; its ids in the pickers and the engine; its mouse and keyboard
       turned off, and kept off, and its motion turned on, while WebHID or the engine reads it; its
-      decoder in both, with its back buttons, trackpads, motion and battery; a touch declaration
-      of several surfaces, in the contract and the engine's messages, and the fingers on its
-      drawing's trackpads; and its rumble. Tested against reports made from SDL's reading, and end
-      to end with a faked pad; then, with a player's pad, through Check every control and the file
-      it shares (see Sending a pad's details), in Chrome on the website, and what the Gamepad API
+      decoder in both, with its back buttons, trackpads, motion, battery and touch sensors, these
+      lit on its drawing and named in its Raw tab; a touch declaration of several surfaces, and
+      touch sensors, in the contract and the engine's messages, and the fingers on its drawing's
+      trackpads; and its rumble. Tested against reports made from SDL's reading, and end to end
+      with a faked pad; then, with a player's pad, through Check every control and the file it
+      shares (see Sending a pad's details), in Chrome on the website, and what the Gamepad API
       shows of it there.
 - [ ] **Done when** each pad on hand, in each of its modes, is named, drawn and read in each browser
       of milestone 9 and the app, as far as that browser gives it; and the Steam Controller, against
