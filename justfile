@@ -169,12 +169,13 @@ worker-test:
 feedback *args:
     node worker/read-feedback.ts {{ args }}
 
-# Print what padbench.com has seen, by device, the latest as `just seen 50` or `all`; `--rows`
-# lists rows instead, `--csv` writes them to dist/seen.csv, `--days` or `--weeks` shows the trend,
-# each UTC day's or week's devices, new and back, addresses and rows, or with `--by=referrer`, or
-# country, system, browser, controller or source, its devices by each; `--unmapped` lists the pads
-# the page could not name; `--since=7` keeps any of them to the latest 7 days; and `--local` reads
-# just worker-dev's.
+# Print what padbench.com has seen, by visitor (IPv4 address or IPv6 /64), the latest as
+# `just seen 50` or `all`, each marked new or returned; `--devices` groups by browser and system
+# too; `--rows` lists rows instead, `--csv` writes them to dist/seen.csv, `--days` or `--weeks`
+# shows the trend, each UTC day's or week's visitors, new and returned, devices and rows, or with
+# `--by=referrer`, or country, system, browser, controller or source, its visitors by each;
+# `--unmapped` lists the pads the page could not name; `--since=7` keeps any of them to the latest
+# 7 days; and `--local` reads just worker-dev's.
 # Where wrangler is not signed in to Cloudflare, it opens the login in the browser first.
 [group('worker')]
 seen *args:

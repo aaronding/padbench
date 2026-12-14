@@ -437,7 +437,7 @@ The commands, run from the repository root:
 | `just worker-format` / `just worker-check` / `just worker-test` | The Worker's Prettier / its type check (`tsc`), format check and lint / its tests, on Node's own runner |
 | `just worker-dev` | The built site with the Worker's endpoints at http://localhost:8787, through `wrangler dev`, with a D1 database of its own on the machine |
 | `just feedback` | The latest feedback in padbench.com's D1, newest first: 10, as many as given, or `all`; `--local` reads `just worker-dev`'s database. Where wrangler is not signed in to the Cloudflare account, it runs `wrangler login`, which opens the browser, and asks again once, unless `CLOUDFLARE_API_TOKEN` is set, which a login would not mend |
-| `just seen` | For now, what padbench.com has seen, by device (see Privacy): how many rows since when, from how many devices, addresses and countries; how many devices each system, browser, country, referrer, controller and source counts; then the latest devices, newest first, each with its browser, system, city, country, network, address, referrer and controllers: 20, as many as given, or `all`. `--rows` lists the latest rows instead, and `--csv` writes them to `dist/seen.csv`, every one unless a number is given, oldest first, each with its device's number; `--days` shows the trend instead, how many devices each UTC day saw, how many of them new and how many back, and how many addresses and rows, oldest first, every day unless a number gives the latest so many, and `--weeks` the same by week, each named by its Monday; with either, `--by=referrer`, or `country`, `system`, `browser`, `controller` or `source`, shows how many of each day's or week's devices count each of the five that most devices count, and the rest together; `--unmapped` lists the pads the page could not name, those most devices showed first, 20, as many as given, or `all`, each with the browsers it was on and how the page read it, which is what to map next; `--since=7` keeps any of these to the latest 7 UTC days, today among them, devices keeping their numbers; `--local` and signing in as `just feedback` |
+| `just seen` | For now, what padbench.com has seen, by visitor (see Privacy): how many rows since when, from how many visitors (new and returned), across how many devices and in how many countries; how many visitors each system, browser, country, referrer, controller and source counts; then the latest visitors, newest first, each marked new or returned, with its browsers and systems, city, country, network, address, referrer and controllers: 20, as many as given, or `all`. `--devices` groups by address, browser and system instead, in any view; `--rows` lists the latest rows instead, and `--csv` writes them to `dist/seen.csv`, every one unless a number is given, oldest first, each with its visitor's (or device's) number; `--days` shows the trend instead, how many visitors each UTC day saw, how many of them new and how many returned, and how many devices and rows, oldest first, every day unless a number gives the latest so many, and `--weeks` the same by week, each named by its Monday; with either, `--by=referrer`, or `country`, `system`, `browser`, `controller` or `source`, shows how many of each day's or week's visitors count each of the five that most visitors count, and the rest together; `--unmapped` lists the pads the page could not name, those most visitors showed first, 20, as many as given, or `all`, each with the browsers it was on and how the page read it, which is what to map next; `--since=7` keeps any of these to the latest 7 UTC days, today among them, visitors keeping their numbers; `--local` and signing in as `just feedback` |
 | `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust, and before each release of the website |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
@@ -6152,26 +6152,29 @@ tester never asks for it.
   seen, as when the pad comes back, half a minute later at the soonest and three times in all; any
   other answer is final, the Worker's count of too many posts among them. Cloudflare counts a
   sender's posts by their address for a minute,
-  twenty at most, as it counts feedback. `just seen` groups the rows into the devices that sent
-  them, a device being the network its address is in, an IPv4 address or an IPv6 /64, which a home
-  keeps while its devices' own addresses change, with the same browser and system: so one person
-  reloading the page, or coming back, is one device, people behind one IPv4 address with the same
-  browser and system count as one, and someone whose relay changes its address as several. It prints
-  how many devices each system, browser, country, referrer, controller, source and naming counts, a
-  device's referrer being the first its retained rows name, even outside the requested dates,
-  `none` where they say there was none, and a device seen only before it was sent counted for
-  nothing there, a controller known by its ids, or
-  where its browser gives only its name, as Safari, by the ids that name has elsewhere, and then the
-  latest devices, each with its referrer and its controllers, each the page could not name by its
+  twenty at most, as it counts feedback. `just seen` groups the rows into the visitors that sent
+  them, a visitor being the network its address is in, an IPv4 address or an IPv6 /64, which a home
+  keeps while its devices' own addresses change (or with `--devices`, into devices, also split by
+  browser and system): so one person reloading the page, coming back or trying another browser is
+  one visitor, people behind one IPv4 address count as one, and someone whose relay changes its
+  address as several. It counts how many visitors are new and how many returned—across all kept
+  rows, one seen on more than one UTC day is returned, and within `--since`, one first seen before
+  the window—and prints how many visitors each system, browser, country, referrer, controller,
+  source and naming counts, a visitor's referrer being the first its retained rows name, even
+  outside the requested dates, `none` where they say there was none, and a visitor seen only before
+  it was sent counted for nothing there, a controller known by its ids, or where its browser gives
+  only its name, as Safari, by the ids that name has elsewhere, and then the latest visitors, each
+  marked new or returned, with its referrer and its controllers, each the page could not name by its
   source alone with how it read it, as `unmapped, 20 buttons and 6 axes` or `named by its record`;
-  or it lists the rows, or writes them to a CSV file for a spreadsheet, each with its device's
-  number, a name a spreadsheet would read as a formula kept as text; or it shows the trend, each
-  UTC day's or week's devices, those first seen in it and those back, its addresses and its rows,
-  or its devices by referrer, country, system, browser, controller or source, a device back after
-  the 90 days its rows are kept counting as new; or it lists the pads the page could only number or
-  guessed at, by kind, with how many devices showed each so, a row the purge kept without its
-  sender being a device of its own. This view also counts rows whose naming status is unknown. Any
-  view can be limited to the latest days asked for. Only padbench.com's own pages send it,
+  or it lists the rows, or writes them to a CSV file for a spreadsheet, each with its visitor's (or
+  device's) number, a name a spreadsheet would read as a formula kept as text; or it shows the
+  trend, each UTC day's or week's visitors, those first seen in it and those returned, its devices
+  and its rows, or its visitors by referrer, country, system, browser, controller or source, a
+  visitor back after the 90 days its rows are kept counting as new; or it lists the pads the page
+  could only number or guessed at, by kind, with how many visitors showed each so, a row the purge
+  kept without its sender being a visitor of its own. This view also counts rows whose naming status
+  is unknown. Any view can be limited to the latest days asked for, or switched to devices with
+  `--devices`. Only padbench.com's own pages send it,
   and the Worker refuses any other origin's: the app, `just dev`, a preview and the tests
   never send it, so the privacy test, which serves the site from localhost, still sees no POST, and
   `web/tests/seen.test.ts` serves the built site as padbench.com and checks that a pad is sent once,

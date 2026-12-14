@@ -240,20 +240,23 @@ worker/
                         rows written as CSV; with read.test.ts, its tests, which the Worker's
                         test command runs beside src/'s
   read-feedback.ts      `just feedback`: the latest messages
-  devices.ts            what `just seen` makes of the controllers seen: the devices that sent
-                        them, what kind of controller each row is, and how many devices count
-                        each thing, what each UTC day or week saw, the pads the page could not
-                        name, and the rows of the latest days alone; with devices.test.ts, its
-                        tests, run beside read.test.ts
-  read-seen.ts          `just seen`: how many were seen, since when, from how many devices,
-                        addresses and countries, how many devices each system, browser, country,
-                        referrer, controller and source counts, and the latest devices with
-                        their referrers and controllers; or, with --rows, the latest rows, and with --csv, all of
-                        them in dist/seen.csv, each with its device's number; or, with --days or
-                        --weeks, the trend: each UTC day's or week's devices, new and back,
-                        addresses and rows, or with --by, its devices by referrer, country, system,
-                        browser, controller or source; or, with --unmapped, the pads the page could
-                        not name; any of them, with --since, of the latest days alone
+  devices.ts            what `just seen` makes of the controllers seen: the visitors (by IPv4
+                        address or IPv6 /64) and devices (also split by browser and system) that
+                        sent them, whether each is new or returned, what kind of controller each
+                        row is, how many count each thing, what each UTC day or week saw, the pads
+                        the page could not name, and the rows of the latest days alone; with
+                        devices.test.ts, its tests, run beside read.test.ts
+  read-seen.ts          `just seen`: how many were seen, since when, from how many visitors (new
+                        and returned), across how many devices and in how many countries, how many
+                        visitors each system, browser, country, referrer, controller and source
+                        counts, and the latest visitors marked new or returned with their referrers
+                        and controllers (or devices with --devices); or, with --rows, the latest
+                        rows, and with --csv, all of them in dist/seen.csv, each with its
+                        visitor's (or device's) number; or, with --days or --weeks, the trend: each
+                        UTC day's or week's visitors, new and returned, devices and rows, or with
+                        --by, its visitors by referrer, country, system, browser, controller or
+                        source; or, with --unmapped, the pads the page could not name; any of them,
+                        with --since, of the latest days alone
   check-deploy.ts       run after every deploy: fails if the live pages, asked for as a browser
                         asks for them, carry an injected script, Speed Brain's header, a cookie
                         or a script from another origin, or if www.padbench.com does not
