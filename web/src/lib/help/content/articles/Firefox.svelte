@@ -13,12 +13,12 @@
 <Article id="firefox">
   <p class="lead">{m.help_firefox_lead()}</p>
 
-  <h3 id="stops">{anchors.stops()}</h3>
+  <h2 id="stops">{anchors.stops()}</h2>
   <p>{m.help_firefox_stops_1()}</p>
 
-  <h3 id="no-pads">{anchors['no-pads']()}</h3>
+  <h2 id="no-pads">{anchors['no-pads']()}</h2>
   <p>{m.help_firefox_no_pads_1()}</p>
 
-  <h3 id="limits">{anchors.limits()}</h3>
+  <h2 id="limits">{anchors.limits()}</h2>
   <p>{m.help_firefox_limits_1()}</p>
 </Article>

@@ -16,24 +16,24 @@
   <p class="lead">{m.help_not_detected_lead()}</p>
   <SeeAlso topic="compatibility#computers" />
 
-  <h3 id="press">{anchors.press()}</h3>
+  <h2 id="press">{anchors.press()}</h2>
   <p>{m.help_not_detected_press_1()}</p>
 
-  <h3 id="connection">{anchors.connection()}</h3>
+  <h2 id="connection">{anchors.connection()}</h2>
   <p>{m.help_not_detected_connection_1()}</p>
   <SeeAlso topic="connect#mac" />
 
-  <h3 id="other-apps">{anchors['other-apps']()}</h3>
+  <h2 id="other-apps">{anchors['other-apps']()}</h2>
   <p>{m.help_not_detected_other_apps_1()}</p>
 
-  <h3 id="browser">{anchors.browser()}</h3>
+  <h2 id="browser">{anchors.browser()}</h2>
   <p>{m.help_not_detected_browser_1()}</p>
   <SeeAlso topic="safari" />
   <SeeAlso topic="firefox#stops" />
 
-  <h3 id="webhid">{anchors.webhid()}</h3>
+  <h2 id="webhid">{anchors.webhid()}</h2>
   <p>{m.help_not_detected_webhid_1()}</p>
 
-  <h3 id="ghost">{anchors.ghost()}</h3>
+  <h2 id="ghost">{anchors.ghost()}</h2>
   <p>{m.help_not_detected_ghost_1()}</p>
 </Article>

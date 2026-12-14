@@ -18,7 +18,7 @@ const SITE = 'https://padbench.com';
 /** Every page's title and description. A new page joins here. */
 const PAGES: Record<string, { title: string; description: string }> = {
   '/': {
-    title: 'PadBench · Gamepad tester',
+    title: 'Gamepad Tester – Controller, Drift & Polling Rate · PadBench',
     description:
       'Test your controller for stick drift, button chatter and polling rate, in your browser. Xbox, PlayStation and Switch pads, arcade sticks and leverless boards.'
   },
@@ -55,6 +55,14 @@ const WORDS: Record<Translated, Record<string, string>> = Object.fromEntries(
     JSON.parse(readFileSync(new URL(`../messages/${language}.json`, import.meta.url), 'utf8'))
   ])
 ) as Record<Translated, Record<string, string>>;
+
+/** Each language's Open Graph locale tag. */
+const OG_LOCALE: Record<string, string> = {
+  en: 'en_US',
+  'zh-Hans': 'zh_CN',
+  'zh-Hant': 'zh_TW',
+  ja: 'ja_JP'
+};
 
 /** A page's address in a language: /zh-Hans for the home page, /zh-Hans/about for /about. */
 const at = (language: string, path: string) =>
@@ -131,7 +139,7 @@ test('every page has its own title, description, address and preview tags', asyn
     const address = new URL(path, SITE).href;
     expect(tags.title).toBe(title);
     expect(tags.canonical).toEqual([address]);
-    const names = tags.meta.map(([name]) => name);
+    const names = tags.meta.map(([name]) => name).filter((name) => name !== 'og:locale:alternate');
     expect(names, `${path}: each tag once`).toEqual([...new Set(names)]);
     expect(Object.fromEntries(tags.meta)).toMatchObject({
       description,
@@ -140,6 +148,7 @@ test('every page has its own title, description, address and preview tags', asyn
       'og:url': address,
       'og:type': 'website',
       'og:site_name': 'PadBench',
+      'og:locale': OG_LOCALE.en,
       'og:image': `${SITE}/link-preview.png`,
       'og:image:type': 'image/png',
       'og:image:width': '1200',
@@ -163,6 +172,7 @@ test('every page has its own title, description, address and preview tags', asyn
         'og:title': title,
         'og:description': description,
         'og:url': address,
+        'og:locale': OG_LOCALE[language],
         'og:image': `${SITE}/link-preview-${language}.png`,
         'og:image:alt': words.link_preview_alt.replace('{headline}', words.landing_title)
       });
@@ -221,7 +231,7 @@ test("each language's preview image is a 1200 by 630 PNG on the site itself", as
   }
 });
 
-test('the home page says what padbench is as structured data, and no other does', async ({
+test('the home page and Help pages carry structured data, and About and Privacy carry none', async ({
   page
 }) => {
   const [data, ...more] = (await head(page, '/')).data;
@@ -235,6 +245,8 @@ test('the home page says what padbench is as structured data, and no other does'
         name: 'PadBench',
         url: `${SITE}/`,
         description: PAGES['/'].description,
+        inLanguage: 'en',
+        image: `${SITE}/link-preview.png`,
         applicationCategory: 'UtilitiesApplication',
         operatingSystem: 'Any',
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
@@ -246,12 +258,50 @@ test('the home page says what padbench is as structured data, and no other does'
     const [translated] = (await head(page, `/${language}`)).data;
     expect(JSON.parse(translated)['@graph'][1]).toMatchObject({
       url: `${SITE}/${language}`,
-      description: WORDS[language].home_page_description
+      description: WORDS[language].home_page_description,
+      inLanguage: language,
+      image: `${SITE}/link-preview-${language}.png`
     });
   }
-  const homes = ['/', ...TRANSLATED.map((language) => `/${language}`)];
-  for (const path of builtPages().filter((path) => !homes.includes(path))) {
+  // Help's home has breadcrumbs; FAQ has breadcrumbs and FAQPage; articles have breadcrumbs and
+  // TechArticle.
+  const [helpData] = (await head(page, '/help')).data;
+  expect(JSON.parse(helpData)).toMatchObject({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList'
+  });
+  const [faqData] = (await head(page, '/help/faq')).data;
+  expect(JSON.parse(faqData)['@graph'].map((item: { '@type': string }) => item['@type'])).toEqual([
+    'BreadcrumbList',
+    'FAQPage'
+  ]);
+  const [articleData] = (await head(page, '/help/sticks')).data;
+  expect(
+    JSON.parse(articleData)['@graph'].map((item: { '@type': string }) => item['@type'])
+  ).toEqual(['BreadcrumbList', 'TechArticle']);
+  expect(JSON.parse(articleData)['@graph'][1]).toMatchObject({
+    url: `${SITE}/help/sticks`,
+    inLanguage: 'en'
+  });
+  for (const path of [
+    '/about',
+    '/privacy',
+    ...TRANSLATED.flatMap((l) => [`/${l}/about`, `/${l}/privacy`])
+  ]) {
     expect((await head(page, path)).data, path).toEqual([]);
+  }
+});
+
+test('the browser-too-old notice leaves no text in prerendered HTML for search snippets', async ({
+  page
+}) => {
+  for (const path of ['/', '/about', '/help', '/help/sticks', '/zh-Hans']) {
+    const html = await (await page.request.get(path)).text();
+    const text = await page.evaluate((raw) => {
+      const doc = new DOMParser().parseFromString(raw, 'text/html');
+      return doc.body.querySelector('.too-old')?.textContent ?? '';
+    }, html);
+    expect(text, path).toBe('');
   }
 });
 

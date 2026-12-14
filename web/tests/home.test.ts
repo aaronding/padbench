@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // A smoke test for the built site: the home page prerenders, loads and starts reading.
 test('the home page says what padbench is, and asks for a controller', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle('PadBench · Gamepad tester');
+  await expect(page).toHaveTitle('Gamepad Tester – Controller, Drift & Polling Rate · PadBench');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('PadBench');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(
@@ -25,7 +25,10 @@ test('every page names its own address on padbench.com as the canonical one', as
   const title = page.locator('meta[property="og:title"]');
   await expect(canonical).toHaveAttribute('href', 'https://padbench.com/');
   await expect(url).toHaveAttribute('content', 'https://padbench.com/');
-  await expect(title).toHaveAttribute('content', 'PadBench · Gamepad tester');
+  await expect(title).toHaveAttribute(
+    'content',
+    'Gamepad Tester – Controller, Drift & Polling Rate · PadBench'
+  );
   await page.getByRole('contentinfo').getByRole('link', { name: 'About' }).click();
   await expect(page).toHaveTitle('About · PadBench');
   await expect(canonical).toHaveAttribute('href', 'https://padbench.com/about');

@@ -15,23 +15,23 @@
 <Article id="buttons">
   <p class="lead">{m.help_buttons_lead()}</p>
 
-  <h3 id="seen">{anchors.seen()}</h3>
+  <h2 id="seen">{anchors.seen()}</h2>
   <p>{m.help_buttons_seen_1()}</p>
   <p>{m.help_buttons_seen_2()}</p>
 
-  <h3 id="press-times">{anchors['press-times']()}</h3>
+  <h2 id="press-times">{anchors['press-times']()}</h2>
   <p>{m.help_buttons_press_times_1()}</p>
   <p>{m.help_buttons_press_times_2()}</p>
   <p>{m.help_buttons_press_times_3()}</p>
 
-  <h3 id="chatter">{anchors.chatter()}</h3>
+  <h2 id="chatter">{anchors.chatter()}</h2>
   <p>{m.help_buttons_chatter_1()}</p>
   <p>{m.help_buttons_chatter_2()}</p>
   <p>{m.help_buttons_chatter_3()}</p>
 
-  <h3 id="readings">{anchors.readings()}</h3>
+  <h2 id="readings">{anchors.readings()}</h2>
   <p>{m.help_buttons_readings_1()}</p>
 
-  <h3 id="debounce">{anchors.debounce()}</h3>
+  <h2 id="debounce">{anchors.debounce()}</h2>
   <p>{m.help_buttons_debounce_1()}</p>
 </Article>

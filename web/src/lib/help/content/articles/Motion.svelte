@@ -17,22 +17,22 @@
 <Article id="motion">
   <p class="lead">{m.help_motion_lead()}</p>
 
-  <h3 id="sensors">{anchors.sensors()}</h3>
+  <h2 id="sensors">{anchors.sensors()}</h2>
   <p>{m.help_motion_sensors_1()}</p>
   <p>{m.help_motion_sensors_2()}</p>
 
-  <h3 id="reading">{anchors.reading()}</h3>
+  <h2 id="reading">{anchors.reading()}</h2>
   <p>{m.help_motion_reading_1()}</p>
   <SeeAlso topic="not-measurable#extras" />
 
-  <h3 id="tilt">{anchors.tilt()}</h3>
+  <h2 id="tilt">{anchors.tilt()}</h2>
   <p>{m.help_motion_tilt_1()}</p>
   <p>{m.help_motion_tilt_2()}</p>
 
-  <h3 id="gyro-drift">{anchors['gyro-drift']()}</h3>
+  <h2 id="gyro-drift">{anchors['gyro-drift']()}</h2>
   <p>{m.help_motion_gyro_drift_1()}</p>
 
-  <h3 id="calibration">{anchors.calibration()}</h3>
+  <h2 id="calibration">{anchors.calibration()}</h2>
   <p>{m.help_motion_calibration_1()}</p>
   <p>{m.help_motion_calibration_2()}</p>
   <p>{m.help_motion_calibration_3()}</p>

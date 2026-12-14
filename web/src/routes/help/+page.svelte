@@ -10,19 +10,40 @@
   import { ARTICLES, SECTIONS, helpHref } from '$lib/help/tree';
   import { m } from '$lib/paraglide/messages.js';
   import { localizeHref } from '$lib/paraglide/runtime';
+  import JsonLd from '$lib/ui/JsonLd.svelte';
   import PageHead from '$lib/ui/PageHead.svelte';
 
   const first = QUESTIONS.filter((question) => FIRST.includes(question.id));
+  const SITE = 'https://padbench.com';
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: m.site_name(),
+        item: new URL(localizeHref('/'), SITE).href
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: m.help_title(),
+        item: new URL(localizeHref('/help'), SITE).href
+      }
+    ]
+  };
 </script>
 
 <PageHead title={m.help_page_title()} description={m.help_page_description()} />
+<JsonLd {data} />
 
 <div class="home">
-  <h2>{m.help_title()}</h2>
+  <h1>{m.help_title()}</h1>
   <p class="lead">{m.help_lead()}</p>
 
   <section class="cut" aria-labelledby="help-asked">
-    <h3 id="help-asked">{m.help_faq_title()}</h3>
+    <h2 id="help-asked">{m.help_faq_title()}</h2>
     <ul>
       {#each first as question (question.id)}
         <li><a href={helpHref(`faq#${question.id}`)}>{question.question()}</a></li>
@@ -33,7 +54,7 @@
 
   {#each SECTIONS as section (section.id)}
     <section class="cut" aria-labelledby="help-{section.id}">
-      <h3 id="help-{section.id}">{section.title()}</h3>
+      <h2 id="help-{section.id}">{section.title()}</h2>
       <p>{section.about()}</p>
       <ul>
         {#each section.articles as id (id)}
@@ -47,7 +68,7 @@
   {/each}
 
   <section class="cut" aria-labelledby="help-privacy">
-    <h3 id="help-privacy">{m.privacy_title()}</h3>
+    <h2 id="help-privacy">{m.privacy_title()}</h2>
     <p>{m.help_privacy_about()}</p>
     <a class="every" href={resolve(localizeHref('/privacy') as Pathname)}>
       {m.help_privacy_more()}
@@ -63,7 +84,7 @@
       max-inline-size: 68ch;
     }
 
-    h2 {
+    h1 {
       margin: 0;
       font-size: 26px;
       line-height: 1.2;
@@ -81,7 +102,7 @@
       padding: 16px;
     }
 
-    h3 {
+    h2 {
       margin: 0;
       font-size: 16px;
     }

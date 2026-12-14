@@ -18,35 +18,35 @@
 <Article id="sources">
   <p class="lead">{m.help_sources_lead()}</p>
 
-  <h3 id="gamepad-api">{anchors['gamepad-api']()}</h3>
+  <h2 id="gamepad-api">{anchors['gamepad-api']()}</h2>
   <p>{m.help_sources_gamepad_api_1()}</p>
   <p>{m.help_sources_gamepad_api_2()}</p>
 
-  <h3 id="webhid">{anchors.webhid()}</h3>
+  <h2 id="webhid">{anchors.webhid()}</h2>
   <p>{m.help_sources_webhid_1()}</p>
   <WebOrApp web={m.help_sources_webhid_2} app={m.help_sources_webhid_app} />
   <p>{m.help_sources_webhid_3()}</p>
 
-  <h3 id="webusb">{anchors.webusb()}</h3>
+  <h2 id="webusb">{anchors.webusb()}</h2>
   <p>{m.help_sources_webusb_1()}</p>
   <WebOrApp web={m.help_sources_webusb_2} app={m.help_sources_webusb_app} />
   <SeeAlso topic="connect#switch-2-pro" />
 
-  <h3 id="engine">{anchors.engine()}</h3>
+  <h2 id="engine">{anchors.engine()}</h2>
   <p>{m.help_sources_engine_1()}</p>
 
-  <h3 id="keyboard">{anchors.keyboard()}</h3>
+  <h2 id="keyboard">{anchors.keyboard()}</h2>
   <p>{m.help_sources_keyboard_1()}</p>
   <p>{m.help_sources_keyboard_2()}</p>
   <WebOrApp web={m.help_sources_keyboard_3} app={m.help_sources_keyboard_3_app} />
   <p>{m.help_sources_keyboard_4()}</p>
 
-  <h3 id="extras">{anchors.extras()}</h3>
+  <h2 id="extras">{anchors.extras()}</h2>
   <p>{m.help_sources_extras_1()}</p>
   <p>{m.help_sources_extras_2()}</p>
   <SeeAlso topic="full-report" />
 
-  <h3 id="debug">{anchors.debug()}</h3>
+  <h2 id="debug">{anchors.debug()}</h2>
   <p>{m.help_sources_debug_1()}</p>
   <p>{m.help_sources_debug_2()}</p>
 </Article>

@@ -9,6 +9,7 @@
   import { ARTICLES, articleOf, helpHref } from '$lib/help/tree';
   import { m } from '$lib/paraglide/messages.js';
   import { localizeHref } from '$lib/paraglide/runtime';
+  import JsonLd from '$lib/ui/JsonLd.svelte';
   import PageHead from '$lib/ui/PageHead.svelte';
 
   /** Where a question's Read more goes, and the page it names. */
@@ -17,16 +18,55 @@
       ? { href: resolve(localizeHref('/privacy') as Pathname), page: m.privacy_title() }
       : { href: helpHref(where), page: ARTICLES[articleOf(where)].title() };
   }
+
+  const SITE = 'https://padbench.com';
+  const data = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: m.site_name(),
+            item: new URL(localizeHref('/'), SITE).href
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: m.help_title(),
+            item: new URL(localizeHref('/help'), SITE).href
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: m.help_faq_title(),
+            item: new URL(localizeHref('/help/faq'), SITE).href
+          }
+        ]
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: QUESTIONS.map((question) => ({
+          '@type': 'Question',
+          name: question.question(),
+          acceptedAnswer: { '@type': 'Answer', text: question.answer() }
+        }))
+      }
+    ]
+  };
 </script>
 
 <PageHead title={m.help_faq_page_title()} description={m.help_faq_page_description()} />
+<JsonLd {data} />
 
 <div class="faq">
-  <h2>{m.help_faq_title()}</h2>
+  <h1>{m.help_faq_title()}</h1>
   <p class="lead">{m.help_faq_lead()}</p>
   {#each QUESTIONS as question (question.id)}
     <section aria-labelledby={question.id}>
-      <h3 id={question.id}>{question.question()}</h3>
+      <h2 id={question.id}>{question.question()}</h2>
       <p>{question.answer()}</p>
       {#if 'more' in question}
         {@const link = more(question.more)}
@@ -44,7 +84,7 @@
       max-inline-size: 68ch;
     }
 
-    h2 {
+    h1 {
       margin: 0;
       font-size: 26px;
       line-height: 1.2;
@@ -61,7 +101,7 @@
       border-block-start: 1px solid var(--border-subtle);
     }
 
-    h3 {
+    h2 {
       margin: 0;
       font-size: 17px;
       line-height: 1.3;

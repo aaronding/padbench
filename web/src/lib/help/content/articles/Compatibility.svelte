@@ -182,7 +182,7 @@
   <p class="lead">{m.help_compatibility_lead()}</p>
   <WebOrApp web={m.help_compatibility_yours_note} />
 
-  <h3 id="computers">{anchors.computers()}</h3>
+  <h2 id="computers">{anchors.computers()}</h2>
   <div class="table">
     <table aria-labelledby="computers">
       {@render head([
@@ -207,7 +207,7 @@
   <p>{m.help_compatibility_computers_2()}</p>
   <SeeAlso topic="not-detected" />
 
-  <h3 id="phones">{anchors.phones()}</h3>
+  <h2 id="phones">{anchors.phones()}</h2>
   <div class="table">
     <table aria-labelledby="phones">
       {@render head([
@@ -227,7 +227,7 @@
   <p>{m.help_compatibility_phones_2()}</p>
   <p>{m.help_compatibility_phones_3()}</p>
 
-  <h3 id="features">{anchors.features()}</h3>
+  <h2 id="features">{anchors.features()}</h2>
   <div class="table">
     <table aria-labelledby="features" class="features">
       {@render head(
@@ -246,18 +246,18 @@
   <p>{m.help_compatibility_features_3()}</p>
   <SeeAlso topic="sources" />
 
-  <h3 id="bluetooth">{anchors.bluetooth()}</h3>
+  <h2 id="bluetooth">{anchors.bluetooth()}</h2>
   <p>{m.help_compatibility_bluetooth_1()}</p>
   <p>{m.help_compatibility_bluetooth_2()}</p>
 
-  <h3 id="mac-xinput">{anchors['mac-xinput']()}</h3>
+  <h2 id="mac-xinput">{anchors['mac-xinput']()}</h2>
   <p>{m.help_compatibility_mac_xinput_1()}</p>
   <SeeAlso topic="connect#mac" />
 
-  <h3 id="linux">{anchors.linux()}</h3>
+  <h2 id="linux">{anchors.linux()}</h2>
   <p>{m.help_compatibility_linux_1()}</p>
 
-  <h3 id="app">{anchors.app()}</h3>
+  <h2 id="app">{anchors.app()}</h2>
   <p>{m.help_compatibility_app_1()}</p>
   <SeeAlso topic="windows-app" />
 </Article>

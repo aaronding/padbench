@@ -17,7 +17,7 @@
 
 <article class="article">
   <p class="eyebrow">{sectionOf(id).title()}</p>
-  <h2>{article.title()}</h2>
+  <h1>{article.title()}</h1>
   <nav class="contents" aria-labelledby="on-this-page">
     <span id="on-this-page" class="label">{m.help_on_this_page()}</span>
     <ul>
@@ -47,7 +47,7 @@
       color: var(--text-muted);
     }
 
-    h2 {
+    h1 {
       margin: 0;
       font-size: 26px;
       line-height: 1.2;
@@ -70,7 +70,7 @@
       list-style: none;
     }
 
-    .article :global(h3) {
+    .article :global(h2) {
       margin: 14px 0 0;
       font-size: 18px;
       line-height: 1.3;
@@ -79,7 +79,7 @@
     }
 
     /* A heading within a part, which no link opens at. */
-    .article :global(h4) {
+    .article :global(h3) {
       margin: 6px 0 0;
       font-size: 15px;
       line-height: 1.4;

@@ -23,8 +23,9 @@
   let {
     short = false,
     link = false,
-    on = false
-  }: { short?: boolean; link?: boolean; on?: boolean } = $props();
+    on = false,
+    heading = true
+  }: { short?: boolean; link?: boolean; on?: boolean; heading?: boolean } = $props();
 
   /** The logo's gradient, by an id of this heading's own. */
   const uid = $props.id();
@@ -58,13 +59,23 @@
     <stop offset="1" class="end" />
   </linearGradient>
 </svg>
-<h1 class="brand" class:short style:--brand-fill="url(#{gradient})">
-  {#if link}
-    <a class="home" href={resolve(localizeHref('/') as Pathname)}>{@render mark()}</a>
-  {:else}
-    {@render mark()}
-  {/if}
-</h1>
+{#if heading}
+  <h1 class="brand" class:short style:--brand-fill="url(#{gradient})">
+    {#if link}
+      <a class="home" href={resolve(localizeHref('/') as Pathname)}>{@render mark()}</a>
+    {:else}
+      {@render mark()}
+    {/if}
+  </h1>
+{:else}
+  <div class="brand" class:short style:--brand-fill="url(#{gradient})">
+    {#if link}
+      <a class="home" href={resolve(localizeHref('/') as Pathname)}>{@render mark()}</a>
+    {:else}
+      {@render mark()}
+    {/if}
+  </div>
+{/if}
 
 <style>
   @layer components {

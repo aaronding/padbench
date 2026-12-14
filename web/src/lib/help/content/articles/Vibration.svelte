@@ -24,26 +24,26 @@
 <Article id="vibration">
   <p class="lead">{m.help_vibration_lead()}</p>
 
-  <h3 id="motors">{anchors.motors()}</h3>
+  <h2 id="motors">{anchors.motors()}</h2>
   <p>{m.help_vibration_motors_1()}</p>
   <p>{m.help_vibration_motors_2()}</p>
   <p>{m.help_vibration_motors_3()}</p>
   <SeeAlso topic="trigger-test#motors" />
 
-  <h3 id="feel">{anchors.feel()}</h3>
+  <h2 id="feel">{anchors.feel()}</h2>
   <ul>
     {#each feel as pad, i (i)}
       <li>{pad()}</li>
     {/each}
   </ul>
 
-  <h3 id="where">{anchors.where()}</h3>
+  <h2 id="where">{anchors.where()}</h2>
   <p>{m.help_vibration_where_1()}</p>
   <p>{m.help_vibration_where_2()}</p>
   <SeeAlso topic="compatibility#features" />
   <SeeAlso topic="full-report" />
 
-  <h3 id="lights">{anchors.lights()}</h3>
+  <h2 id="lights">{anchors.lights()}</h2>
   <p>{m.help_vibration_lights_1()}</p>
   <p>{m.help_vibration_lights_2()}</p>
   <p>{m.help_vibration_lights_3()}</p>

@@ -31,7 +31,7 @@
   <p class="lead">{m.help_trigger_test_lead()}</p>
   <SeeAlso topic="compatibility#features" />
 
-  <h3 id="effects">{anchors.effects()}</h3>
+  <h2 id="effects">{anchors.effects()}</h2>
   <p>{m.help_trigger_test_effects_1()}</p>
   <ul>
     {#each effects as effect, i (i)}
@@ -39,11 +39,11 @@
     {/each}
   </ul>
 
-  <h3 id="off">{anchors.off()}</h3>
+  <h2 id="off">{anchors.off()}</h2>
   <p>{m.help_trigger_test_effects_off_1()}</p>
   <SeeAlso topic="full-report" />
 
-  <h3 id="motors">{anchors.motors()}</h3>
+  <h2 id="motors">{anchors.motors()}</h2>
   <p>{m.help_trigger_test_motors_1()}</p>
   <p>{m.help_trigger_test_motors_2()}</p>
   <p>{m.help_trigger_test_motors_3()}</p>

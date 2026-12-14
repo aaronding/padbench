@@ -144,8 +144,8 @@ async function articles(page: Page): Promise<string[]> {
 test("Help's home leads to the questions, and the questions to the articles", async ({ page }) => {
   await page.goto('/help');
   await expect(page).toHaveTitle(HELP.help_page_title);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('PadBench');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(HELP.help_title);
+  await expect(page.getByRole('banner').getByRole('link', { name: 'PadBench' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(HELP.help_title);
 
   // Each question the home shows opens the questions at its answer.
   const asked = page
@@ -158,8 +158,8 @@ test("Help's home leads to the questions, and the questions to the articles", as
     await asked.getByRole('link').nth(i).click();
     await expect(page).toHaveURL(/\/help\/faq#[a-z0-9-]+$/);
     const id = new URL(page.url()).hash.slice(1);
-    await expect(page.locator(`main h3[id="${id}"]`)).toHaveText(question.trim());
-    await expect(page.locator(`main h3[id="${id}"]`)).toBeInViewport();
+    await expect(page.locator(`main h2[id="${id}"]`)).toHaveText(question.trim());
+    await expect(page.locator(`main h2[id="${id}"]`)).toBeInViewport();
   }
 
   // Each question's Read more into Help opens its article, at the part it names.
@@ -176,7 +176,7 @@ test("Help's home leads to the questions, and the questions to the articles", as
     const [path, anchor] = where.split('#');
     await expect(page).toHaveURL(new RegExp(`${where}$`));
     await expect(page).toHaveTitle(helpPages()[path].title);
-    if (anchor) await expect(page.locator(`main h3[id="${anchor}"]`)).toBeInViewport();
+    if (anchor) await expect(page.locator(`main h2[id="${anchor}"]`)).toBeInViewport();
   }
 });
 
@@ -200,7 +200,7 @@ test('every part an article lists is a heading on it, and the navigation marks i
       );
     expect(parts.length, path).toBeGreaterThan(0);
     for (const [href, words] of parts) {
-      const heading = page.locator(`h3[id="${href.slice(1)}"]`);
+      const heading = page.locator(`h2[id="${href.slice(1)}"]`);
       await expect(heading, `${path}${href}`).toHaveText(words);
     }
   }
@@ -223,7 +223,7 @@ test('the questions are each their own part, and the navigation marks them when 
   await questions.click();
   await expect(page).toHaveURL(/\/help\/faq$/);
   await expect(questions).toHaveAttribute('aria-current', 'page');
-  const headings = page.locator('main h3');
+  const headings = page.locator('main h2');
   expect(await headings.count()).toBeGreaterThan(5);
   const ids = await headings.evaluateAll((all) => all.map((heading) => heading.id));
   expect(ids.every((id) => /^[a-z0-9-]+$/.test(id))).toBe(true);
@@ -260,8 +260,8 @@ test('the page comes first, beside the navigation, which a phone keeps in its me
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(nav).toBeHidden();
   await expect(top.getByRole('group', { name: 'Mode' })).toBeHidden();
-  await expect(top.getByRole('heading', { level: 1 })).toHaveText('PadBench');
-  expect((await top.getByRole('heading', { level: 1 }).boundingBox())!.width).toBeLessThan(40);
+  await expect(top.locator('.brand')).toHaveText('PadBench');
+  expect((await top.locator('.brand').boundingBox())!.width).toBeLessThan(40);
   await expect(top.getByRole('link', { name: HELP.help_title, exact: true })).toBeVisible();
   await expect(top.getByRole('link', { name: HELP.help_open_tester })).toBeVisible();
   expect((await top.locator('.row').boundingBox())!.height).toBeLessThanOrEqual(57);
@@ -449,7 +449,7 @@ test("in the app, Help's window is laid out as the app is: the bars stay, and th
   expect(Math.round(column.x + column.width)).toBe(1280);
   // Another page starts at its top.
   await nav.getByRole('link').last().click();
-  await expect(page.locator('main h2')).toBeVisible();
+  await expect(page.locator('main h1')).toBeVisible();
   await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(0);
 });
 
@@ -513,7 +513,7 @@ test("Help's window reads no pad, its title bar works its own window, and its wa
   await page.mouse.click(spacer.x + spacer.width / 2, row.y + row.height / 2, { button: 'right' });
   // Open the tester and the logo bring the tester's window forward, and Help's stays as it was.
   await top.getByRole('link', { name: HELP.help_open_tester }).click();
-  await top.getByRole('heading', { level: 1 }).getByRole('link', { name: 'PadBench' }).click();
+  await top.locator('.brand').getByRole('link', { name: 'PadBench' }).click();
   await expect
     .poll(() => invoked(page))
     .toEqual([
@@ -539,7 +539,7 @@ test("Help's window opens at the part its address names, and keeps to Help: Priv
   const [path, part] = WHERE_TOOLS_WORK.split('#');
   await page.goto(WHERE_TOOLS_WORK);
   await ran(page);
-  await expect(page.locator(`main h3[id="${part}"]`)).toBeInViewport();
+  await expect(page.locator(`main h2[id="${part}"]`)).toBeInViewport();
   await expect(page).toHaveURL(new RegExp(`${path}#${part}$`));
 
   // Help's home leads to Privacy, which opens over it, as in the bottom bar, rather than the
@@ -588,7 +588,7 @@ test("the tester's window never shows Help: a page of Help there opens in Help's
   await fakeHost(page);
   await page.goto(WHERE_TOOLS_WORK);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page).toHaveTitle('PadBench · Gamepad tester');
+  await expect(page).toHaveTitle('Gamepad Tester – Controller, Drift & Polling Rate · PadBench');
   expect((await invoked(page)).filter((command) => command.startsWith('help_open'))).toEqual([
     `help_open ${WHERE_TOOLS_WORK}`
   ]);
@@ -622,14 +622,14 @@ test('Help leads back to the tester, by Open the tester and by the logo', async 
   await page.goto('/help');
   await page.getByRole('link', { name: HELP.help_open_tester }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page).toHaveTitle('PadBench · Gamepad tester');
+  await expect(page).toHaveTitle('Gamepad Tester – Controller, Drift & Polling Rate · PadBench');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   // The logo and name, the page's heading, are one link to the tester too.
   await page.goto('/help/faq');
-  const logo = page.getByRole('heading', { level: 1 }).getByRole('link', { name: 'PadBench' });
+  const logo = page.getByRole('banner').locator('.brand').getByRole('link', { name: 'PadBench' });
   await logo.click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page).toHaveTitle('PadBench · Gamepad tester');
+  await expect(page).toHaveTitle('Gamepad Tester – Controller, Drift & Polling Rate · PadBench');
 });
 
 test("the tester's status bar, and the menu on a phone, open Help in a new tab", async ({

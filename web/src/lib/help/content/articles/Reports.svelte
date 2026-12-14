@@ -15,22 +15,22 @@
 <Article id="reports">
   <p class="lead">{m.help_reports_lead()}</p>
 
-  <h3 id="reports">{anchors.reports()}</h3>
+  <h2 id="reports">{anchors.reports()}</h2>
   <p>{m.help_reports_reports_1()}</p>
   <p>{m.help_reports_reports_2()}</p>
   <p>{m.help_reports_reports_3()}</p>
   <SeeAlso topic="polling-rate" />
 
-  <h3 id="connections">{anchors.connections()}</h3>
+  <h2 id="connections">{anchors.connections()}</h2>
   <p>{m.help_reports_connections_1()}</p>
   <p>{m.help_reports_connections_2()}</p>
   <p>{m.help_reports_connections_3()}</p>
 
-  <h3 id="hid-xinput">{anchors['hid-xinput']()}</h3>
+  <h2 id="hid-xinput">{anchors['hid-xinput']()}</h2>
   <p>{m.help_reports_hid_xinput_1()}</p>
   <p>{m.help_reports_hid_xinput_2()}</p>
 
-  <h3 id="same-pad">{anchors['same-pad']()}</h3>
+  <h2 id="same-pad">{anchors['same-pad']()}</h2>
   <p>{m.help_reports_same_pad_1()}</p>
   <p>{m.help_reports_same_pad_2()}</p>
   <SeeAlso topic="recognition#presents-as" />

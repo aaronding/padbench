@@ -14,12 +14,12 @@
 <Article id="safari">
   <p class="lead">{m.help_safari_lead()}</p>
 
-  <h3 id="pads">{anchors.pads()}</h3>
+  <h2 id="pads">{anchors.pads()}</h2>
   <p>{m.help_safari_pads_1()}</p>
 
-  <h3 id="limits">{anchors.limits()}</h3>
+  <h2 id="limits">{anchors.limits()}</h2>
   <p>{m.help_safari_limits_1()}</p>
 
-  <h3 id="writes">{anchors.writes()}</h3>
+  <h2 id="writes">{anchors.writes()}</h2>
   <p>{m.help_safari_writes_1()}</p>
 </Article>
