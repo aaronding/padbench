@@ -42,7 +42,8 @@ export function detailsText(
  * already, its id, mapping, key and model: the buttons and axes the Gamepad API counts; a HID
  * pad's product name and its collections whole, as JSON, as a record or a fixture is written from
  * them; and whether the touchpad, the motion and the battery are read, the battery's level and
- * status as last read, but no finger's place, which changes with every report. */
+ * status as last read, but no finger's place, which changes with every report; and, for a pad
+ * whose touch sensors its source reads, that they are, but not which are touched. */
 function reportedLines({ info, battery }: Controller): string[] {
   const lines: string[] = [];
   if (info.reported) {
@@ -58,6 +59,7 @@ function reportedLines({ info, battery }: Controller): string[] {
   lines.push(m.details_text_touch({ touch }));
   lines.push(m.details_text_motion({ motion: motionText(info) }));
   lines.push(m.details_text_battery({ battery: batteryText(info, battery) }));
+  if (info.capsense) lines.push(m.details_text_capsense({ capsense: m.details_text_extra_read() }));
   return lines;
 }
 

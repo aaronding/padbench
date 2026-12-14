@@ -48,8 +48,8 @@ public sealed record DeviceDescription
 
     public required AxisInfo[] Axes { get; init; }
 
-    /// <summary>Its touch surface, motion sensors, battery and player lights, each only when the
-    /// backend reads it, as <see cref="Caps"/> says.</summary>
+    /// <summary>Its touch surface, motion sensors, battery, player lights and touch sensors, each
+    /// only when the backend reads it, as <see cref="Caps"/> says.</summary>
     public TouchInfo? Touch { get; init; }
 
     public MotionInfo? Motion { get; init; }
@@ -57,6 +57,8 @@ public sealed record DeviceDescription
     public BatteryInfo? Battery { get; init; }
 
     public PlayerLightsInfo? PlayerLights { get; init; }
+
+    public CapSenseInfo? CapSense { get; init; }
 
     /// <summary>The colours it stores of itself, where it does and the backend read them.</summary>
     public PadColours? Colours { get; init; }
@@ -70,10 +72,10 @@ public sealed record DeviceDescription
     public bool Keyboard { get; init; }
 }
 
-/// <summary>What a device that declares touch, motion, a battery or player lights holds of them
-/// when it appears: a touch row's and a motion row's values without their time, and the battery's
-/// reading, each present exactly when declared; and what its player lights show, only when
-/// declared, and only once the pad has said.</summary>
+/// <summary>What a device that declares touch, motion, a battery, player lights or touch sensors
+/// holds of them when it appears: a touch row's and a motion row's values without their time, the
+/// battery's reading and the touch sensors touched, each present exactly when declared; and what
+/// its player lights show, only when declared, and only once the pad has said.</summary>
 public sealed record ExtrasState
 {
     public long[]? Touch { get; init; }
@@ -83,6 +85,8 @@ public sealed record ExtrasState
     public BatteryState? Battery { get; init; }
 
     public PlayerLightsState? PlayerLights { get; init; }
+
+    public int? CapSense { get; init; }
 }
 
 /// <summary>Where a backend reports devices and input: the session. Every time is engine time,
@@ -122,6 +126,10 @@ public interface IBackendSink
     /// <summary>A device's player lights changed at <paramref name="t"/>, as the pad says: those
     /// lit and those flashing, a bit each from player 1's.</summary>
     void PlayerLights(long id, long t, int lit, int flashing);
+
+    /// <summary>A device's touch sensors touched changed at <paramref name="t"/>: a bit each, in
+    /// the order it declares them.</summary>
+    void CapSense(long id, long t, int touched);
 
     /// <summary>
     /// What the engine can write to a device changed at <paramref name="t"/>, as a DualSense's

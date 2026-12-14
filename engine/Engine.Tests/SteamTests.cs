@@ -221,6 +221,31 @@ public sealed class SteamTests
     }
 
     [TestMethod]
+    public void ReadsItsTouchSensorsTheSticksTopsAndTheGripsByTheirBitsAsSdlsCapsenseDoes()
+    {
+        IReportExtras extras = State().Extras!;
+        Assert.AreEqual("[3].4-[4].5", extras.CapSense!.Raw);
+        Assert.AreEqual("LeftStick RightStick LeftGrip RightGrip", string.Join(' ', extras.CapSense.Sensors));
+
+        // Each sensor alone, by its bit, then all four, with the trackpads' touches and the
+        // triggers' full pull, which are none of them.
+        foreach ((int bit, int touched) in new[] { (24, 0b0001), (20, 0b0010), (29, 0b0100), (28, 0b1000) })
+        {
+            Assert.AreEqual(touched, Touched(extras, StateReport(buttons: 1u << bit)));
+        }
+
+        Assert.AreEqual(0b1111, Touched(extras, StateReport(buttons: (1u << 20) | (1u << 24) | (1u << 28) | (1u << 29))));
+        Assert.AreEqual(0, Touched(extras, StateReport(buttons: (1u << 21) | (1u << 23) | (1u << 25) | (1u << 27))));
+
+        // The battery's report declares them too, and reads none, so they stay as they were.
+        IReportExtras battery = Usb.FormatOf(Steam.Battery, 14, Bus.Usb)!.Extras!;
+        Assert.AreSame(extras.CapSense, battery.CapSense);
+        int kept = 0b0101;
+        battery.ReadCapSense(BatteryReport(1, 64), ref kept);
+        Assert.AreEqual(0b0101, kept);
+    }
+
+    [TestMethod]
     public void ReadsItsControlsTrackpadsAndMotionInTheSamePlacesInReports42And45AndIn47PastItsClock()
     {
         byte[] Report(bool timed) => StateReport(buttons: 1 | LeftTouch, sticks: [5, 6, 7, 8], pads: [10, 20, 30, 40, 50, 60], gyro: [1, 2, 3], timed: timed);
@@ -369,6 +394,14 @@ public sealed class SteamTests
 
     private static string Show((long[] Touch, long[] Motion, long Level, BatteryStatus Status) extras) =>
         $"{string.Join(",", extras.Touch)} {string.Join(",", extras.Motion)} {extras.Level} {extras.Status}";
+
+    /// <summary>The touch sensors a format reads as touched in a report.</summary>
+    private static int Touched(IReportExtras extras, byte[] data)
+    {
+        int touched = -1;
+        extras.ReadCapSense(data, ref touched);
+        return touched;
+    }
 
     /// <summary>Two formats that declare the very same controls, so the pad reads either without
     /// being declared again.</summary>

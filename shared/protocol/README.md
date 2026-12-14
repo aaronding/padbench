@@ -21,8 +21,8 @@ since the samples omit it.
 The closed lists are pinned across `messages/`: the values used for each one (the reason codes
 in `ack` and `log` lines, `bus`, rate kinds, `reportRate`, `stream`, log levels,
 `buttonChanges.kind`, what `caps` says of touch, motion, battery, rumble, the light bar, the player
-lights and the triggers, and the battery's status) are exactly the contract's list, and exactly
-the C# enum's. So a value added on one side and not the other fails a test.
+lights and the triggers, the battery's status, and the touch sensors a device declares) are
+exactly the contract's list, and exactly the C# enum's. So a value added on one side and not the other fails a test.
 
 `messages/hid.jsonl` is a DualSense over USB, its device line the declaration both decoders are
 held to, with its state and reports taken from the USB capture in `shared/fixtures/hid/`, beside
@@ -86,9 +86,16 @@ other files leave `home`, `tones` and `playerLights` out, as an engine older tha
 
 `messages/steam.jsonl` is a Steam Controller over USB, read through its vendor-defined collection,
 as the engine declares it: its two trackpads one touch declaration of two surfaces, `surfaces` 2,
-one contact each, which a UI that speaks 0.11 skips. It is declared from its battery's report,
-which comes first, so its state holds no finger down and its motion at 0, with the battery's level
-and status; then its state at rest, with a motion row, and a finger on each trackpad, then the
-right lifted, each a touch row. The touch declarations in the other files leave `surfaces` out, as
-an engine older than 0.12 does. `invalid/messages/touch-surfaces-uneven.jsonl` declares three
-contacts on two surfaces, which do not share them evenly.
+one contact each, which a UI that speaks 0.11 skips, and its touch sensors, `capsense`, the four
+SDL names, which a UI that speaks 0.12 skips. It is declared from its battery's report, which
+comes first, so its state holds no finger down, its motion at 0 and no touch sensor touched, with
+the battery's level and status; then its state at rest, with a motion row, and a finger on each
+trackpad, then the right lifted, each a touch row; then its left grip held and its right stick's
+top touched with it, a `k` row each, beside the latest report. The touch declarations in the
+other files leave `surfaces` out, as an engine older than 0.12 does, and their device lines
+`capsense`, as one older than 0.13 does and one for a pad with no touch sensors does.
+`invalid/messages/touch-surfaces-uneven.jsonl` declares three contacts on two surfaces, which do
+not share them evenly. The `capsense` files in `invalid/messages/` declare a sensor SDL does not
+name, or one twice; declare touch sensors the caps do not say are read, or leave them out of the
+state, or put them in the state undeclared; and send `k` from a device that declares none, or
+rows that are too long, go back in time or name a sensor beyond those declared.

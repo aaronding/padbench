@@ -30,9 +30,9 @@
 // last a touch of the right grip and of the left. SDL's header calls Start's bit View and Back's
 // Menu, yet SDL reads Back from the bit it calls Menu and Start from the one it calls View, as
 // padbench does: the player, asked to press View and then Menu, set bit 14 and then bit 6, so
-// SDL's reading is right and its header's names are swapped. The touches of the sticks and the
-// grips, which no control of the contract names, and the triggers' full pull, which their travel
-// shows, are left to the Raw tab.
+// SDL's reading is right and its header's names are swapped. The touches of the sticks' tops and
+// of the grips are its touch sensors, as SDL's capsense reads them, which no button reads; the
+// triggers' full pull, which their travel shows, is left to the Raw tab's raw reports.
 //
 // Its trackpads are declared as two touch surfaces of one contact each, the left's then the
 // right's, each finger's x and y from the top left of 65536 by 65536, as SDL places it: x is the
@@ -53,6 +53,8 @@ import {
   type BatteryStatus,
   type Bus,
   type ButtonId,
+  type CapSenseId,
+  type CapSenseInfo,
   type TouchInfo
 } from '../contract';
 import { fieldName, readBits, type PadModel, type ReportFormat, type Spots } from './formats';
@@ -106,6 +108,14 @@ const BUTTONS: readonly (readonly [ButtonId, bit: number])[] = [
   ['left_shoulder', 19],
   ['misc2', 22],
   ['touchpad', 26]
+];
+
+/** Its touch sensors, in SDL's order, each by its bit among the buttons' 32. */
+const SENSORS: readonly (readonly [CapSenseId, bit: number])[] = [
+  ['left_stick', 24],
+  ['right_stick', 20],
+  ['left_grip', 29],
+  ['right_grip', 28]
 ];
 
 /** The triggers and the sticks, each by the byte its signed 16 bits start at. */
@@ -208,6 +218,21 @@ const MOTION_INFO = {
 };
 const BATTERY_INFO = { raw: fieldName(LEVEL * 8, 8), max: LEVEL_MAX };
 
+/** Its touch sensors, which every format declares, and only a state report carries: the bits
+ * from the right stick's to the left grip's. */
+const CAPSENSE_INFO: CapSenseInfo = {
+  raw: fieldName(BUTTONS_AT * 8 + 20, 10),
+  sensors: SENSORS.map(([id]) => id)
+};
+
+/** The touch sensors touched in a state report, a bit each in their declared order. */
+function readCapSense(data: DataView): number {
+  return SENSORS.reduce(
+    (touched, [, bit], i) => touched | (readBits(data, BUTTONS_AT * 8 + bit, 1) << i),
+    0
+  );
+}
+
 /** The trackpads, as a report whose trackpads start at `at` declares them: a surface each, of one
  * contact. */
 function touchInfo(at: number): TouchInfo {
@@ -255,6 +280,8 @@ function state(id: number, bus: Bus, trackpads: number): ReportFormat {
     touch: touchInfo(trackpads),
     motion: MOTION_INFO,
     battery: BATTERY_INFO,
+    capsense: CAPSENSE_INFO,
+    readCapSense,
     readExtras(data, touch, motion) {
       readTrackpads(data, trackpads, touch);
       const word = (n: number) => data.getInt16(MOTION + 2 * n, true);
@@ -270,8 +297,8 @@ function state(id: number, bus: Bus, trackpads: number): ReportFormat {
   };
 }
 
-/** Report 0x43 on `bus`, which holds the battery alone and leaves the controls, the trackpads and
- * the motion as they were. Until it comes, the battery's status is unknown (reader.ts). */
+/** Report 0x43 on `bus`, which holds the battery alone and leaves the controls, the trackpads,
+ * the motion and the touch sensors as they were. Until it comes, the battery's status is unknown (reader.ts). */
 function batteryReport(bus: Bus): ReportFormat {
   return {
     id: BATTERY,
@@ -287,6 +314,7 @@ function batteryReport(bus: Bus): ReportFormat {
     touch: touchInfo(TRACKPADS),
     motion: MOTION_INFO,
     battery: BATTERY_INFO,
+    capsense: CAPSENSE_INFO,
     readExtras(data, _touch, _motion, battery) {
       battery[0] = Math.min(data.getUint8(LEVEL), LEVEL_MAX);
       battery[1] = BATTERY_STATUSES.indexOf(chargeStatus(data.getUint8(CHARGE)));

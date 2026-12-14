@@ -115,7 +115,7 @@ public sealed class EngineSessionTests
         List<EngineMessage> sent = _output.Take();
         Assert.HasCount(5, sent);
         Json.AssertLine(
-            """{"type":"hello","req":42,"session":"5e55","protocol":"0.12","engine":"1.2.3","t":8000,"keyboard":false}""",
+            """{"type":"hello","req":42,"session":"5e55","protocol":"0.13","engine":"1.2.3","t":8000,"keyboard":false}""",
             sent[0]);
         Json.AssertLine(
             $$"""{"type":"device","id":1,"t":200,{{PadDeclaration}},"state":{"held":[0,2],"axes":[7,-7]},"n":1,"stream":"thinned"}""",
@@ -448,6 +448,61 @@ public sealed class EngineSessionTests
         Assert.ThrowsExactly<ArgumentException>(() => _session.PlayerLights(lights, 10, -1, 0));
         Assert.ThrowsExactly<ArgumentException>(
             () => _session.AddDevice(Pad, 0, [], [0, 0], new ExtrasState { PlayerLights = new PlayerLightsState { Lit = 1, Flashing = 0 } }));
+    }
+
+    /// <summary>A pad with touch sensors, as the Steam Controller has, with one button and one
+    /// axis.</summary>
+    private static readonly DeviceDescription Sensing = new()
+    {
+        Vendor = 0x28de,
+        Product = 0x1302,
+        Bus = Bus.Usb,
+        Buttons = [new ButtonInfo { Id = "south" }],
+        Axes = [new AxisInfo { Id = "left_trigger", Raw = "[5]-[6]", Min = 0, Max = 32767, Center = 0, Inverted = false }],
+        CapSense = new CapSenseInfo { Raw = "[3].4-[4].5", Sensors = [CapSense.LeftStick, CapSense.RightStick, CapSense.LeftGrip, CapSense.RightGrip] },
+        Caps = new Capabilities { ButtonChanges = new CompleteButtonChanges(), ReportRate = ReportRate.Reports, CapSense = ExtraSupport.Read },
+    };
+
+    /// <summary>The touch sensors touched are in the device line's state, and a batch carries
+    /// every change of them, each a row, never only the latest, and nothing of them while
+    /// detached.</summary>
+    [TestMethod]
+    public void ABatchCarriesEveryChangeOfTheTouchSensors()
+    {
+        long id = _session.AddDevice(Sensing, 0, [], [0], new ExtrasState { CapSense = 0b0100 });
+        Attach(1, at: 0);
+        List<EngineMessage> snapshot = _output.Take();
+        DeviceMessage device = Json.As<DeviceMessage>(snapshot[1]);
+        Assert.AreEqual(0b0100, device.State.CapSense);
+        Assert.AreEqual(Sensing.CapSense, device.CapSense);
+
+        _session.CapSense(id, 100, 0b0110);
+        _session.CapSense(id, 200, 0b0010);
+        _clock.Now = EngineSession.BatchIntervalUs;
+        _session.Tick();
+        Json.AssertLine("""{"type":"batch","id":1,"n":0,"b":[],"a":[],"k":[[100,6],[200,2]]}""", _output.Take().Single());
+
+        Command("""{"type":"detach"}""", at: 40_000);
+        _session.CapSense(id, 40_100, 0);
+        _clock.Now = 100_000;
+        _session.Tick();
+        Assert.IsEmpty(_output.Take());
+        Attach(2, at: 100_000);
+        Assert.AreEqual(0, Json.As<DeviceMessage>(_output.Take()[1]).State.CapSense);
+    }
+
+    /// <summary>Touch sensors are only a declaring device's, and only those it has, and its state
+    /// has them exactly when it declares them.</summary>
+    [TestMethod]
+    public void TouchSensorsAreOnlyThoseADeviceDeclares()
+    {
+        long pad = Add(t: 0);
+        long sensing = _session.AddDevice(Sensing, 0, [], [0], new ExtrasState { CapSense = 0 });
+        Assert.ThrowsExactly<ArgumentException>(() => _session.CapSense(pad, 10, 1));
+        Assert.ThrowsExactly<ArgumentException>(() => _session.CapSense(sensing, 10, 16));
+        Assert.ThrowsExactly<ArgumentException>(() => _session.CapSense(sensing, 10, -1));
+        Assert.ThrowsExactly<ArgumentException>(() => _session.AddDevice(Sensing, 0, [], [0]));
+        Assert.ThrowsExactly<ArgumentException>(() => _session.AddDevice(Pad, 0, [], [0, 0], new ExtrasState { CapSense = 0 }));
     }
 
     [TestMethod]

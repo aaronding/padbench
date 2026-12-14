@@ -3,7 +3,7 @@ import { STILL_US } from '$lib/model/rest';
 import { FightGame } from '$lib/model/fight/game';
 import { MotionInput } from '$lib/model/motions';
 import type { DeviceInfo, DeviceState } from './contract';
-import { Controllers, HIDDEN_NOTICE_US, RETURN_MS } from './controllers.svelte';
+import { BRIEF_TOUCH_MS, Controllers, HIDDEN_NOTICE_US, RETURN_MS } from './controllers.svelte';
 
 // A pad with one trigger, 0 at rest and 255 fully pulled.
 const info: DeviceInfo = {
@@ -167,6 +167,83 @@ describe('Controllers, touch, motion and battery', () => {
 });
 
 // The page runs the Gamepad API and WebHID at once, so each source keeps its own status.
+describe('Controllers, touch sensors', () => {
+  const sensing: DeviceInfo = {
+    ...info,
+    capsense: { raw: '[3].4-[4].5', sensors: ['left_stick', 'right_stick', 'left_grip'] },
+    capabilities: { ...info.capabilities, capsense: 'read' }
+  };
+  const touched = (rows: [number, number][]) => ({
+    device: info.id,
+    firstChange: 0,
+    buttons: [],
+    axes: [],
+    capsense: rows
+  });
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps those touched now, and shows a touch let go within one batch for a moment', () => {
+    const controllers = new Controllers();
+    controllers.connected(sensing, { ...at(0, 0), capsense: 0b100 });
+    const controller = controllers.devices[0];
+    expect([controller.capsense, controller.capsenseShown]).toEqual([0b100, 0b100]);
+
+    // The left stick's top touched and let go within one batch, the grip let go with it: what
+    // the pad says now is nothing touched, and the tap shows for a moment, the grip not.
+    controllers.input(
+      touched([
+        [100, 0b101],
+        [200, 0b000]
+      ])
+    );
+    expect([controller.capsense, controller.capsenseShown]).toEqual([0b000, 0b001]);
+    // A touch that stays shows beside it, and the tap goes in its time.
+    controllers.input(touched([[300, 0b010]]));
+    expect([controller.capsense, controller.capsenseShown]).toEqual([0b010, 0b011]);
+    vi.advanceTimersByTime(BRIEF_TOUCH_MS);
+    expect([controller.capsense, controller.capsenseShown]).toEqual([0b010, 0b010]);
+
+    // Two sensors tapped 100 ms apart: each lets go in its own time, the first not held by the
+    // second.
+    controllers.input(
+      touched([
+        [310, 0b011],
+        [320, 0b010]
+      ])
+    );
+    expect(controller.capsenseShown).toBe(0b011);
+    vi.advanceTimersByTime(100);
+    controllers.input(
+      touched([
+        [330, 0b110],
+        [340, 0b010]
+      ])
+    );
+    expect(controller.capsenseShown).toBe(0b111);
+    vi.advanceTimersByTime(BRIEF_TOUCH_MS - 100);
+    expect(controller.capsenseShown).toBe(0b110);
+    vi.advanceTimersByTime(100);
+    expect(controller.capsenseShown).toBe(0b010);
+
+    // A new state replaces both at once.
+    controllers.input(
+      touched([
+        [400, 0b110],
+        [500, 0b010]
+      ])
+    );
+    controllers.changed(sensing, { ...at(1_000, 0), capsense: 0 });
+    expect([controller.capsense, controller.capsenseShown]).toEqual([0, 0]);
+    vi.advanceTimersByTime(BRIEF_TOUCH_MS);
+    expect(controller.capsenseShown).toBe(0);
+  });
+});
+
 describe('Controllers, several sources at once', () => {
   it('keeps each source status by kind', () => {
     const controllers = new Controllers();

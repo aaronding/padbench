@@ -110,6 +110,19 @@ public sealed class MessageSampleTests
                 $"{write} support");
         }
 
+        var sensors = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string file in Samples.Files("messages"))
+        {
+            foreach (string line in Samples.TextLines(file))
+            {
+                if (Of(JsonNode.Parse(line)!.AsObject(), "device", "capsense")?["sensors"] is JsonArray declared)
+                {
+                    sensors.UnionWith(declared.Select(sensor => sensor!.GetValue<string>()));
+                }
+            }
+        }
+
+        CollectionAssert.AreEquivalent(WireNames<CapSense>(), sensors.ToList(), "touch sensors");
         CollectionAssert.AreEquivalent(
             WireNames<BatteryStatus>(),
             Values(line => Of(line, "device", "state")?["battery"]?["status"] ?? Of(line, "batch", "p")?["status"]).ToList(),

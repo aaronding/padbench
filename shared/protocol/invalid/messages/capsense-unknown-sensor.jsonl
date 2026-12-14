@@ -1,0 +1,2 @@
+{"type":"hello","seq":1,"req":9,"session":"c0ffee12","protocol":"0.13","engine":"0.1.0","t":5000,"keyboard":false}
+{"type":"device","seq":2,"id":1,"t":4990,"name":"Steam Controller","vendor":10462,"product":4866,"bus":"usb","buttons":[{"id":"south","raw":"[1].0"}],"axes":[{"id":"left_trigger","raw":"[5]-[6]","min":0,"max":32767,"center":0,"inverted":false}],"capsense":{"raw":"[3].4-[4].5","sensors":["left_trigger"]},"caps":{"buttonChanges":{"kind":"complete"},"reportRate":"reports","capsense":"read"},"state":{"held":[],"axes":[0],"capsense":0},"n":0,"stream":"thinned"}

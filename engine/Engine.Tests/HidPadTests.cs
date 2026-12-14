@@ -739,6 +739,38 @@ public sealed class HidPadTests
         Assert.AreEqual(device.Id, batch.Id);
     }
 
+    /// <summary>A Steam Controller's touch sensors, declared with what its first state says, and
+    /// sent each time those touched change, the battery's report leaving them as they were, as
+    /// web/src/lib/input/hid/reader.test.ts checks WebHID's.</summary>
+    [TestMethod]
+    public void ASteamControllersTouchSensorsAreDeclaredAndSentAsTheyChange()
+    {
+        HidPad pad = SteamUsb();
+        _clock.Now = 1000;
+        pad.Take(_session, _clock.Now, Steam.State, SteamTests.StateReport(buttons: 1u << 29));
+        DeviceMessage device = _output.Take().OfType<DeviceMessage>().Single();
+        Assert.AreEqual(ExtraSupport.Read, device.Caps.CapSense);
+        Assert.AreEqual("LeftStick RightStick LeftGrip RightGrip", string.Join(' ', device.CapSense!.Sensors));
+        Assert.AreEqual(0b0100, device.State.CapSense);
+
+        foreach ((long t, byte id, byte[] report) in new[]
+        {
+            (1004L, Steam.State, SteamTests.StateReport(buttons: 1u << 29)),
+            (1008L, Steam.State, SteamTests.StateReport(buttons: (1u << 29) | (1u << 20))),
+            (1010L, Steam.Battery, Padded(SteamTests.BatteryReport(1, 64))),
+            (1012L, Steam.State, SteamTests.StateReport(buttons: 1u << 20)),
+        })
+        {
+            _clock.Now = t;
+            pad.Take(_session, t, id, report);
+        }
+
+        _clock.Now += EngineSession.BatchIntervalUs;
+        _session.Tick();
+        BatchMessage batch = _output.Take().OfType<BatchMessage>().Single();
+        Assert.AreEqual("[1008,6] [1012,2]", string.Join(" ", batch.K!.Select(row => $"[{string.Join(",", row)}]")));
+    }
+
     /// <summary>A Steam Controller over USB, its vendor-defined collection declaring its state and
     /// battery reports and its rumble, as Windows gives them.</summary>
     private static HidPad SteamUsb() => new(

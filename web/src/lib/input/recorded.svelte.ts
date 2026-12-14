@@ -248,6 +248,7 @@ export class RecordedSource implements InputSource {
         if (line.state.motion) state.motion = line.state.motion;
         if (line.state.battery) state.battery = line.state.battery;
         if (line.state.playerLights) state.playerLights = line.state.playerLights;
+        if (line.state.capsense !== undefined) state.capsense = line.state.capsense;
         if (known) sink.changed(info, state);
         else sink.connected(info, state);
         break;
@@ -284,6 +285,7 @@ export class RecordedSource implements InputSource {
         }
         if (message.p) batch.battery = { ...message.p, t: message.p.t + shift };
         if (message.l) batch.playerLights = { ...message.l, t: message.l.t + shift };
+        if (message.k) batch.capsense = message.k.map(([t, touched]) => [t + shift, touched]);
         sink.input(batch);
         break;
       }
@@ -348,6 +350,7 @@ export class RecordedSource implements InputSource {
     if (line.motion) info.motion = line.motion;
     if (line.battery) info.battery = line.battery;
     if (line.playerLights) info.playerLights = line.playerLights;
+    if (line.capsense) info.capsense = line.capsense;
     if (line.colours) info.colours = line.colours;
     if (line.hid) info.hid = line.hid;
     if (line.keyboard) info.keyboard = true;
@@ -375,7 +378,8 @@ function timeOf(message: EngineMessage): number | undefined {
         message.c?.at(-1)?.[0],
         message.m?.at(-1)?.[0],
         message.p?.t,
-        message.l?.t
+        message.l?.t,
+        message.k?.at(-1)?.[0]
       ].filter((t) => t !== undefined);
       return times.length > 0 ? Math.max(...times) : undefined;
     }

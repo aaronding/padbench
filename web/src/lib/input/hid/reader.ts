@@ -40,6 +40,7 @@ import {
   type Bus,
   type ButtonChange,
   type Capabilities,
+  type CapSenseRow,
   type DeviceId,
   type DeviceInfo,
   type DeviceState,
@@ -90,8 +91,8 @@ import type {
 import type { USB } from './webusb-types';
 
 /** What the reader measures for a pad in `format`: every change and every report, the extras
- * the format carries, or will once the pad is switched out of a reduced report, and the player
- * lights its link reads. */
+ * the format carries, or will once the pad is switched out of a reduced report, the player lights
+ * its link reads, and its touch sensors, where the format has them. */
 function capabilities(model: PadModel | undefined, format: ReportFormat | undefined): Capabilities {
   const support = (extra: 'touch' | 'motion' | 'battery'): ExtraSupport => {
     if (format?.[extra]) return 'read';
@@ -104,7 +105,8 @@ function capabilities(model: PadModel | undefined, format: ReportFormat | undefi
     touch: support('touch'),
     motion: support('motion'),
     battery: support('battery'),
-    playerLights: format && model?.link && model.playerLights ? 'read' : 'none'
+    playerLights: format && model?.link && model.playerLights ? 'read' : 'none',
+    ...(format?.capsense ? { capsense: 'read' as const } : {})
   };
 }
 
@@ -118,6 +120,8 @@ interface Extras {
   touch: Float64Array;
   motion: Float64Array;
   battery: Int32Array;
+  /** The touch sensors touched, a bit each, where the format declares them. */
+  capsense: Int32Array;
 }
 
 /** Extras sized for `format`, as they are until a report fills them: no finger down, and the
@@ -131,7 +135,8 @@ function extrasFor(format: ReportFormat | undefined): Extras {
     motion: new Float64Array(format?.motion ? motionValues(format.motion) : 0),
     battery: format?.battery
       ? Int32Array.of(0, BATTERY_STATUSES.indexOf('unknown'))
-      : Int32Array.of()
+      : Int32Array.of(),
+    capsense: format?.capsense ? Int32Array.of(0) : Int32Array.of()
   };
 }
 
@@ -198,6 +203,7 @@ interface Pending {
   motion: MotionRow[];
   battery: BatteryReading | undefined;
   playerLights: PlayerLightsReading | undefined;
+  capsense: CapSenseRow[];
 }
 
 interface Pad {
@@ -220,7 +226,8 @@ interface Pad {
   /** Where a report is read into before it is compared with what was delivered. */
   buttons: Uint8Array;
   axes: Int32Array;
-  /** Its touch, motion and battery as last delivered, and where a report's are read into. */
+  /** Its touch, motion, battery and touch sensors as last delivered, and where a report's are
+   * read into. */
   extras: Extras;
   reading: Extras;
   changeCount: number;
@@ -1074,6 +1081,7 @@ export class HidReader {
       info.motion = pad.calibration ? { ...format.motion, calibrated: true } : format.motion;
     }
     if (format?.battery) info.battery = format.battery;
+    if (format?.capsense) info.capsense = format.capsense;
     const lights = info.capabilities.playerLights === 'read' ? pad.model?.playerLights : undefined;
     if (lights) info.playerLights = lights;
     if (format && pad.link?.colours) info.colours = pad.link.colours;
@@ -1081,8 +1089,13 @@ export class HidReader {
     pad.redeclare = false;
     pad.held = pad.buttons.slice();
     pad.values = pad.axes.slice();
-    const { touch, motion, battery } = pad.reading;
-    pad.extras = { touch: touch.slice(), motion: motion.slice(), battery: battery.slice() };
+    const { touch, motion, battery, capsense } = pad.reading;
+    pad.extras = {
+      touch: touch.slice(),
+      motion: motion.slice(),
+      battery: battery.slice(),
+      capsense: capsense.slice()
+    };
     const held: number[] = [];
     pad.held.forEach((value, i) => value && held.push(i));
     const state: DeviceState = {
@@ -1094,6 +1107,7 @@ export class HidReader {
     if (format?.touch) state.touch = Array.from(touch);
     if (format?.motion) state.motion = Array.from(motion);
     if (format?.battery) state.battery = batteryState(battery);
+    if (format?.capsense) state.capsense = capsense[0];
     pad.readsLights = lights !== undefined;
     pad.lights = lights ? pad.link?.playerLights : undefined;
     if (pad.lights) state.playerLights = pad.lights;
@@ -1176,7 +1190,8 @@ export class HidReader {
       touch: [],
       motion: [],
       battery: undefined,
-      playerLights: undefined
+      playerLights: undefined,
+      capsense: []
     });
     batch.reports.push({ t, id: reportId, data });
     // What the player lights show, where the pad said something new; the state a report declared
@@ -1203,21 +1218,24 @@ export class HidReader {
         moved = true;
       }
       if (moved) batch.axes.push([t, ...values]);
-      if (format.readExtras) this.#readExtras(pad, format, data, t, batch);
+      if (format.readExtras || format.readCapSense) this.#readExtras(pad, format, data, t, batch);
     }
     if (pressed || t - batch.start >= BATCH_US) this.#flush(pad);
     else pad.timer ??= setTimeout(() => this.#flush(pad), BATCH_WAIT_MS);
   };
 
-  /** Reads a report's touch, motion and battery into `reading`, its motion calibrated where the
-   * pad's calibration was read. */
+  /** Reads a report's touch, motion, battery and touch sensors into `reading`, its motion
+   * calibrated where the pad's calibration was read. */
   #extrasInto(pad: Pad, format: ReportFormat, data: DataView, reading: Extras): void {
     format.readExtras?.(data, reading.touch, reading.motion, reading.battery);
+    if (format.readCapSense && reading.capsense.length > 0) {
+      reading.capsense[0] = format.readCapSense(data);
+    }
     if (pad.calibration && format.motion) calibrate(reading.motion, pad.calibration);
   }
 
-  /** Reads a report's touch, motion and battery, and adds a row for each of touch and motion
-   * that changed, and the battery's reading when it did. */
+  /** Reads a report's touch, motion, battery and touch sensors, and adds a row for each of touch,
+   * motion and the touch sensors that changed, and the battery's reading when it did. */
   #readExtras(pad: Pad, format: ReportFormat, data: DataView, t: Micros, batch: Pending): void {
     const { reading, extras } = pad;
     this.#extrasInto(pad, format, data, reading);
@@ -1232,6 +1250,10 @@ export class HidReader {
     if (differs(reading.battery, extras.battery)) {
       extras.battery.set(reading.battery);
       batch.battery = { t, ...batteryState(extras.battery) };
+    }
+    if (differs(reading.capsense, extras.capsense)) {
+      extras.capsense.set(reading.capsense);
+      batch.capsense.push([t, extras.capsense[0]]);
     }
   }
 
@@ -1252,6 +1274,7 @@ export class HidReader {
     if (batch.motion.length > 0) input.motion = batch.motion;
     if (batch.battery) input.battery = batch.battery;
     if (batch.playerLights) input.playerLights = batch.playerLights;
+    if (batch.capsense.length > 0) input.capsense = batch.capsense;
     this.#sink.input(input);
   }
 

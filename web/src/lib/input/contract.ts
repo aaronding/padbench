@@ -195,6 +195,9 @@ export interface Capabilities {
    * beside its grips' (see Xbox's stage in docs/plan.md): `write` or `none`. Absent means `none`,
    * as from an engine older than protocol 0.10. */
   triggerRumble?: WriteSupport;
+  /** Whether the source reads the pad's touch sensors, as the Steam Controller's in its sticks
+   * and grips. Absent means `none`, as from an engine older than protocol 0.13. */
+  capsense?: ExtraSupport;
 }
 
 /** What a source may say it can write to a device, each a `WriteSupport`: every write, so a
@@ -240,6 +243,19 @@ export interface MotionInfo {
   accelRange: number;
   calibrated?: true;
   clock?: { hz: number; bits: number };
+}
+
+/** SDL3's capsense: the touch sensors a pad may have, each touched or not, in SDL's order: the
+ * top of the left stick and of the right, and the left grip and the right. */
+export const CAPSENSE = ['left_stick', 'right_stick', 'left_grip', 'right_grip'] as const;
+export type CapSenseId = (typeof CAPSENSE)[number];
+
+/** A pad's touch sensors, as the Steam Controller's: which it has, each once, in the order their
+ * bits run in its state and rows. `raw` says where they sit in the report, for the raw report
+ * view. */
+export interface CapSenseInfo {
+  raw: string;
+  sensors: readonly CapSenseId[];
 }
 
 /** A battery, whose level reads from 0, empty, to `max`, full. */
@@ -321,6 +337,8 @@ export interface DeviceInfo {
   battery?: BatteryInfo;
   /** Its player lights, when the source reads them, as `capabilities` says with `read`. */
   playerLights?: PlayerLightsInfo;
+  /** Its touch sensors, when the source reads them, as `capabilities` says with `read`. */
+  capsense?: CapSenseInfo;
   /** The colours it stores of itself, where it does and the source read them. */
   colours?: PadColours;
   capabilities: Capabilities;
@@ -427,7 +445,8 @@ export function keyOfIds(key: string): boolean {
  * indices of the buttons held, every axis's raw value in `DeviceInfo.axes` order, and how many
  * button changes the device has made so far. A device that declares touch, motion or a battery
  * has its latest values here too: a touch row's and a motion row's without their time, and the
- * battery's reading; and one that declares player lights, what they show, once the pad has said.
+ * battery's reading; one that declares player lights, what they show, once the pad has said; and
+ * one that declares touch sensors, those touched, a bit each in their declared order.
  */
 export interface DeviceState {
   t: Micros;
@@ -438,6 +457,7 @@ export interface DeviceState {
   motion?: readonly number[];
   battery?: BatteryState;
   playerLights?: PlayerLightsState;
+  capsense?: number;
 }
 
 // ---- Keyboard ---------------------------------------------------------------------------------
@@ -594,6 +614,9 @@ export interface PlayerLightsReading extends PlayerLightsState {
   t: Micros;
 }
 
+/** The touch sensors touched from `t`: a bit each, in the order the device declares them. */
+export type CapSenseRow = [t: Micros, touched: number];
+
 /** The values in a touch row after its time: three for each contact. */
 export function touchValues(touch: TouchInfo): number {
   return touch.contacts * 3;
@@ -637,6 +660,9 @@ export interface InputBatch {
   battery?: BatteryReading;
   /** What the player lights show, when the pad said something new since the batch before. */
   playerLights?: PlayerLightsReading;
+  /** Every change of the touch sensors touched, from a device that declares them; absent when
+   * there is none. */
+  capsense?: CapSenseRow[];
 }
 
 /** A report rate, counted over the `windowUs` ending at `t`. */
@@ -716,7 +742,7 @@ export interface InputSource {
 // engine ship together in the app, so this costs nothing there.
 
 /** The protocol this UI speaks, as `major.minor`. */
-export const PROTOCOL = '0.12';
+export const PROTOCOL = '0.13';
 export const PROTOCOL_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
 
 /**
@@ -786,10 +812,11 @@ export interface HelloMessage extends WireLine {
  * row and battery reading sent later for this id is later than `t`. `n` is how many button
  * changes the device has made so far.
  *
- * `touch`, `motion`, `battery` and `playerLights` are declared exactly when `caps` says `read`
- * for them, and `state` then carries their latest values: a touch row's and a motion row's without
- * the time, the battery's reading, whose level is at most the declared `max`, and what the player
- * lights show, once the pad has said. `colours` is part of the declaration.
+ * `touch`, `motion`, `battery`, `playerLights` and `capsense` are declared exactly when `caps`
+ * says `read` for them, and `state` then carries their latest values: a touch row's and a motion
+ * row's without the time, the battery's reading, whose level is at most the declared `max`, what
+ * the player lights show, once the pad has said, and the touch sensors touched, a bit each in
+ * their declared order. `colours` is part of the declaration.
  */
 export interface DeviceMessage extends WireLine {
   type: 'device';
@@ -806,6 +833,7 @@ export interface DeviceMessage extends WireLine {
   motion?: MotionInfo;
   battery?: BatteryInfo;
   playerLights?: PlayerLightsInfo;
+  capsense?: CapSenseInfo;
   colours?: PadColours;
   caps: Capabilities;
   state: {
@@ -815,6 +843,7 @@ export interface DeviceMessage extends WireLine {
     motion?: number[];
     battery?: BatteryState;
     playerLights?: PlayerLightsState;
+    capsense?: number;
   };
   n: number;
   /** `thinned` unless a panel asked this device for its full stream (see `StreamCommand`). */
@@ -862,6 +891,9 @@ export interface BatchMessage extends WireLine {
   /** What the player lights show, when the pad said something new since the device's last batch
    * or device line. Never thinned. */
   l?: { t: EngineMicros; lit: number; flashing: number };
+  /** Every change of the touch sensors touched, `CapSenseRow`s in engine time, from a device that
+   * declares them. Never thinned. Absent when there is none. */
+  k?: number[][];
 }
 
 /** One raw input report on the wire: see `BatchMessage.r`. */

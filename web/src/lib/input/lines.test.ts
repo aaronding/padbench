@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BATTERY_STATUSES,
   BUSES,
+  CAPSENSE,
   BUTTON_CHANGE_KINDS,
   EXTRA_SUPPORT,
   KEY_CODES,
@@ -58,6 +59,16 @@ const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'battery-level-above-max.jsonl': ['bad_field', /^p\.level /],
   'battery-unknown-status.jsonl': ['bad_field', /^p\.status /],
   'battery-without-declaration.jsonl': ['bad_field', /^p on device 2/],
+  'capsense-above-sensors.jsonl': ['bad_field', /^k\[0\]\[1\] /],
+  'capsense-declared-not-read.jsonl': [
+    'bad_field',
+    /^capsense is declared only when caps\.capsense is read/
+  ],
+  'capsense-row-length.jsonl': ['bad_field', /^k\[0\] has 3 items, not 2$/],
+  'capsense-rows-out-of-order.jsonl': ['out_of_order', /^k\[1\] at /],
+  'capsense-sensor-twice.jsonl': ['bad_field', /^capsense\.sensors lists left_grip twice$/],
+  'capsense-unknown-sensor.jsonl': ['bad_field', /^capsense\.sensors\[0\] /],
+  'capsense-without-declaration.jsonl': ['bad_field', /^k on device 1, which declares no touch/],
   'button-change-length.jsonl': ['bad_field', /^b\[0\] has 2 items/],
   'button-id-negative.jsonl': ['bad_field', /is not a button id/],
   'button-index.jsonl': ['bad_field', /^b\[0\]\[1\] /],
@@ -114,6 +125,8 @@ const rejections: Record<string, [InvalidReason, RegExp?]> = {
   'seq-not-an-integer.jsonl': ['bad_field', /^seq /],
   'seq-repeated.jsonl': ['seq_back'],
   'state-battery-above-max.jsonl': ['bad_field', /^state\.battery\.level /],
+  'state-capsense-missing.jsonl': ['bad_field', /^state\.capsense is there exactly when/],
+  'state-capsense-undeclared.jsonl': ['bad_field', /^state\.capsense is there exactly when/],
   'state-length.jsonl': ['bad_field', /^state\.axes has/],
   'state-motion-missing.jsonl': ['bad_field', /^state\.motion is there/],
   'state-player-lights-undeclared.jsonl': ['bad_field', /^state\.playerLights /],
@@ -234,6 +247,18 @@ describe('the samples in shared/protocol', () => {
       expect([...seen].sort()).toEqual([...list].sort());
     }
   );
+
+  it('declares exactly the touch sensors in the contract', () => {
+    const seen = new Set<string>();
+    for (const { lines } of valid) {
+      for (const line of lines) {
+        const message = JSON.parse(line) as EngineMessage;
+        if (message.type !== 'device') continue;
+        for (const sensor of message.capsense?.sensors ?? []) seen.add(sensor);
+      }
+    }
+    expect([...seen].sort()).toEqual([...CAPSENSE].sort());
+  });
 
   // The keys and controls a keyboard command may name are closed lists the engine and the host
   // read: the commands must use exactly the contract's, so a key added on one side only fails.
