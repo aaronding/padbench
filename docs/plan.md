@@ -2620,40 +2620,60 @@ Windows and from Chrome:
 ### The Steam Controller
 
 Valve's Steam Controller of 2026 is read through WebHID and the app's engine, which turn off the
-mouse and keyboard it acts as, decode its reports, its trackpads, motion and battery among them,
-and rumble it (below). None is on hand, so it is built against reports made from SDL's reading of
-it and checked with a player's pad. The first Steam Controller, of 2015, which Valve stopped making
-in 2019, is not read: nothing decodes or draws it, and its ids keep only the family SDL's list gives
-them. From SDL's `SDL_hidapi_steam_triton.c` (SDL calls the controller Triton) and the mapping
-`SDL_gamepad.c` gives it:
+mouse and keyboard it acts as and turn on its motion, decode its reports, its trackpads, motion
+and battery among them, and rumble it (below). None is on hand, so it is built against reports
+made from SDL's reading of it, and checked against a player's pad, which recorded itself through
+its Puck in Chrome on Windows (see Recordings). The first Steam Controller, of 2015, which Valve
+stopped making in 2019, is not read: nothing decodes or draws it, and its ids keep only the family
+SDL's list gives them. From SDL's `SDL_hidapi_steam_triton.c` (SDL calls the controller Triton),
+the mapping `SDL_gamepad.c` gives it, and the player's pad:
 
 - **What it presents:** `28de:1302` over USB and `28de:1303` over Bluetooth LE; through its
   wireless dongle, the Puck, the dongle's own ids, `28de:1304` or `28de:1305` (SDL's Proteus and
   Nereid dongles), on which SDL reads a controller through each of interfaces 2 to 5. SDL finds it
   by these ids, not by a gamepad usage, and so do padbench's pickers and the engine, the pickers
-  listing it by product, as they list every pad padbench decodes. Whether a browser's Gamepad API
-  shows it at all, and as what, is for a test with one to find, as is what each browser reaches of
-  it over Bluetooth and through the Puck. Steam, while it runs, may take it over and show programs
-  a virtual pad of its own instead, `28de:11ff`, which is not the controller.
-- **It acts as a mouse and keyboard until told otherwise,** as Valve's pads do with nothing driving
-  them. SDL turns that off with a feature report that sets it, and sends it again every 3 seconds
-  while it reads the pad, since the pad turns it back on by itself when nothing does. WebHID's
-  reader and the engine do the same for as long as they read it, and nothing more as they close it,
-  so the pad goes back to being a mouse within seconds.
-- **Its reports** come about every 4 ms, though its descriptor asks for every millisecond (SDL's
-  note), and carry the face buttons, the d-pad, L and R, View and Menu, the Steam button and the
-  Quick Access button, the stick clicks, both triggers' travel, the four back buttons, L4, L5, R4
-  and R5, both trackpads, each its touch, its place and its click, the touch sensors in both sticks
-  and both grips, the motion sensors at 2000 degrees a second and 2 g full scale, and its battery
-  and whether it charges.
+  listing it by product, as they list every pad padbench decodes. Chrome on Windows reached the
+  player's through WebHID at `28de:1304`, and its Gamepad API showed none of it, nor a virtual pad
+  of Steam's, `28de:11ff`, which Steam, while it runs, may show programs in its place. What a
+  browser reaches of it over USB and Bluetooth, and with Steam running, is for a test with one to
+  find, as are the paths Windows gives the Puck's interfaces, which the engine takes their numbers
+  from.
+- **It acts as a mouse and keyboard, and keeps its motion to itself, until told otherwise,** as
+  Valve's pads do with nothing driving them. SDL turns the mouse and keyboard off with a feature
+  report that sets them, and sends it again every 3 seconds while it reads the pad, since the pad
+  turns them back on by itself when nothing does; while a program reads the pad's sensors, the same
+  report turns its motion on, to the accelerometer's and the gyroscope's raw readings. The player's
+  pad, with its mouse and keyboard turned off alone, took its motion sensors' readings only now and
+  then, for a fraction of a second at a time, the readings in its reports standing still between.
+  So WebHID's reader and the engine write both settings as SDL does, for as long as they read it,
+  and nothing more as they close it, so the pad goes back to being a mouse within seconds.
+- **Its reports** come about every 4 ms, about 263 a second on the player's pad, though its
+  descriptor asks for every millisecond (SDL's note), and carry the face buttons, the d-pad, L and
+  R, View and Menu, the Steam button and the Quick Access button, the stick clicks, both triggers'
+  travel, the four back buttons, L4, L5, R4 and R5, both trackpads, each its touch, its place and
+  its click, the touch sensors in both sticks and both grips, the motion sensors at 2000 degrees a
+  second and 2 g full scale, 1 g reading about 16400, and its orientation; and in a report of its
+  own, every 3.5 seconds, its battery and whether it charges. The player's Puck declared one
+  vendor-defined collection, whose input reports, `0x42` and `0x45` its state, `0x43` its battery,
+  `0x79`, which SDL reads to know whether a pad is on its slot, and `0x44` and `0x7b`, which SDL
+  reads neither of, are each 53 bytes, the battery's 14 followed by bytes of earlier reports. It
+  sent `0x7b` every half second and `0x44` now and then. padbench reads the state and the battery,
+  the state's first 45 bytes as SDL does, and passes the rest on raw.
 - **Its controls** are named as SDL's mapping names them: the Quick Access button `misc1`, R4
   `right_paddle1`, L4 `left_paddle1`, R5 `right_paddle2`, L5 `left_paddle2`, the left trackpad's
-  click `touchpad` and the right's `misc2`, each labelled as the pad prints it. The touch sensors
-  in its sticks and grips, which no control of the contract names, show in the Raw tab.
+  click `touchpad` and the right's `misc2`, each labelled as the pad prints it. SDL's header names
+  the bits of View and Menu the other way round from how SDL reads them; the player's pad, its View
+  and then its Menu pressed, set the bit SDL reads Back from and then the one it reads Start from,
+  so padbench reads them as SDL does. The player's pad set every bit SDL names, its triggers ran
+  from 0 to 32767 and its sticks from −32767 to 32767; which of its buttons sets which other bit,
+  and which way its sticks run, is for Check every control with one to show. The touch sensors in
+  its sticks and grips, which no control of the contract names, show in the Raw tab.
 - **Two touch surfaces:** its trackpads are declared together as two surfaces (see Engine
   messages), one contact each, the left's then the right's, 65536 by 65536 from the top left, as
   SDL places a finger. The pad numbers no fingers, so each contact's id is its own, 0 on the left
-  and 1 on the right, and −1 while no finger is on it.
+  and 1 on the right, and −1 while no finger is on it. Each of the player's trackpads read from
+  about −32767 to 32767 on each axis, about its middle, as SDL takes them; which way each axis runs
+  is for a finger drawn along their edges to show.
 - **It is drawn as itself,** traced from Valve's front render of it at its published width (see
   Controller drawings): each trackpad showing the fingers on it and lighting as it clicks, as the
   DualSense's touchpad does, and the back buttons as tabs below the grips, as the Elite's paddles
@@ -7130,12 +7150,13 @@ Steam Controller is not on hand: it is built against fakes and checked by a play
       drawings keep, and end to end with a faked pad.
 - [ ] **Valve's Steam Controller read** (see The Steam Controller), at `28de:1302`, `28de:1303` and
       through its Puck: its record; its ids in the pickers and the engine; its mouse and keyboard
-      turned off, and kept off, while WebHID or the engine reads it; its decoder in both, with its
-      back buttons, trackpads, motion and battery; a touch declaration of several surfaces, in the
-      contract and the engine's messages, and the fingers on its drawing's trackpads; and its
-      rumble. Tested against reports made from SDL's reading, and end to end with a faked pad; then,
-      with a player's pad, through Check every control and the file it shares (see Sending a pad's
-      details), in Chrome on the website, and what the Gamepad API shows of it there.
+      turned off, and kept off, and its motion turned on, while WebHID or the engine reads it; its
+      decoder in both, with its back buttons, trackpads, motion and battery; a touch declaration
+      of several surfaces, in the contract and the engine's messages, and the fingers on its
+      drawing's trackpads; and its rumble. Tested against reports made from SDL's reading, and end
+      to end with a faked pad; then, with a player's pad, through Check every control and the file
+      it shares (see Sending a pad's details), in Chrome on the website, and what the Gamepad API
+      shows of it there.
 - [ ] **Done when** each pad on hand, in each of its modes, is named, drawn and read in each browser
       of milestone 9 and the app, as far as that browser gives it; and the Steam Controller, against
       fakes, is named, drawn and read in full through WebHID and the app.
