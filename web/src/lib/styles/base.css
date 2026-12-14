@@ -232,8 +232,9 @@
   }
 
   /* A browser older than the minimum ones (see docs/plan.md, Stack) cannot read the tokens, so
-     the root layout's notice says so. It is shown by CSS alone, in plain colours, so it needs
-     neither the tokens nor the page's script. */
+     the root layout's notice says so. It is shown by CSS alone, in plain colours, from its
+     data-message attribute, so it needs neither the tokens nor the page's script and leaves no
+     text node in the HTML for search engines to index. */
   .too-old {
     display: none;
   }
@@ -246,6 +247,10 @@
       background: #fff3cd;
       color: #000;
       border-block-end: 2px solid #704600;
+    }
+
+    .too-old::before {
+      content: attr(data-message);
     }
   }
 }

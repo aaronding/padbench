@@ -1,7 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "site_name": "PadBench",
-  "home_page_title": "PadBench · 手柄测试",
+  "home_page_title": "手柄测试 — 摇杆漂移、按键连击与回报率检测 · PadBench",
   "home_page_description": "在浏览器中检测手柄的摇杆漂移、按键连击和回报率。支持 Xbox、PlayStation 和 Switch 手柄，以及街机摇杆和全按键控制器。",
   "link_preview_alt": "PadBench 的标志和“{headline}”，旁边是一个按键、扳机和摇杆正在使用中的手柄图。",
   "browser_too_old": "此浏览器版本过旧，无法运行 PadBench。需要 Chrome 或 Edge 123、Safari 17.5 或 Firefox 120 及以上版本。",

@@ -184,7 +184,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header class="top" onmousedown={press} oncontextmenu={menuOnTitleBar}>
     <div class="row">
-      <Brand short link />
+      <Brand short link heading={false} />
       <span class="divider" aria-hidden="true"></span>
       <a class="here" href={helpHref('')} aria-current={home ? 'page' : undefined}>
         <Icon name="help" /><span class="label">{m.help_title()}</span>

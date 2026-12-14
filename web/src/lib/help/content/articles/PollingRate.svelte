@@ -15,33 +15,33 @@
 <Article id="polling-rate">
   <p class="lead">{m.help_polling_rate_lead()}</p>
 
-  <h3 id="rate">{anchors.rate()}</h3>
+  <h2 id="rate">{anchors.rate()}</h2>
   <p>{m.help_polling_rate_rate_1()}</p>
   <p>{m.help_polling_rate_rate_2()}</p>
 
-  <h3 id="every-report">{anchors['every-report']()}</h3>
+  <h2 id="every-report">{anchors['every-report']()}</h2>
   <p>{m.help_polling_rate_every_report_1()}</p>
 
-  <h3 id="state-changes">{anchors['state-changes']()}</h3>
+  <h2 id="state-changes">{anchors['state-changes']()}</h2>
   <p>{m.help_polling_rate_state_changes_1()}</p>
 
-  <h3 id="capped">{anchors.capped()}</h3>
+  <h2 id="capped">{anchors.capped()}</h2>
   <p>{m.help_polling_rate_capped_1()}</p>
 
-  <h3 id="not-measurable">{anchors['not-measurable']()}</h3>
+  <h2 id="not-measurable">{anchors['not-measurable']()}</h2>
   <p>{m.help_polling_rate_not_measurable_1()}</p>
 
-  <h3 id="timing">{anchors.timing()}</h3>
+  <h2 id="timing">{anchors.timing()}</h2>
   <p>{m.help_polling_rate_timing_1()}</p>
-  <h4>{m.help_polling_rate_median()}</h4>
+  <h3>{m.help_polling_rate_median()}</h3>
   <p>{m.help_polling_rate_median_1()}</p>
-  <h4>{m.help_polling_rate_jitter()}</h4>
+  <h3>{m.help_polling_rate_jitter()}</h3>
   <p>{m.help_polling_rate_jitter_1()}</p>
-  <h4>{m.help_polling_rate_longest()}</h4>
+  <h3>{m.help_polling_rate_longest()}</h3>
   <p>{m.help_polling_rate_longest_1()}</p>
-  <h4>{m.help_polling_rate_histogram()}</h4>
+  <h3>{m.help_polling_rate_histogram()}</h3>
   <p>{m.help_polling_rate_histogram_1()}</p>
 
-  <h3 id="latency">{anchors.latency()}</h3>
+  <h2 id="latency">{anchors.latency()}</h2>
   <p>{m.help_polling_rate_latency_1()}</p>
 </Article>

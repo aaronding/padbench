@@ -30,7 +30,7 @@
 <Article id="socd">
   <p class="lead">{m.help_socd_lead()}</p>
 
-  <h3 id="results">{anchors.results()}</h3>
+  <h2 id="results">{anchors.results()}</h2>
   <p>{m.help_socd_results_1()}</p>
   <ul>
     {#each results as result, i (i)}
@@ -38,12 +38,12 @@
     {/each}
   </ul>
 
-  <h3 id="check">{anchors.check()}</h3>
+  <h2 id="check">{anchors.check()}</h2>
   <p>{m.help_socd_check_1()}</p>
   <p>{m.help_socd_check_2()}</p>
   <p>{m.help_socd_check_3()}</p>
 
-  <h3 id="gp2040-ce">{anchors['gp2040-ce']()}</h3>
+  <h2 id="gp2040-ce">{anchors['gp2040-ce']()}</h2>
   <p>{m.help_socd_gp2040_ce_1()}</p>
   <ul>
     {#each settings as setting, i (i)}
@@ -52,6 +52,6 @@
   </ul>
   <p>{m.help_socd_gp2040_ce_2()}</p>
 
-  <h3 id="tournaments">{anchors.tournaments()}</h3>
+  <h2 id="tournaments">{anchors.tournaments()}</h2>
   <p>{m.help_socd_tournaments_1()}</p>
 </Article>

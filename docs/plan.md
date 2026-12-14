@@ -77,11 +77,12 @@ Every page carries in its prerendered HTML what search engines and link previews
 script runs, and its words come from `web/messages/` like every other string.
 
 - **Each page's title and description,** which `PageHead.svelte` writes, and with them the
-  preview tags `og:title` and `og:description`, from the same messages. The home page's title says
-  what padbench is, "PadBench · Gamepad tester"; every other page's is its own name, then the
-  site's, as in "About · PadBench" and "Privacy · PadBench".
+  preview tags `og:title` and `og:description`, from the same messages. The home page's title leads
+  with what padbench does, "Gamepad Tester – Controller, Drift & Polling Rate · PadBench"; every
+  other page's is its own name, then the site's, as in "About · PadBench" and "Privacy · PadBench".
 - **What every page shares,** from the root layout: the canonical link to the page's own address
-  on padbench.com, the same address as `og:url`, `og:type` `website`, `og:site_name` PadBench, the
+  on padbench.com, the same address as `og:url`, `og:type` `website`, `og:site_name` PadBench,
+  `og:locale` (and `og:locale:alternate` for the page's other languages), the
   preview image with its type, size and alt text, and `twitter:card` `summary_large_image`, so X
   shows the large image as the others do. Every address in them is absolute, on
   https://padbench.com. They are only text: nothing in them is fetched by the page, so the privacy
@@ -107,16 +108,18 @@ script runs, and its words come from `web/messages/` like every other string.
   language it is in, by its canonical address, and no dates, since a build's date would say every
   page changed. `robots.txt` allows every page and names the sitemap. A page that must not be indexed,
   such as the admin page (milestone 14), says `noindex` and is left out.
-- **Structured data on the home page:** a JSON-LD block naming the site (`WebSite`, so search
-  results can call it PadBench) and the tester (`WebApplication`: a free utility, in any browser, at
-  its address in the page's language).
+- **Structured data:** a JSON-LD block (`JsonLd.svelte`) on the home page naming the site
+  (`WebSite`, so search results can call it PadBench) and the tester (`WebApplication`: a free
+  utility, in any browser, at its address in the page's language, with its preview image), and on
+  Help's pages (`BreadcrumbList`, plus `FAQPage` on `/help/faq` and `TechArticle` on each article).
   It is a data block, which no browser runs, so the security policy needs no hash for it, and
   SvelteKit adds none.
-- **Headings:** the logo and the name are every page's `<h1>`, in the top bar, and the landing's
-  headline is an `<h2>`. The headline as the landing's `<h1>` would change with the page's state:
-  the landing goes once a pad comes, /about and /privacy prerender it under their dialog, and the
-  app has none. The title, the description and the headline's own words already tell search
-  engines what the page is.
+- **Headings:** on the tester, the logo and the name are the page's `<h1>`, in the top bar, and the
+  landing's headline is an `<h2>`. The headline as the landing's `<h1>` would change with the page's
+  state: the landing goes once a pad comes, /about and /privacy prerender it under their dialog, and
+  the app has none. On Help's pages, the logo and name sit in a plain `<div>` link, and each page's
+  own title (Help, Frequently asked questions, or the article's title) is the `<h1>`, with sections
+  as `<h2>` and subheadings as `<h3>`.
 - **Tested** by `tests/head.test.ts`, which reads each prerendered page's head as it is served, in
   each language: its title, description, canonical link and preview tags, its alternates and its
   `noindex`, each image's type and size, the structured data, and that the sitemap lists every

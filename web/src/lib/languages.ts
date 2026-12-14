@@ -41,3 +41,16 @@ export function unreviewed(locale: Locale = getLocale()): boolean {
 export function pageIn(path: string, locale: Locale): boolean {
   return !helpLanguage(locale) || !/^\/help(\/|$)/.test(path);
 }
+
+/** Each language's Open Graph locale tag (`language_TERRITORY`). */
+const OG_LOCALES: Record<Locale, string> = {
+  en: 'en_US',
+  'zh-Hans': 'zh_CN',
+  'zh-Hant': 'zh_TW',
+  ja: 'ja_JP'
+};
+
+/** The Open Graph locale tag for a language, the page's by default. */
+export function ogLocale(locale: Locale = getLocale()): string {
+  return OG_LOCALES[locale];
+}

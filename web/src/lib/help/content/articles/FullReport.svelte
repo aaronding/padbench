@@ -15,16 +15,16 @@
 <Article id="full-report">
   <p class="lead">{m.help_full_report_lead()}</p>
 
-  <h3 id="switches">{anchors.switches()}</h3>
+  <h2 id="switches">{anchors.switches()}</h2>
   <p>{m.help_full_report_switches_1()}</p>
 
-  <h3 id="asks">{anchors.asks()}</h3>
+  <h2 id="asks">{anchors.asks()}</h2>
   <p>{m.help_full_report_asks_1()}</p>
 
-  <h3 id="afterwards">{anchors.afterwards()}</h3>
+  <h2 id="afterwards">{anchors.afterwards()}</h2>
   <p>{m.help_full_report_afterwards_1()}</p>
   <SeeAlso topic="sources#debug" />
 
-  <h3 id="back">{anchors.back()}</h3>
+  <h2 id="back">{anchors.back()}</h2>
   <p>{m.help_full_report_back_1()}</p>
 </Article>

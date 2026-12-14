@@ -15,14 +15,14 @@
 <Article id="triggers">
   <p class="lead">{m.help_triggers_lead()}</p>
 
-  <h3 id="range">{anchors.range()}</h3>
+  <h2 id="range">{anchors.range()}</h2>
   <p>{m.help_triggers_range_1()}</p>
 
-  <h3 id="press-points">{anchors['press-points']()}</h3>
+  <h2 id="press-points">{anchors['press-points']()}</h2>
   <p>{m.help_triggers_press_points_1()}</p>
   <p>{m.help_triggers_press_points_2()}</p>
 
-  <h3 id="clicks">{anchors.clicks()}</h3>
+  <h2 id="clicks">{anchors.clicks()}</h2>
   <p>{m.help_triggers_clicks_1()}</p>
   <SeeAlso topic="trigger-test" />
 </Article>

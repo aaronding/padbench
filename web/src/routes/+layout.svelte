@@ -12,7 +12,7 @@
   import { Recorder, setRecorder } from '$lib/input/recorder.svelte';
   import { SEEN_ORIGIN, arrival, reporter } from '$lib/input/seen';
   import { WebHidSource, setWebHid } from '$lib/input/webhid';
-  import { LANGUAGES, pageIn } from '$lib/languages';
+  import { LANGUAGES, ogLocale, pageIn } from '$lib/languages';
   import { baseLocale, deLocalizeHref, getLocale, localizeHref } from '$lib/paraglide/runtime';
   import { m } from '$lib/paraglide/messages.js';
   import { caughtErrors } from '$lib/ui/errors.svelte';
@@ -147,6 +147,12 @@
   <meta property="og:url" content={address} />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content={m.site_name()} />
+  <meta property="og:locale" content={ogLocale(getLocale())} />
+  {#if alternates.length > 1 && pageIn(path, getLocale())}
+    {#each alternates.filter(({ locale }) => locale !== getLocale()) as { locale } (locale)}
+      <meta property="og:locale:alternate" content={ogLocale(locale)} />
+    {/each}
+  {/if}
   <meta
     property="og:image"
     content="https://padbench.com/link-preview{getLocale() === baseLocale
@@ -163,8 +169,10 @@
 <!-- In the app, in either window, a right click opens no browser menu (window.ts). -->
 <svelte:window oncontextmenu={noBrowserMenu} />
 
-<!-- Shown by CSS alone, in a browser too old for the tokens (see base.css). -->
-<p class="too-old" role="alert">{m.browser_too_old()}</p>
+<!-- Shown by CSS alone, in a browser too old for the tokens (see base.css). The words live in an
+     attribute rather than as text in the document, so search engines never read them as the page's
+     opening snippet. -->
+<p class="too-old" role="alert" data-nosnippet data-message={m.browser_too_old()}></p>
 
 {@render children()}
 

@@ -185,11 +185,11 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   // words come from its messages, so its articles change without this test.
   await page.goto('/help');
   await page.getByRole('link', { name: HELP.help_faq_every }).click();
-  await expect(page.getByRole('heading', { level: 2, name: HELP.help_faq_title })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: HELP.help_faq_title })).toBeVisible();
   const article = page.getByRole('navigation', { name: HELP.help_topics }).getByRole('link').last();
   const name = (await article.textContent())!.trim();
   await article.click();
-  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
   const helpBar = page.getByRole('banner');
   for (const mode of ['Dark', 'Auto']) await helpBar.getByRole('button', { name: mode }).click();
   await page.getByRole('link', { name: HELP.help_open_tester }).click();

@@ -69,36 +69,36 @@
 <Article id="games">
   <p class="lead">{m.help_games_lead()}</p>
 
-  <h3 id="fighting">{anchors.fighting()}</h3>
+  <h2 id="fighting">{anchors.fighting()}</h2>
   <p>{m.help_games_fighting_1()}</p>
   <p>{m.help_games_fighting_2()}</p>
-  <h4>{m.help_games_fighting_numpad()}</h4>
+  <h3>{m.help_games_fighting_numpad()}</h3>
   <p>{m.help_games_fighting_numpad_1()}</p>
   <p>{m.help_games_fighting_numpad_2()}</p>
-  <h4>{m.help_games_fighting_list()}</h4>
+  <h3>{m.help_games_fighting_list()}</h3>
   <p>{m.help_games_fighting_list_1()}</p>
   <ul>
     {#each commands as command, i (i)}
       <li>{command()}</li>
     {/each}
   </ul>
-  <h4>{m.help_games_fighting_frames()}</h4>
+  <h3>{m.help_games_fighting_frames()}</h3>
   <p>{m.help_games_fighting_frames_1()}</p>
   <p>{m.help_games_fighting_frames_2()}</p>
-  <h4>{m.help_games_fighting_buttons()}</h4>
+  <h3>{m.help_games_fighting_buttons()}</h3>
   <p>{m.help_games_fighting_buttons_1()}</p>
   <p>{m.help_games_fighting_buttons_2()}</p>
-  <h4>{m.help_games_fighting_dummy()}</h4>
+  <h3>{m.help_games_fighting_dummy()}</h3>
   <p>{m.help_games_fighting_dummy_1()}</p>
-  <h4>{m.help_games_fighting_history()}</h4>
+  <h3>{m.help_games_fighting_history()}</h3>
   <p>{m.help_games_fighting_history_1()}</p>
   <p>{m.help_games_fighting_history_2()}</p>
 
-  <h3 id="shmup">{anchors.shmup()}</h3>
+  <h2 id="shmup">{anchors.shmup()}</h2>
   <p>{m.help_games_shmup_1()}</p>
   <p>{m.help_games_shmup_2()}</p>
   <p>{m.help_games_shmup_3()}</p>
-  <h4>{m.help_games_shmup_readings()}</h4>
+  <h3>{m.help_games_shmup_readings()}</h3>
   <ul>
     {#each shmup as reading, i (i)}
       <li>{reading()}</li>
@@ -107,11 +107,11 @@
   <p>{m.help_games_shmup_readings_1()}</p>
   <SeeAlso topic="sticks#dead-zone" />
 
-  <h3 id="shooter">{anchors.shooter()}</h3>
+  <h2 id="shooter">{anchors.shooter()}</h2>
   <p>{m.help_games_shooter_1()}</p>
   <p>{m.help_games_shooter_2()}</p>
   <p>{m.help_games_shooter_3()}</p>
-  <h4>{m.help_games_shooter_readings()}</h4>
+  <h3>{m.help_games_shooter_readings()}</h3>
   <ul>
     {#each shooter as reading, i (i)}
       <li>{reading()}</li>
@@ -119,19 +119,19 @@
   </ul>
   <p>{m.help_games_shooter_readings_1()}</p>
   <SeeAlso topic="triggers" />
-  <h4>{m.help_games_shooter_settings()}</h4>
+  <h3>{m.help_games_shooter_settings()}</h3>
   <p>{m.help_games_shooter_settings_1()}</p>
   <p>{m.help_games_shooter_settings_2()}</p>
 
-  <h3 id="racing">{anchors.racing()}</h3>
+  <h2 id="racing">{anchors.racing()}</h2>
   <p>{m.help_games_racing_1()}</p>
   <p>{m.help_games_racing_2()}</p>
-  <h4>{m.help_games_racing_steering()}</h4>
+  <h3>{m.help_games_racing_steering()}</h3>
   <p>{m.help_games_racing_steering_1()}</p>
   <SeeAlso topic="motion#sensors" />
-  <h4>{m.help_games_racing_settings()}</h4>
+  <h3>{m.help_games_racing_settings()}</h3>
   <p>{m.help_games_racing_settings_1()}</p>
-  <h4>{m.help_games_racing_readings()}</h4>
+  <h3>{m.help_games_racing_readings()}</h3>
   {#each racing as { intro, readings }, i (i)}
     <p>{intro()}</p>
     <ul>
@@ -141,7 +141,7 @@
     </ul>
   {/each}
   <p>{m.help_games_racing_readings_1()}</p>
-  <h4>{m.help_games_racing_feedback()}</h4>
+  <h3>{m.help_games_racing_feedback()}</h3>
   <p>{m.help_games_racing_feedback_1()}</p>
   <SeeAlso topic="trigger-test#effects" />
 </Article>

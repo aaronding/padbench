@@ -15,18 +15,18 @@
 <Article id="recordings">
   <p class="lead">{m.help_recordings_lead()}</p>
 
-  <h3 id="record">{anchors.record()}</h3>
+  <h2 id="record">{anchors.record()}</h2>
   <p>{m.help_recordings_record_1()}</p>
   <p>{m.help_recordings_record_2()}</p>
   <SeeAlso topic="sources#debug" />
 
-  <h3 id="open">{anchors.open()}</h3>
+  <h2 id="open">{anchors.open()}</h2>
   <p>{m.help_recordings_open_1()}</p>
 
-  <h3 id="limits">{anchors.limits()}</h3>
+  <h2 id="limits">{anchors.limits()}</h2>
   <p>{m.help_recordings_limits_1()}</p>
 
-  <h3 id="capture">{anchors.capture()}</h3>
+  <h2 id="capture">{anchors.capture()}</h2>
   <p>{m.help_recordings_capture_1()}</p>
   <p>{m.help_recordings_capture_2()}</p>
 </Article>

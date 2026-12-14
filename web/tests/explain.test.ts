@@ -261,7 +261,7 @@ test('Read more opens Help at the part it names, in a new tab beside the tester,
     shown.getByRole('link', { name: HELP.help_explain_more }).click()
   ]);
   await expect(help).toHaveURL(/\/help\/sticks#edge$/);
-  await expect(help.locator('main h3[id="edge"]')).toBeInViewport();
+  await expect(help.locator('main h2[id="edge"]')).toBeInViewport();
   await expect(shown).toHaveCount(0);
   // The tester stays as it was, still reading its pad.
   await expect(page).toHaveURL(/\/$/);

@@ -15,18 +15,18 @@
 <Article id="not-measurable">
   <p class="lead">{m.help_not_measurable_lead()}</p>
 
-  <h3 id="rate">{anchors.rate()}</h3>
+  <h2 id="rate">{anchors.rate()}</h2>
   <p>{m.help_not_measurable_rate_1()}</p>
   <SeeAlso topic="polling-rate#not-measurable" />
 
-  <h3 id="extras">{anchors.extras()}</h3>
+  <h2 id="extras">{anchors.extras()}</h2>
   <p>{m.help_not_measurable_extras_1()}</p>
   <SeeAlso topic="full-report" />
 
-  <h3 id="buttons">{anchors.buttons()}</h3>
+  <h2 id="buttons">{anchors.buttons()}</h2>
   <p>{m.help_not_measurable_buttons_1()}</p>
 
-  <h3 id="where">{anchors.where()}</h3>
+  <h2 id="where">{anchors.where()}</h2>
   <p>{m.help_not_measurable_where_1()}</p>
   <SeeAlso topic="sources#webhid" />
 </Article>

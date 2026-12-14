@@ -1,7 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "site_name": "PadBench",
-  "home_page_title": "PadBench · ゲームパッドテスター",
+  "home_page_title": "コントローラーテスト — ドリフト・連打・ポーリングレート計測 · PadBench",
   "home_page_description": "コントローラーのスティックドリフト、ボタンのチャタリング、ポーリングレートをブラウザーでテストできます。Xbox、PlayStation、Switch のコントローラー、アーケードスティック、レバーレスコントローラーに対応しています。",
   "link_preview_alt": "PadBench のロゴと「{headline}」。その横に、ボタン、トリガー、スティックを操作しているゲームパッドの図。",
   "browser_too_old": "このブラウザーは古いため、PadBench を利用できません。Chrome または Edge 123、Safari 17.5、Firefox 120 以降が必要です。",

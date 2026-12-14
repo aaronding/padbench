@@ -281,7 +281,7 @@ test("Help's frame in Chinese takes Help's own language, and sends back to the C
   const main = page.locator('main');
   await expect(main).not.toHaveAttribute('lang');
   await expect(main.locator('.untranslated')).toHaveCount(0);
-  await expect(main.locator('h2').first()).toHaveText(HELP.help_sticks_title);
+  await expect(main.locator('h1').first()).toHaveText(HELP.help_sticks_title);
   await expect(page.locator('nav.help-nav').first()).not.toHaveAttribute('lang');
   await expect(page.locator('header.top a.tester')).toHaveText(HELP.help_open_tester);
   await expect(page.locator('header.top a.tester')).toHaveAttribute('href', /zh-Hans$/);
@@ -300,7 +300,7 @@ test("Help on Traditional Chinese's pages is Simplified Chinese's, under a line 
   await expect(main.locator('.untranslated')).toHaveText(
     help.help_untranslated.replace('{language}', '簡體中文')
   );
-  await expect(main.locator('h2').first()).toHaveText(HELP.help_sticks_title);
+  await expect(main.locator('h1').first()).toHaveText(HELP.help_sticks_title);
   await expect(page.locator('nav.help-nav').first()).toHaveAttribute('lang', 'zh-Hans');
   await expect(page.locator('header.top a.tester')).toHaveText(help.help_open_tester);
   await expect(page.locator('header.top a.tester')).toHaveAttribute('href', /zh-Hant$/);
@@ -335,7 +335,7 @@ for (const size of [SIZES[0], SIZES[3]]) {
     if (size.phone) await phoneBrowser(page);
     for (const path of Object.keys(helpPages('zh-Hans'))) {
       await page.goto(`/zh-Hans${path}`);
-      await expect(page.locator('main h2').first()).toBeVisible();
+      await expect(page.locator('main h1').first()).toBeVisible();
       await checked(page, path);
     }
   });

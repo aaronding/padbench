@@ -17,27 +17,27 @@
 <Article id="sticks">
   <p class="lead">{m.help_sticks_lead()}</p>
 
-  <h3 id="drift">{anchors.drift()}</h3>
+  <h2 id="drift">{anchors.drift()}</h2>
   <p>{m.help_sticks_drift_1()}</p>
   <p>{m.help_sticks_drift_2()}</p>
   <RestFigure />
   <p>{m.help_sticks_drift_3()}</p>
   <p>{m.help_sticks_drift_4()}</p>
 
-  <h3 id="dead-zone">{anchors['dead-zone']()}</h3>
+  <h2 id="dead-zone">{anchors['dead-zone']()}</h2>
   <p>{m.help_sticks_dead_zone_1()}</p>
   <p>{m.help_sticks_dead_zone_2()}</p>
 
-  <h3 id="edge">{anchors.edge()}</h3>
+  <h2 id="edge">{anchors.edge()}</h2>
   <p>{m.help_sticks_edge_1()}</p>
   <p>{m.help_sticks_edge_2()}</p>
   <EdgeFigure />
   <p>{m.help_sticks_edge_3()}</p>
 
-  <h3 id="estimates">{anchors.estimates()}</h3>
+  <h2 id="estimates">{anchors.estimates()}</h2>
   <p>{m.help_sticks_estimates_1()}</p>
   <p>{m.help_sticks_estimates_2()}</p>
 
-  <h3 id="axes">{anchors.axes()}</h3>
+  <h2 id="axes">{anchors.axes()}</h2>
   <p>{m.help_sticks_axes_1()}</p>
 </Article>
