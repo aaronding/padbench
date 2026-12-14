@@ -211,12 +211,13 @@ left out, for a pad whose descriptor declares output report 0x02 at 63 bytes. Th
 
 `steam-output.json` holds the Steam Controller's link, from SDL's `SDL_hidapi_steam_triton.c` and
 `steam/controller_structs.h`, by a script written from SDL's source, not from padbench's code: the
-`setting`, feature report 0x01 that turns the pad's mouse and keyboard off, its id and bytes in
-hexadecimal, the zeros after its last byte left out; Vibrate's `motors`, a level from 0 to 255 and
+`settings`, feature report 0x01 that turns the pad's mouse and keyboard off and its motion on, as
+SDL writes them while a program reads its sensors, its id and bytes in hexadecimal, the zeros
+after its last byte left out; Vibrate's `motors`, a level from 0 to 255 and
 the 16-bit speed SDL takes it as, little-endian in hexadecimal; and the link's `plays`, each the
 `asks` of the link at their times (none, as the reader drives the link on opening the pad,
 Vibrate's motors, strong then weak, or putting back what was set) and every report it must write
-until `until`, each with its time, `feature` or `output`, and its id and bytes as the setting's are,
+until `until`, each with its time, `feature` or `output`, and its id and bytes as the settings' are,
 for a pad whose descriptor declares output report 0x80 at 9 bytes. The website's tests
 (`web/src/lib/input/hid/steam-link.test.ts`) and the engine's
 (`engine/Engine.Tests/SteamLinkTests.cs`) read it in place.

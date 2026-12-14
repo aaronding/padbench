@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { toHex } from '../hex';
 import type { LinkWrite } from './formats';
-import { SteamLink, mouseAndKeyboardOff, rumbleReport } from './steam-link';
+import { SteamLink, padSettings, rumbleReport } from './steam-link';
 
 // The link against shared/fixtures/hid/steam-output.json, from SDL's SDL_hidapi_steam_triton.c, as
-// the engine's tests check it: the setting that turns the pad's mouse and keyboard off, Vibrate's
-// motors, and every report each play must write.
+// the engine's tests check it: the settings that turn the pad's mouse and keyboard off and its
+// motion on, Vibrate's motors, and every report each play must write.
 
 /** What is asked of the link at a time: nothing, as the reader drives it on opening the pad,
  * Vibrate's motors, strong then weak, or to put back what was set. */
@@ -31,7 +31,7 @@ const output = JSON.parse(
     'utf8'
   )
 ) as {
-  setting: string;
+  settings: string;
   motors: { level: number; bytes: string }[];
   plays: Play[];
 };
@@ -74,10 +74,10 @@ function played({ asks, until }: Play): Written[] {
 }
 
 describe('the Steam Controller’s link', () => {
-  it('turns the mouse and keyboard off by the setting SDL writes, in 63 bytes after its id', () => {
-    const data = mouseAndKeyboardOff();
+  it('turns the mouse and keyboard off and the motion on by the settings SDL writes, in 63 bytes after its id', () => {
+    const data = padSettings();
     expect(data.length).toBe(63);
-    expect(hex(Uint8Array.of(0x01, ...data)).replace(/(00)+$/, '')).toBe(output.setting);
+    expect(hex(Uint8Array.of(0x01, ...data)).replace(/(00)+$/, '')).toBe(output.settings);
   });
 
   it("takes each of Vibrate's motors as SDL takes a motor's speed", () => {

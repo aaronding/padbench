@@ -9,8 +9,9 @@ namespace Engine.Tests;
 /// <summary>
 /// The Steam Controller's decoder against reports built from SDL's reading of the pad, its
 /// SDL_hidapi_steam_triton.c and steam/controller_structs.h (docs/plan.md, The Steam Controller),
-/// since no pad is on hand to capture, as web/src/lib/input/hid/steam.test.ts checks WebHID's; and
-/// which of its collections the Windows reader opens.
+/// and from what a player's pad showed of it, since no pad is on hand to capture, as
+/// web/src/lib/input/hid/steam.test.ts checks WebHID's; and which of its collections the Windows
+/// reader opens.
 /// </summary>
 [TestClass]
 public sealed class SteamTests
@@ -289,6 +290,27 @@ public sealed class SteamTests
         Assert.AreEqual(
             "42 True, 45 True, 47 True, 43 False",
             string.Join(", ", Usb.Formats.Select(f => $"{f.Id:x2} {f.Continuous}")));
+    }
+
+    [TestMethod]
+    public void ReadsTheReportsItsPuckPassesOnAtThe53BytesItDeclaresThemAtAsAPlayersPadShowed()
+    {
+        // The state carries its orientation after its motion, as SDL's TritonMTUFull_t lays it out,
+        // and the battery's report bytes of earlier reports after its own: both are passed over.
+        byte[] shortState = StateReport(buttons: 1 | LeftTouch, sticks: [5, 6, 7, 8], pads: [10, 20, 30, 40, 50, 60], accel: [1, 2, 16384], gyro: [3, 4, 5]);
+        byte[] longState = new byte[53];
+        shortState.CopyTo(longState, 0);
+        Write(longState, 45, [32767, 0, 0, 0]);
+        ReportFormat format = Proteus.FormatOf(Steam.State, 53, Bus.Dongle)!;
+        Assert.AreEqual(Read(State(), shortState), Read(format, longState));
+        Assert.AreEqual(Show(Extras(State(), shortState)), Show(Extras(format, longState)));
+        byte[] battery = [.. Enumerable.Repeat((byte)0xa5, 53)];
+        BatteryReport(1, 94).CopyTo(battery, 0);
+        Assert.AreEqual((94L, BatteryStatus.Discharging), Battery(Proteus.FormatOf(Steam.Battery, 53, Bus.Dongle)!, battery));
+
+        // Reports 0x44 and 0x7b, which it also sends and SDL reads neither of, are read by no format.
+        Assert.IsNull(Proteus.FormatOf(0x44, 53, Bus.Dongle));
+        Assert.IsNull(Proteus.FormatOf(0x7b, 53, Bus.Dongle));
     }
 
     [TestMethod]

@@ -2,18 +2,26 @@
 // steam/controller_structs.h and controller_constants.h, where SDL calls it Triton (docs/plan.md,
 // The Steam Controller): 28de:1302 over USB, 28de:1303 over Bluetooth LE, and 28de:1304 and
 // 28de:1305, the dongles SDL names Proteus and Nereid, through which the Puck carries it. Built
-// from SDL's reading, as no pad is on hand to capture.
+// from SDL's reading, as no pad is on hand to capture, and checked against a player's pad, read
+// through its Puck.
 //
-// It acts as a mouse and keyboard until a host turns that off, which its link does and keeps doing
-// (steam-link.ts). Then its state comes about every 4 ms in report 0x42, or over Bluetooth 0x45,
-// the same 45 bytes after the id: a counter at 0; 32 bits of buttons at 1 to 4; the triggers at 5
-// and 7, each signed 16-bit from 0 to 32767; the sticks' x and y at 9 to 16, each signed 16-bit,
-// up growing; the left trackpad's x, y and pressure at 17 to 22 and the right's at 23 to 28; and
-// the motion from 29, a 32-bit clock, then the accelerometer's x, y and z, at 2 g full scale, and
-// the gyroscope's, at 2000 degrees a second, each signed 16-bit, little-endian like every field.
-// Report 0x47, which SDL also reads, is as long, with a 16-bit trackpad clock at 17 that moves the
-// trackpads two bytes on, and a 16-bit motion clock at 31, so its motion sits where 0x42's does.
-// Report 0x43 holds its battery: its charge state at 0, and its level, from 0 to 100, at 1.
+// It acts as a mouse and keyboard, and keeps its motion to itself, until a host asks otherwise,
+// which its link does and keeps doing (steam-link.ts). Then its state comes about every 4 ms in
+// report 0x42, or over Bluetooth 0x45, 45 bytes after the id that padbench reads: a counter at 0;
+// 32 bits of buttons at 1 to 4; the triggers at 5 and 7, each signed 16-bit from 0 to 32767; the
+// sticks' x and y at 9 to 16, each signed 16-bit, up growing; the left trackpad's x, y and
+// pressure at 17 to 22 and the right's at 23 to 28; and the motion from 29, a 32-bit clock, then
+// the accelerometer's x, y and z, at 2 g full scale, and the gyroscope's, at 2000 degrees a
+// second, each signed 16-bit, little-endian like every field. The player's Puck declared it at 53
+// bytes, its orientation after the motion, a quaternion's w, x, y and z, each signed 16-bit, as
+// SDL's TritonMTUFull_t lays it out, which padbench leaves to the Raw tab. Report 0x47, which SDL
+// also reads, is 45 bytes too, with a 16-bit trackpad clock at 17 that moves the trackpads two
+// bytes on, and a 16-bit motion clock at 31, so its motion sits where 0x42's does. Report 0x43,
+// which came every 3.5 seconds, holds its battery: its charge state at 0, and its level, from 0 to
+// 100, at 1. The Puck declared every input report at 53 bytes, and filled what a report leaves of
+// them with bytes of earlier reports. It also sent report 0x7b every half second and 0x44 now and
+// then, which SDL reads neither of, and declared 0x79, which SDL reads to know whether a pad is on
+// its slot; padbench reads none of them, and each shows in the Raw tab as it comes.
 //
 // The buttons, by bit from the first byte's lowest: A, B, X, Y, Quick Access, the right stick's
 // click, Start, R4, R5, R, the d-pad's down, right, left and up, Back, the left stick's click, the
@@ -21,9 +29,10 @@
 // trackpad's click and the right trigger pulled all the way, and the same four on the left; and
 // last a touch of the right grip and of the left. SDL's header calls Start's bit View and Back's
 // Menu, yet SDL reads Back from the bit it calls Menu and Start from the one it calls View, as
-// padbench does: a capture of a genuine pad settles which is which. The touches of the sticks and
-// the grips, which no control of the contract names, and the triggers' full pull, which their
-// travel shows, are left to the Raw tab.
+// padbench does: the player, asked to press View and then Menu, set bit 14 and then bit 6, so
+// SDL's reading is right and its header's names are swapped. The touches of the sticks and the
+// grips, which no control of the contract names, and the triggers' full pull, which their travel
+// shows, are left to the Raw tab.
 //
 // Its trackpads are declared as two touch surfaces of one contact each, the left's then the
 // right's, each finger's x and y from the top left of 65536 by 65536, as SDL places it: x is the
@@ -33,8 +42,10 @@
 // shows in the Raw tab.
 //
 // The motion is turned into the DualSense's axes as SDL turns it, as the Switch 2 Pro
-// Controller's is: x is the sensors' x, y their z and z their −y. Its clocks count differently in
-// the two reports (SDL), so padbench leaves them out and times the motion by its reports.
+// Controller's is: x is the sensors' x, y their z and z their −y. The player's pad, at rest,
+// read about 16400 in all, 1 g at 2 g full scale, most of it on the sensors' z, up from its face.
+// Its clocks count differently in the two reports (SDL), so padbench leaves them out and times
+// the motion by its reports.
 
 import {
   BATTERY_STATUSES,
@@ -63,7 +74,8 @@ const STATE_BLUETOOTH = 0x45;
 const STATE_TIMED = 0x47;
 const BATTERY = 0x43;
 
-/** How long its state reports are after the id, and its battery's. */
+/** How much of its state reports and its battery's padbench reads after the id: a report as long
+ * or longer, as the Puck's are, is read by its format. */
 const STATE_LENGTH = 45;
 const BATTERY_LENGTH = 14;
 

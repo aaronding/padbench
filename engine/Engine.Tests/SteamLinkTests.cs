@@ -7,8 +7,8 @@ namespace Engine.Tests;
 /// <summary>
 /// The Steam Controller's link against shared/fixtures/hid/steam-output.json, from SDL's
 /// SDL_hidapi_steam_triton.c, read in place, as web/src/lib/input/hid/steam-link.test.ts checks
-/// WebHID's: the setting that turns the pad's mouse and keyboard off, Vibrate's motors, and every
-/// report each play must write, each a feature report or an output report.
+/// WebHID's: the settings that turn the pad's mouse and keyboard off and its motion on, Vibrate's
+/// motors, and every report each play must write, each a feature report or an output report.
 /// </summary>
 [TestClass]
 public sealed class SteamLinkTests
@@ -21,11 +21,11 @@ public sealed class SteamLinkTests
         OutputFixtures.Read("steam-output.json")["plays"]!.AsArray().Select(p => new object[] { p!["about"]!.GetValue<string>() });
 
     [TestMethod]
-    public void TurnsTheMouseAndKeyboardOffByTheSettingSdlWritesIn63BytesAfterItsId()
+    public void TurnsTheMouseAndKeyboardOffAndTheMotionOnByTheSettingsSdlWritesIn63BytesAfterItsId()
     {
-        byte[] data = SteamLink.MouseAndKeyboardOff();
+        byte[] data = SteamLink.PadSettings();
         Assert.HasCount(63, data);
-        Assert.AreEqual(OutputFixtures.Read("steam-output.json")["setting"]!.GetValue<string>(), Hex([0x01, .. data]));
+        Assert.AreEqual(OutputFixtures.Read("steam-output.json")["settings"]!.GetValue<string>(), Hex([0x01, .. data]));
     }
 
     [TestMethod]

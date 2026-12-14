@@ -386,7 +386,8 @@ export const CHECKLIST: Checklist = {
           ]
         },
         webhid: [
-          'webhid.test.ts › the Motion card turns its pad with a DualSense read through WebHID'
+          'webhid.test.ts › the Motion card turns its pad with a DualSense read through WebHID',
+          "steam.test.ts › a Steam Controller's motion, which its link turns on, reads 1 g up while it lies flat"
         ],
         engine: [
           'controllers.test.ts › the Motion card turns its pad with a DualSense read by the engine, and shows only where the sensors are read'
