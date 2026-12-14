@@ -169,10 +169,11 @@
 <!-- In the app, in either window, a right click opens no browser menu (window.ts). -->
 <svelte:window oncontextmenu={noBrowserMenu} />
 
-<!-- Shown by CSS alone, in a browser too old for the tokens (see base.css). The words live in an
-     attribute rather than as text in the document, so search engines never read them as the page's
-     opening snippet. -->
-<p class="too-old" role="alert" data-nosnippet data-message={m.browser_too_old()}></p>
+<!-- Shown by CSS alone, in a browser too old for the tokens (see base.css), and kept as plain
+     HTML text so it still shows if CSS or cascade layers are unsupported. Marked data-nosnippet on
+     a div (one of the elements Google reads data-nosnippet on) so search engines do not use it as
+     the page's snippet. -->
+<div class="too-old" role="alert" data-nosnippet>{m.browser_too_old()}</div>
 
 {@render children()}
 

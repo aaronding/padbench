@@ -292,16 +292,26 @@ test('the home page and Help pages carry structured data, and About and Privacy 
   }
 });
 
-test('the browser-too-old notice leaves no text in prerendered HTML for search snippets', async ({
+test('the browser-too-old notice keeps its HTML text and carries data-nosnippet', async ({
   page
 }) => {
   for (const path of ['/', '/about', '/help', '/help/sticks', '/zh-Hans']) {
     const html = await (await page.request.get(path)).text();
-    const text = await page.evaluate((raw) => {
+    const notice = await page.evaluate((raw) => {
       const doc = new DOMParser().parseFromString(raw, 'text/html');
-      return doc.body.querySelector('.too-old')?.textContent ?? '';
+      const element = doc.body.querySelector('.too-old');
+      return element
+        ? {
+            tag: element.localName,
+            nosnippet: element.hasAttribute('data-nosnippet'),
+            text: element.textContent?.trim() ?? ''
+          }
+        : null;
     }, html);
-    expect(text, path).toBe('');
+    expect(notice, path).not.toBeNull();
+    expect(['div', 'span', 'section'], path).toContain(notice!.tag);
+    expect(notice!.nosnippet, path).toBe(true);
+    expect(notice!.text.length, path).toBeGreaterThan(0);
   }
 });
 
