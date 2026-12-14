@@ -1,30 +1,36 @@
 // The Steam Controller's link (docs/plan.md, The Steam Controller): what keeps it a controller,
 // and what rumbles it, as SDL's SDL_hidapi_steam_triton.c does. It acts as a mouse and keyboard
-// until a host turns that off, and turns it back on by itself when nothing has for a while, so the
-// link writes the setting that turns it off as the reader opens the pad, and again every 3
-// seconds while it reads it, as SDL does. As the reader lets the pad go, the link stops writing
-// it, and the pad soon turns its mouse and keyboard back on by itself. With no handshake to wait
-// for, the link is done from the start.
+// until a host turns that off, and turns it back on by itself when nothing has for a while; and it
+// sends its motion only while a host asks for it, as a player's pad showed, its motion sensors'
+// readings standing still in its reports between the moments it takes them for itself. So the
+// link writes the settings that turn its mouse and keyboard off and its motion on as the reader
+// opens the pad, and again every 3 seconds while it reads it, as SDL does while a program reads
+// its sensors. As the reader lets the pad go, the link stops writing them, and the pad soon turns
+// its mouse and keyboard back on by itself. With no handshake to wait for, the link is done from
+// the start.
 // Then Vibrate's motors in output report 0x80, the strong as the left motor's speed and the weak
 // as the right's, written again every 40 ms while either plays, since the pad stops a motor it
 // hears nothing about for about 50 ms (SDL), and its rest twice to stop them. The engine takes
 // the same steps.
 //
 // Feature report 0x01, 63 bytes after its id, is a message: its type, 0x87 to set settings, the
-// length of what follows, 3, then each setting's number, 9 for the mouse and keyboard, and its
-// value, 16 bits little-endian, 0 for off (SDL's controller_structs.h and controller_constants.h).
-// Output report 0x80 after its id: a type and an intensity, both 0, then each motor's speed, 16
-// bits little-endian, and gain, 0, the left's at 3 and the right's at 6.
+// length of what follows, 3 for each setting, then each setting's number and its value, 16 bits
+// little-endian: 9 for the mouse and keyboard, 0 for off, and 48 for the motion, 0x18 for the
+// accelerometer's and the gyroscope's raw readings (SDL's controller_structs.h and
+// controller_constants.h). Output report 0x80 after its id: a type and an intensity, both 0, then
+// each motor's speed, 16 bits little-endian, and gain, 0, the left's at 3 and the right's at 6.
 
 import type { LinkWrite, LinkWrites, PadLink } from './formats';
 
-/** The feature report that carries settings, its length after its id, and the setting that turns
- * the mouse and keyboard off. */
+/** The feature report that carries settings, its length after its id, and the settings it writes,
+ * each its number and its value: the mouse and keyboard off, and the motion's raw readings on. */
 const SETTINGS = 0x01;
 const SETTINGS_LENGTH = 63;
 const SET_SETTINGS = 0x87;
-const MOUSE_AND_KEYBOARD = 9;
-const OFF = 0;
+const WRITTEN: readonly (readonly [setting: number, value: number])[] = [
+  [9, 0],
+  [48, 0x08 | 0x10]
+];
 
 /** Output report 0x80, where each motor's speed sits in it after its id, and how long it must be
  * to hold the right motor's gain. */
@@ -33,16 +39,20 @@ const LEFT = 3;
 const RIGHT = 6;
 const LEAST_LENGTH = RIGHT + 3;
 
-/** How often the setting is written again, and a rumble playing, or its stop, in microseconds;
+/** How often the settings are written again, and a rumble playing, or its stop, in microseconds;
  * and how many times its stop is written. */
 const SETTING_AGAIN_US = 3_000_000;
 const RUMBLE_AGAIN_US = 40_000;
 const STOPS = 2;
 
-/** The feature report that turns the pad's mouse and keyboard off. */
-export function mouseAndKeyboardOff(): Uint8Array<ArrayBuffer> {
+/** The feature report that turns the pad's mouse and keyboard off and its motion on, its bytes
+ * after its id. */
+export function padSettings(): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(SETTINGS_LENGTH);
-  data.set([SET_SETTINGS, 3, MOUSE_AND_KEYBOARD, OFF & 0xff, OFF >> 8]);
+  data.set([SET_SETTINGS, 3 * WRITTEN.length]);
+  WRITTEN.forEach(([setting, value], i) =>
+    data.set([setting, value & 0xff, value >> 8], 2 + 3 * i)
+  );
   return data;
 }
 
@@ -65,8 +75,8 @@ export class SteamLink implements PadLink {
   /** The length its descriptor declares report 0x80 at, after its id, where it holds both
    * motors'. */
   readonly #length: number | undefined;
-  /** When it last wrote the setting, and whether the reader let the pad go, after which it writes
-   * the setting no more. */
+  /** When it last wrote the settings, and whether the reader let the pad go, after which it writes
+   * the settings no more. */
   #set: number | undefined;
   #letGo = false;
   /** Each motor's level; whether either plays; how many more reports must carry their rest to
@@ -94,7 +104,7 @@ export class SteamLink implements PadLink {
         : this.#set + SETTING_AGAIN_US;
     if (setting !== undefined && t >= setting) {
       this.#set = t;
-      return { write: { id: SETTINGS, data: mouseAndKeyboardOff(), feature: true } };
+      return { write: { id: SETTINGS, data: padSettings(), feature: true } };
     }
     const rumble = this.#rumbleDue();
     if (rumble === undefined) return setting === undefined ? {} : { wake: setting };

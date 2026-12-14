@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // The Steam Controller through WebHID (docs/plan.md, The Steam Controller): added through "+", by
-// its ids, since it presents no gamepad; its link turns its mouse and keyboard off as WebHID's
-// reader opens it, and again every 3 seconds, after which its reports reach the tester, which
-// names it, reads its controls and labels its buttons as it prints them, and reads its battery
-// from a report of its own. WebHID is faked in the page, and workers taken away, since a worker
-// would see the browser's own: the page then reads with the same code, as it does in a browser
-// whose workers lack WebHID.
+// its ids, since it presents no gamepad; its link turns its mouse and keyboard off and its motion
+// on as WebHID's reader opens it, and again every 3 seconds, after which its reports reach the
+// tester, which names it, reads its controls and motion and labels its buttons as it prints them,
+// and reads its battery from a report of its own. WebHID is faked in the page, and workers taken
+// away, since a worker would see the browser's own: the page then reads with the same code, as it
+// does in a browser whose workers lack WebHID.
 
 interface FakeSteam {
   /** The feature reports and output reports written to it, each its id and bytes in hexadecimal,
@@ -26,10 +26,12 @@ interface FakeSteam {
 type Fakes = { fakeSteam: FakeSteam };
 
 /** Fakes the pad over USB through WebHID, not yet approved: its vendor-defined collection, which
- * declares its state and battery reports, its rumble and its settings. It sends nothing until its
- * mouse and keyboard are turned off, then report 0x42 every 4 ms and its battery, report 0x43,
- * every 100 ms, at 64% and discharging. The Gamepad API lists no pad, as a browser's lists none
- * for it. */
+ * declares its state and battery reports, each at the 53 bytes a player's pad declared them at
+ * through its Puck, its rumble and its settings. It sends nothing until its mouse and keyboard are
+ * turned off, then report 0x42 every 4 ms, lying flat, and its battery, report 0x43, every 100 ms,
+ * at 64% and discharging, each 53 bytes long, as that pad's were. Its motion stands still at
+ * nothing until it is turned on, as that pad's stood still. The Gamepad API lists no pad, as a
+ * browser's lists none for it. */
 async function fakeSteam(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const fakes = window as unknown as Fakes;
@@ -63,7 +65,7 @@ async function fakeSteam(page: Page): Promise<void> {
         {
           usagePage: 0xff00,
           usage: 1,
-          inputReports: [report(0x42, 45), report(0x43, 14), report(0x45, 45), report(0x47, 45)],
+          inputReports: [report(0x42, 53), report(0x43, 53), report(0x45, 53), report(0x47, 53)],
           outputReports: [report(0x80, 9)],
           featureReports: [report(0x01, 63)]
         }
@@ -71,6 +73,8 @@ async function fakeSteam(page: Page): Promise<void> {
       opened = false;
       reporting: ReturnType<typeof setInterval> | undefined;
       ticks = 0;
+      /** Whether its motion is on, by setting 48 at its raw readings, 0x18. */
+      motion = false;
       async open() {
         this.opened = true;
       }
@@ -86,7 +90,16 @@ async function fakeSteam(page: Page): Promise<void> {
       }
       async sendFeatureReport(reportId: number, data: BufferSource) {
         state.features.push([reportId, hex(data)]);
-        this.start();
+        // A message that sets settings: each its number and its 16-bit value.
+        const bytes = ArrayBuffer.isView(data)
+          ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+          : new Uint8Array(data);
+        if (reportId !== 0x01 || bytes[0] !== 0x87) return;
+        for (let at = 2; at + 3 <= 2 + bytes[1]; at += 3) {
+          const value = bytes[at + 1] | (bytes[at + 2] << 8);
+          if (bytes[at] === 9 && value === 0) this.start();
+          if (bytes[at] === 48) this.motion = value === 0x18;
+        }
       }
       emit(reportId: number, data: DataView) {
         const event = new Event('inputreport');
@@ -101,16 +114,21 @@ async function fakeSteam(page: Page): Promise<void> {
       start() {
         this.reporting ??= setInterval(() => {
           if (!this.opened) return;
-          const view = new DataView(new ArrayBuffer(45));
+          const view = new DataView(new ArrayBuffer(53));
           view.setUint8(0, this.ticks & 0xff);
           view.setUint32(1, state.buttons >>> 0, true);
           state.triggers.forEach((v, i) => view.setInt16(5 + 2 * i, v, true));
           state.sticks.forEach((v, i) => view.setInt16(9 + 2 * i, v, true));
           state.pads.forEach((v, i) => view.setInt16(17 + 2 * i, v, true));
-          view.setInt16(37, 16384, true);
+          // Lying flat: 1 g up its accelerometer's z, and its orientation level after the gyroscope.
+          if (this.motion) {
+            view.setUint32(29, this.ticks * 4000, true);
+            view.setInt16(37, 16384, true);
+            view.setInt16(45, 32767, true);
+          }
           this.emit(0x42, view);
           if (this.ticks++ % 25 === 0) {
-            const battery = new DataView(new ArrayBuffer(14));
+            const battery = new DataView(new ArrayBuffer(53));
             battery.setUint8(0, 1);
             battery.setUint8(1, 64);
             this.emit(0x43, battery);
@@ -173,8 +191,9 @@ async function copied(page: Page): Promise<string> {
 /** The pad's drawing, once it reads controls. */
 const drawn = (page: Page, selector: string) => page.locator(`.live-pad ${selector}`);
 
-/** The setting that turns its mouse and keyboard off, as the fake records it. */
-const OFF: [number, string] = [0x01, '870309'];
+/** The settings that turn its mouse and keyboard off and its motion on, as the fake records
+ * them. */
+const SETTINGS: [number, string] = [0x01, '87060900003018'];
 
 test.beforeEach(async ({ context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -188,11 +207,11 @@ test('a Steam Controller added through "+" has its mouse and keyboard turned off
   await open(page);
   await add(page);
 
-  // The setting goes as the reader opens it; its reports follow, and it is named by its record.
-  await expect.poll(pad.features).toEqual([OFF]);
+  // The settings go as the reader opens it; its reports follow, and it is named by its record.
+  await expect.poll(pad.features).toEqual([SETTINGS]);
   await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Valve Steam Controller');
 
-  // A pressed lights its drawing's A; Back is read from the bit SDL reads it from.
+  // A pressed lights its drawing's A; Back, View, from the bit a player's pad set for View.
   await expect(drawn(page, '[data-control="south"]')).not.toHaveClass(/pressed/);
   await pad.set({ buttons: 0x1 });
   await expect(drawn(page, '[data-control="south"]')).toHaveClass(/pressed/);
@@ -221,8 +240,21 @@ test('a Steam Controller has its mouse and keyboard turned off again every 3 sec
   const pad = fake(page);
   await open(page);
   await add(page);
-  await expect.poll(pad.features).toEqual([OFF]);
-  await expect.poll(pad.features, { timeout: 5_000 }).toEqual([OFF, OFF]);
+  await expect.poll(pad.features).toEqual([SETTINGS]);
+  await expect.poll(pad.features, { timeout: 5_000 }).toEqual([SETTINGS, SETTINGS]);
+});
+
+test("a Steam Controller's motion, which its link turns on, reads 1 g up while it lies flat", async ({
+  page
+}) => {
+  await fakeSteam(page);
+  await open(page);
+  await add(page);
+  await expect(drawn(page, '[data-control="south"]')).toBeVisible();
+  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+  // Its accelerometer's z, up from its face, as the DualSense's y, at 2 g full scale.
+  const card = page.locator('article.controller');
+  await expect(card.locator('[data-motion-accel] dd')).toHaveText(['0.00', '1.00', '0.00']);
 });
 
 test("a Steam Controller's trackpads each show their finger in its Raw tab", async ({ page }) => {

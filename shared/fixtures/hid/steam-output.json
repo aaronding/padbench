@@ -1,6 +1,6 @@
 {
-  "about": "The Steam Controller's link, from SDL's SDL_hidapi_steam_triton.c and steam/controller_structs.h: the feature report that turns its mouse and keyboard off, Vibrate's motors as SDL takes them, and the link's writes of both.",
-  "setting": "01870309",
+  "about": "The Steam Controller's link, from SDL's SDL_hidapi_steam_triton.c and steam/controller_structs.h: the feature report that turns its mouse and keyboard off and its motion on, Vibrate's motors as SDL takes them, and the link's writes of both.",
+  "settings": "0187060900003018",
   "motors": [
     {
       "level": 0,
@@ -25,7 +25,7 @@
   ],
   "plays": [
     {
-      "about": "Opened, it turns the pad's mouse and keyboard off at once, and again every 3 seconds.",
+      "about": "Opened, it turns the pad's mouse and keyboard off and its motion on at once, and again every 3 seconds.",
       "asks": [
         {
           "t": 1000000
@@ -33,9 +33,9 @@
       ],
       "until": 7500000,
       "writes": [
-        [1000000, "feature", "01870309"],
-        [4000000, "feature", "01870309"],
-        [7000000, "feature", "01870309"]
+        [1000000, "feature", "0187060900003018"],
+        [4000000, "feature", "0187060900003018"],
+        [7000000, "feature", "0187060900003018"]
       ]
     },
     {
@@ -55,7 +55,7 @@
       ],
       "until": 1300000,
       "writes": [
-        [1000000, "feature", "01870309"],
+        [1000000, "feature", "0187060900003018"],
         [1010000, "output", "80000000cccc"],
         [1050000, "output", "80000000cccc"],
         [1090000, "output", "80000000cccc"],
@@ -84,7 +84,7 @@
       ],
       "until": 1300000,
       "writes": [
-        [1000000, "feature", "01870309"],
+        [1000000, "feature", "0187060900003018"],
         [1100000, "output", "80000000ffff"],
         [1120000, "output", "80000000000000ffff"],
         [1160000, "output", "80000000000000ffff"],
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "about": "The setting falls due while a rumble plays, and goes first.",
+      "about": "The settings fall due while a rumble plays, and go first.",
       "asks": [
         {
           "t": 1000000
@@ -109,9 +109,9 @@
       ],
       "until": 4200000,
       "writes": [
-        [1000000, "feature", "01870309"],
+        [1000000, "feature", "0187060900003018"],
         [3980000, "output", "80000000cccc00cccc"],
-        [4000000, "feature", "01870309"],
+        [4000000, "feature", "0187060900003018"],
         [4020000, "output", "80000000cccc00cccc"],
         [4060000, "output", "80000000cccc00cccc"],
         [4100000, "output", "80"],
@@ -119,7 +119,7 @@
       ]
     },
     {
-      "about": "Putting back what was set stops a rumble going on, and the setting is written no more.",
+      "about": "Putting back what was set stops a rumble going on, and the settings are written no more.",
       "asks": [
         {
           "t": 1000000
@@ -135,7 +135,7 @@
       ],
       "until": 8000000,
       "writes": [
-        [1000000, "feature", "01870309"],
+        [1000000, "feature", "0187060900003018"],
         [1500000, "output", "80000000ffff00ffff"],
         [1520000, "output", "80"],
         [1560000, "output", "80"]
@@ -153,7 +153,7 @@
         }
       ],
       "until": 8000000,
-      "writes": [[1000000, "feature", "01870309"]]
+      "writes": [[1000000, "feature", "0187060900003018"]]
     }
   ]
 }

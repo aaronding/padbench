@@ -6,7 +6,7 @@ import { STEAM_CONTROLLER_MODELS, VALVE, chargeStatus } from './steam';
 
 // The Steam Controller's decoder against reports built from SDL's reading of the pad, its
 // SDL_hidapi_steam_triton.c and steam/controller_structs.h (docs/plan.md, The Steam Controller),
-// since no pad is on hand to capture.
+// and from what a player's pad showed of it, since no pad is on hand to capture.
 
 const [USB, BLUETOOTH, PROTEUS, NEREID] = STEAM_CONTROLLER_MODELS;
 
@@ -254,6 +254,32 @@ describe('the Steam Controller’s decoder', () => {
     expect(formatOf(BLUETOOTH, 0x45, 45, 'bluetooth')?.bus).toBe('bluetooth');
     expect(formatOf(PROTEUS, 0x42, 64, 'dongle')?.bus).toBe('dongle');
     expect(formatOf(USB, 0x42, 45, 'bluetooth')).toBeUndefined();
+  });
+
+  it('reads the reports its Puck passes on at the 53 bytes it declares them at, as a player’s pad showed', () => {
+    // The state carries its orientation after its motion, as SDL's TritonMTUFull_t lays it out,
+    // and the battery's report bytes of earlier reports after its own: both are passed over.
+    const short = stateReport({
+      buttons: 1 | LEFT_TOUCH,
+      sticks: [5, 6, 7, 8],
+      pads: [10, 20, 30, 40, 50, 60],
+      accel: [1, 2, 16384],
+      gyro: [3, 4, 5]
+    });
+    const long = new DataView(new ArrayBuffer(53));
+    new Uint8Array(long.buffer).set(new Uint8Array(short.buffer));
+    [32767, 0, 0, 0].forEach((v, i) => long.setInt16(45 + 2 * i, v, true));
+    const format = formatOf(PROTEUS, 0x42, 53, 'dongle')!;
+    expect(read(format, long)).toEqual(read(state(), short));
+    expect(extras(format, long)).toEqual(extras(state(), short));
+    const battery = new Uint8Array(53).fill(0xa5);
+    battery.set(new Uint8Array(batteryReport(1, 94).buffer));
+    expect(
+      extras(formatOf(PROTEUS, 0x43, 53, 'dongle')!, new DataView(battery.buffer)).battery
+    ).toEqual([94, 'discharging']);
+    // Reports 0x44 and 0x7b, which it also sends and SDL reads neither of, are read by no format.
+    expect(formatOf(PROTEUS, 0x44, 53, 'dongle')).toBeUndefined();
+    expect(formatOf(PROTEUS, 0x7b, 53, 'dongle')).toBeUndefined();
   });
 
   it('keeps its mouse and keyboard off through its link, on every bus', () => {

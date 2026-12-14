@@ -135,16 +135,21 @@ const withOutputs = (inputs: Declared, outputs: Declared): HIDCollectionInfo[] =
   { usagePage: 0x01, usage: 0x05, inputReports: items(inputs), outputReports: items(outputs) }
 ];
 
-/** The Steam Controller over USB: its vendor-defined collection, which declares its state and
- * battery reports, its rumble and the feature report that sets its settings. */
-const steamUsb = () =>
-  new FakeDevice(0x28de, 0x1302, 'Steam Controller', [
+/** The Steam Controller through its Puck: the vendor-defined collection a player's Puck declared,
+ * whose input reports, its state and battery among them, are each 53 bytes, with its rumble and
+ * the feature report that sets its settings. */
+const steamPuck = () =>
+  new FakeDevice(0x28de, 0x1304, 'Steam Controller Puck', [
     {
       usagePage: 0xff00,
       usage: 0x01,
       inputReports: items([
-        [0x42, 45],
-        [0x43, 14]
+        [0x42, 53],
+        [0x43, 53],
+        [0x44, 53],
+        [0x45, 53],
+        [0x79, 53],
+        [0x7b, 53]
       ]),
       outputReports: items([[0x80, 9]]),
       featureReports: items([[0x01, 63]])
@@ -337,17 +342,17 @@ describe('HidReader', () => {
   it('declares a pad from a report that carries no touch with no finger down', async () => {
     // A Steam Controller's battery report, which comes before its state: nothing yet says a finger
     // is on either trackpad.
-    const pad = steamUsb();
+    const pad = steamPuck();
     await started(pad);
     expect(pad.featuresSent.map(([id, data]) => [id, data[0]])).toEqual([[0x01, 0x87]]);
-    pad.report(0x43, Uint8Array.of(1, 64, ...new Array(12).fill(0)), 1000);
+    pad.report(0x43, Uint8Array.of(1, 64, ...new Array(51).fill(0)), 1000);
     const [[, info, state]] = of('connected') as [string, DeviceInfo, DeviceState][];
     expect(info.touch).toMatchObject({ contacts: 2, surfaces: 2 });
     expect(state.touch).toEqual([-1, 0, 0, -1, 0, 0]);
     expect(state.battery).toEqual({ level: 64, status: 'discharging' });
 
     // Its state, with a finger on the left trackpad, then reads as it comes.
-    const touched = new Uint8Array(45);
+    const touched = new Uint8Array(53);
     const view = new DataView(touched.buffer);
     view.setUint32(1, 2 ** 25, true);
     view.setInt16(17, -32768, true);
@@ -360,12 +365,12 @@ describe('HidReader', () => {
   it('declares a pad from a report that carries no battery with its battery unknown', async () => {
     // A Steam Controller's state first: its battery, which report 0x43 carries, is not known, rather
     // than empty and discharging, until that comes.
-    const pad = steamUsb();
+    const pad = steamPuck();
     await started(pad);
-    pad.report(0x42, new Uint8Array(45), 1000);
+    pad.report(0x42, new Uint8Array(53), 1000);
     const [[, , state]] = of('connected') as [string, DeviceInfo, DeviceState][];
     expect(state.battery).toEqual({ level: 0, status: 'unknown' });
-    pad.report(0x43, Uint8Array.of(2, 30, ...new Array(12).fill(0)), 1004);
+    pad.report(0x43, Uint8Array.of(2, 30, ...new Array(51).fill(0)), 1004);
     await wait(16);
     expect(batches()[0].battery).toEqual({ t: 1_004_000, level: 30, status: 'charging' });
   });
