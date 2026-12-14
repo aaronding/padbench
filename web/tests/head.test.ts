@@ -300,16 +300,16 @@ test('the browser-too-old notice keeps its HTML text and carries data-nosnippet'
     const notice = await page.evaluate((raw) => {
       const doc = new DOMParser().parseFromString(raw, 'text/html');
       const element = doc.body.querySelector('.too-old');
-      return element
-        ? {
-            tag: element.localName,
-            nosnippet: element.hasAttribute('data-nosnippet'),
-            text: element.textContent?.trim() ?? ''
-          }
-        : null;
+      if (!element) return null;
+      const wrapped = element.querySelector('span[data-nosnippet], div[data-nosnippet]');
+      return {
+        tag: element.localName,
+        nosnippet: wrapped !== null && wrapped.textContent === element.textContent,
+        text: element.textContent?.trim() ?? ''
+      };
     }, html);
     expect(notice, path).not.toBeNull();
-    expect(['div', 'span', 'section'], path).toContain(notice!.tag);
+    expect(notice!.tag, path).toBe('p');
     expect(notice!.nosnippet, path).toBe(true);
     expect(notice!.text.length, path).toBeGreaterThan(0);
   }

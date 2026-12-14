@@ -171,9 +171,9 @@
 
 <!-- Shown by CSS alone, in a browser too old for the tokens (see base.css), and kept as plain
      HTML text so it still shows if CSS or cascade layers are unsupported. Marked data-nosnippet on
-     a div (one of the elements Google reads data-nosnippet on) so search engines do not use it as
-     the page's snippet. -->
-<div class="too-old" role="alert" data-nosnippet>{m.browser_too_old()}</div>
+     an inner span (one of the elements Google reads data-nosnippet on) so search engines do not
+     use it as the page's snippet while the <p> keeps its default unstyled paragraph margins. -->
+<p class="too-old" role="alert"><span data-nosnippet>{m.browser_too_old()}</span></p>
 
 {@render children()}
 
