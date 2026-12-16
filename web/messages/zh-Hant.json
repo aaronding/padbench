@@ -1,8 +1,8 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "site_name": "PadBench",
-  "home_page_title": "控制器測試 — 搖桿飄移、按鍵連擊與回報率檢測 · PadBench",
-  "home_page_description": "在瀏覽器中檢測控制器的搖桿飄移、按鍵連擊和回報率。支援 Xbox、PlayStation 和 Switch 控制器，以及格鬥搖桿和全按鍵控制器。",
+  "home_page_title": "控制器測試網頁 — 搖桿飄移、按鍵連擊與回報率檢測 · PadBench",
+  "home_page_description": "線上控制器測試網頁，在瀏覽器中檢測搖桿飄移、按鍵連擊、死區與回報率。支援 Xbox、PlayStation 和 Switch 控制器，以及格鬥搖桿和全按鍵控制器。",
   "link_preview_alt": "PadBench 的標誌和「{headline}」，旁邊是一張控制器圖，其中一個按鈕、一個扳機和一個搖桿正在使用中。",
   "browser_too_old": "此瀏覽器版本過舊，無法執行 PadBench。需要 Chrome 或 Edge 123、Safari 17.5 或 Firefox 120 以上版本。",
   "mode_label": "外觀",
