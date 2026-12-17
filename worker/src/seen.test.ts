@@ -35,6 +35,9 @@ const DUALSENSE = {
 /** How the page read a pad, as a page from before it said so leaves it. */
 const UNREAD = { mapping: null, buttons: null, axes: null, named: null };
 
+/** What is kept of a row that sends no map, as every row does but those of a player's check. */
+const NO_MAP = { map: null, numbering: null };
+
 /** What is kept of a sender whose request carries no address and no user agent, of whom
  * Cloudflare tells nothing, and whose page does not say what site led to it. */
 const UNKNOWN = {
@@ -83,7 +86,9 @@ describe('POST /api/seen', () => {
     const { services, kept } = fake();
     const response = await handleSeen(post(DUALSENSE), services);
     assert.equal(response.status, 204);
-    assert.deepEqual(kept, [{ received: '2026-11-16T12:00:00.000Z', ...DUALSENSE, ...UNKNOWN }]);
+    assert.deepEqual(kept, [
+      { received: '2026-11-16T12:00:00.000Z', ...DUALSENSE, ...NO_MAP, ...UNKNOWN }
+    ]);
   });
 
   it('keeps the sender’s address, and the browser and system its user agent names', async () => {
@@ -94,6 +99,7 @@ describe('POST /api/seen', () => {
       {
         received: '2026-11-16T12:00:00.000Z',
         ...DUALSENSE,
+        ...NO_MAP,
         ...UNKNOWN,
         ip: '203.0.113.7',
         browser: 'Chrome',
@@ -118,6 +124,7 @@ describe('POST /api/seen', () => {
       {
         received: '2026-11-16T12:00:00.000Z',
         ...DUALSENSE,
+        ...NO_MAP,
         ...UNKNOWN,
         country: 'CA',
         city: 'Toronto',
@@ -159,7 +166,9 @@ describe('POST /api/seen', () => {
       named: 'source'
     };
     assert.equal((await handleSeen(post(xinput), services)).status, 204);
-    assert.deepEqual(kept, [{ received: '2026-11-16T12:00:00.000Z', ...xinput, ...UNKNOWN }]);
+    assert.deepEqual(kept, [
+      { received: '2026-11-16T12:00:00.000Z', ...xinput, ...NO_MAP, ...UNKNOWN }
+    ]);
   });
 
   it('keeps how the page read a pad it could only number, or that a map named', async () => {
@@ -177,6 +186,70 @@ describe('POST /api/seen', () => {
         [null, 17, 6, 'record']
       ]
     );
+  });
+
+  it('keeps the map a player\u2019s check made, in order, with whose numbering it is', async () => {
+    const { services, kept } = fake();
+    const sense = { source: 'gamepad', ids: '054c:0e46', name: 'PS VR2 Sense', xinput: false };
+    const read = { ...sense, mapping: '', buttons: 20, axes: 6, named: 'capture' };
+    const map = {
+      map: { south: 'button1', east: 'button2', righty: 'axis1~' },
+      repeats: ['button7']
+    };
+    assert.equal(
+      (await handleSeen(post({ ...read, map, numbering: 'hid' }), services)).status,
+      204
+    );
+    // Firefox's on the Mac, and a browser's own numbering, which padbench does not know.
+    const plain = { map: { right_trigger: 'axis2+' } };
+    await handleSeen(post({ ...read, map: plain, numbering: 'firefox-mac' }), services);
+    await handleSeen(post({ ...read, map: plain, numbering: null }), services);
+    assert.deepEqual(
+      kept.map(({ named, map, numbering }) => [named, map, numbering]),
+      [
+        [
+          'capture',
+          '{"map":{"east":"button2","righty":"axis1~","south":"button1"},"repeats":["button7"]}',
+          'hid'
+        ],
+        ['capture', '{"map":{"right_trigger":"axis2+"}}', 'firefox-mac'],
+        ['capture', '{"map":{"right_trigger":"axis2+"}}', null]
+      ]
+    );
+  });
+
+  it('refuses a map that is not one the page makes, or comes without a capture', async () => {
+    const { services, kept } = fake();
+    const read = { ...DUALSENSE, mapping: '', named: 'capture', numbering: 'hid' };
+    const many = Object.fromEntries(
+      Array.from({ length: LIMITS.entries + 1 }, (_, i) => [`misc${i}`, `button${i}`])
+    );
+    for (const body of [
+      // A map comes only with what a capture named, and with its numbering.
+      { ...read, named: 'none', map: { map: { south: 'button1' } } },
+      { ...read, map: { map: { south: 'button1' } }, numbering: undefined },
+      { ...read, map: undefined },
+      { ...read, map: null },
+      { ...read, map: { map: { south: 'button1' } }, numbering: 'chrome' },
+      // Only what a map holds, as the page writes it.
+      { ...read, map: 'south:button1' },
+      { ...read, map: { map: {} } },
+      { ...read, map: { map: { south: 'button1' }, note: 'hi' } },
+      { ...read, map: { map: { South: 'button1' } } },
+      { ...read, map: { map: { south: 'B1' } } },
+      { ...read, map: { map: { south: 'button01' } } },
+      { ...read, map: { map: { south: 'button1~' } } },
+      { ...read, map: { map: { south: 1 } } },
+      { ...read, map: { map: many } },
+      { ...read, map: { map: { south: 'button1' }, repeats: 'button7' } },
+      { ...read, map: { map: { south: 'button1' }, repeats: ['axis2+'] } },
+      // Nor from a page from before it said how it read a pad.
+      { source: 'gamepad', ids: null, name: null, xinput: false, map: { map: { a: 'button0' } } }
+    ]) {
+      const response = await handleSeen(post(body), services);
+      assert.equal(response.status, 400, JSON.stringify(body));
+    }
+    assert.deepEqual(kept, []);
   });
 
   it('keeps a device the page set aside as no controller, marked a headset', async () => {
@@ -231,14 +304,25 @@ describe('POST /api/seen', () => {
     const { source, ids, name, xinput } = DUALSENSE;
     assert.equal((await handleSeen(post({ source, ids, name, xinput }), services)).status, 204);
     assert.deepEqual(kept, [
-      { received: '2026-11-16T12:00:00.000Z', source, ids, name, xinput, ...UNREAD, ...UNKNOWN }
+      {
+        received: '2026-11-16T12:00:00.000Z',
+        source,
+        ids,
+        name,
+        xinput,
+        ...UNREAD,
+        ...NO_MAP,
+        ...UNKNOWN
+      }
     ]);
   });
 
   it('keeps nothing else the page sends, nor a browser it claims', async () => {
     const { services, kept } = fake();
     await handleSeen(post({ ...DUALSENSE, browser: 'Chrome', serial: 'ABC123' }), services);
-    assert.deepEqual(kept, [{ received: '2026-11-16T12:00:00.000Z', ...DUALSENSE, ...UNKNOWN }]);
+    assert.deepEqual(kept, [
+      { received: '2026-11-16T12:00:00.000Z', ...DUALSENSE, ...NO_MAP, ...UNKNOWN }
+    ]);
   });
 
   it('keeps a name without what a terminal would act on', async () => {
@@ -469,7 +553,7 @@ describe('the purge', () => {
     assert.equal(purgeBefore(NOW), '2026-08-18T12:00:00.000Z');
   });
 
-  it('deletes the old rows, a headset among them, but keeps a pad the page could only number, without its sender', () => {
+  it('deletes the old rows, a headset among them, but keeps a pad the page could only number, and a player\u2019s map, without their senders', () => {
     // The table as the migrations make it, in SQLite, which D1 is.
     const db = new DatabaseSync(':memory:');
     const migrations = new URL('../migrations/', import.meta.url);
@@ -493,12 +577,21 @@ describe('the purge', () => {
     insert.run(old, '1b1c:2a09', 'CORSAIR VOID WIRELESS v2 Gaming Headset', 7, 0, 'headset');
     insert.run(recent, '054c:0ce6', 'DualSense Wireless Controller', 20, 6, 'source');
     insert.run(recent, '03f0:05b7', 'HyperX Cloud III Wireless', 7, 0, 'none');
+    // The map a player's check made, which says how to name a pad, kept as one the page could only
+    // number is.
+    const map = '{"map":{"south":"button1"}}';
+    db.prepare(
+      'INSERT INTO seen (received, source, ids, name, xinput, mapping, buttons, axes, named, map,' +
+        ' numbering, referrer, ip, browser, system, country, city, network)' +
+        " VALUES (?, 'gamepad', '054c:0e46', 'PS VR2 Sense', 0, '', 20, 6, 'capture', ?, 'hid'," +
+        " 'cn.bing.com', '203.0.113.7', 'Edge', 'Windows', 'CN', 'Shanghai', 'China Mobile')"
+    ).run(old, map);
 
     const purge = () => {
       for (const statement of PURGE) db.prepare(statement).run(purgeBefore(NOW));
       return db
         .prepare(
-          'SELECT received, ids, name, mapping, buttons, axes, named, browser, system,' +
+          'SELECT received, ids, name, mapping, buttons, axes, named, map, browser, system,' +
             ' referrer, ip, country, city, network FROM seen ORDER BY id'
         )
         .all()
@@ -514,12 +607,21 @@ describe('the purge', () => {
     const nobody = { referrer: null, ip: null, country: null, city: null, network: null };
     const read = { mapping: '', buttons: 20, axes: 6, browser: 'Edge', system: 'Windows' };
     const kept = [
-      { received: old, ids: '346e:0002', name: 'MOZA R9 Base', named: 'none', ...read, ...nobody },
+      {
+        received: old,
+        ids: '346e:0002',
+        name: 'MOZA R9 Base',
+        named: 'none',
+        map: null,
+        ...read,
+        ...nobody
+      },
       {
         received: recent,
         ids: '054c:0ce6',
         name: 'DualSense Wireless Controller',
         named: 'source',
+        map: null,
         ...read,
         ...sender
       },
@@ -528,10 +630,20 @@ describe('the purge', () => {
         ids: '03f0:05b7',
         name: 'HyperX Cloud III Wireless',
         named: 'none',
+        map: null,
         ...read,
         buttons: 7,
         axes: 0,
         ...sender
+      },
+      {
+        received: old,
+        ids: '054c:0e46',
+        name: 'PS VR2 Sense',
+        named: 'capture',
+        map,
+        ...read,
+        ...nobody
       }
     ];
     assert.deepEqual(purge(), kept);

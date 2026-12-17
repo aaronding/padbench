@@ -41,7 +41,7 @@ import { normalizeAxis } from './contract';
 import { DodgeTest } from './dodge-test.svelte';
 import { FightingTest } from './fighting-test.svelte';
 import { isXInputReport } from './hid/xinput-report';
-import type { Seen } from './seen';
+import type { Reporter } from './seen';
 import type { RacingTest } from './racing-test.svelte';
 import type { ShooterTest } from './shooter-test.svelte';
 
@@ -692,8 +692,9 @@ export class Controllers implements InputSink {
    * and WebHID beside it. */
   sources: Partial<Record<SourceKind, SourceStatus>> = $state({});
   /** What tells padbench.com of what the page sees, on padbench.com alone (the root layout's, of
-   * seen.ts), for the later part that sees what is no controller (ui/others.svelte.ts). */
-  report: ((seen: Seen) => void) | undefined;
+   * seen.ts), for the later parts that see what is no controller (ui/others.svelte.ts), and the
+   * maps players' checks and captures make (input/seen-maps.ts). */
+  report: Reporter | undefined;
   /** Whether what could name a pad's numbered controls is still loading, the models and the later
    * parts, as the tester's screen says while it is there and they are: until they are in, or have
    * failed, a pad nothing names may yet be named, and padbench.com is not told of it (seen.ts). On

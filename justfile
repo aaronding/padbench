@@ -174,8 +174,9 @@ feedback *args:
 # too; `--rows` lists rows instead, `--csv` writes them to dist/seen.csv, `--days` or `--weeks`
 # shows the trend, each UTC day's or week's visitors, new and returned, devices and rows, or with
 # `--by=referrer`, or country, system, browser, controller or source, its visitors by each;
-# `--unmapped` lists the pads the page could not name; `--since=7` keeps any of them to the latest
-# 7 days; and `--local` reads just worker-dev's.
+# `--unmapped` lists the pads the page could not name, and `--maps` the maps players' checks made
+# of them, each unverified; `--since=7` keeps any of them to the latest 7 days; and `--local` reads
+# just worker-dev's.
 # Where wrangler is not signed in to Cloudflare, it opens the login in the browser first.
 [group('worker')]
 seen *args:

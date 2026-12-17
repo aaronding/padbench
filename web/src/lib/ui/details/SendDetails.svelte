@@ -40,7 +40,7 @@
   $effect(() => {
     void now;
     void recorder.recording;
-    untrack(() => settleCheck(controller, recorder, names));
+    untrack(() => settleCheck(controller, recorder, names, controllers.report));
   });
 
   /** Why no check can start now: a recording is being made, or waits to be saved, of another pad,

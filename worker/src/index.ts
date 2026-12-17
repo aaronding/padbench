@@ -53,7 +53,8 @@ export default {
     await env.DB.prepare('DELETE FROM feedback WHERE received < ?')
       .bind(feedback.purgeBefore(now))
       .run();
-    // The controllers seen, but those the page could only number, kept without their senders.
+    // The controllers seen, but those the page could only number and the maps players' checks made
+    // of them, which are kept without their senders.
     for (const statement of seen.PURGE)
       await env.DB.prepare(statement).bind(seen.purgeBefore(now)).run();
   }
@@ -69,13 +70,14 @@ async function keepFeedback(
 }
 
 async function keepSeen(env: Env, kept: seen.Seen): Promise<void> {
-  const { received, source, ids, name, xinput, mapping, buttons, axes, named } = kept;
+  const { received, source, ids, name, xinput, mapping, buttons, axes, named, map, numbering } =
+    kept;
   const { referrer, ip, browser, system, country, city, network } = kept;
   await env.DB.prepare(
     'INSERT INTO seen' +
-      ' (received, source, ids, name, xinput, mapping, buttons, axes, named,' +
+      ' (received, source, ids, name, xinput, mapping, buttons, axes, named, map, numbering,' +
       ' referrer, ip, browser, system, country, city, network)' +
-      ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   )
     .bind(
       received,
@@ -87,6 +89,8 @@ async function keepSeen(env: Env, kept: seen.Seen): Promise<void> {
       buttons,
       axes,
       named,
+      map,
+      numbering,
       referrer,
       ip,
       browser,

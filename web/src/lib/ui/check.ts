@@ -12,6 +12,8 @@ import { hasNumbered, wholeSticks, type ControlMap } from '$lib/input/control-ma
 import { normalizeAxis, type ButtonInfo, type DeviceInfo } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';
 import type { Recorder, RecordingFile } from '$lib/input/recorder.svelte';
+import type { Reporter } from '$lib/input/seen';
+import { sendMap } from '$lib/input/seen-maps';
 import { axisGroups, type StickSide } from '$lib/model/axes';
 import { CONTROL_ORDER, deviceLabel, type Labelling } from '$lib/model/labels';
 import { PadCheck, type CheckStep } from '$lib/model/pad-check';
@@ -216,11 +218,16 @@ function addedTo(earlier: ControlMap, later: ControlMap): ControlMap {
  * that notice already. A mapping's map, if it names anything but one axis of a stick, names the
  * pad's controls in this browser, with what an earlier check or capture named, which it mapped
  * around, and goes into the recording's header beside its lines, which keep the controls as the
- * source numbered them. A guess set aside for the check comes back, for whatever the map leaves to
- * it: nothing, where the map names anything. Does nothing while the check goes on, or once its end
- * was seen to.
+ * source numbered them, and on padbench.com goes there too, through `report`, the page's reporter.
+ * A guess set aside for the check comes back, for whatever the map leaves to it: nothing, where the
+ * map names anything. Does nothing while the check goes on, or once its end was seen to.
  */
-export function settleCheck(controller: Controller, recorder: Recorder, names: PadNames): void {
+export function settleCheck(
+  controller: Controller,
+  recorder: Recorder,
+  names: PadNames,
+  report?: Reporter
+): void {
   const check = controller.check;
   if (!check || settled.has(check)) return;
   const mine = recorder.recording?.device === controller.info.id;
@@ -239,6 +246,10 @@ export function settleCheck(controller: Controller, recorder: Recorder, names: P
     const before = names.taught(controller.info);
     names.teach(controller.info, before ? addedTo(before, map) : map);
     taught.add(check);
+    // On padbench.com, for now, the map kept goes there too, through `report`, the page's
+    // reporter, which it has there alone (input/seen-maps.ts).
+    const kept = names.taught(controller.info);
+    if (kept) sendMap(report, controller.info, kept);
   }
   guesses.setAside(controller.info, false);
   const file = keep ? recorder.take() : undefined;

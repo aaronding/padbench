@@ -2,7 +2,8 @@
 // Feedback): the versions, the browser or the app, the source, and the recording a pad plays from,
 // where it does, the controller's reported id, mapping and key, whether its controls' names are a
 // guess, the model it was recognised as and what it presents as, what was measured, and whose
-// range the sticks are measured against, where their axes say, the controls not seen yet and how
+// range the sticks are measured against, where their axes say, whether its names are a map players'
+// checks sent padbench.com, which is unverified, the controls not seen yet and how
 // the check of every control went, with the map it made of a pad whose controls are only numbered,
 // how a switch to the pad's full report went, and how a Switch 2 Pro Controller's setup through
 // WebUSB stands; and, for the Controller tab's Copy details, what the source can measure.
@@ -10,6 +11,7 @@
 
 import { version } from '../../../../package.json';
 import type { AxisInfo, ButtonInfo, DeviceInfo, SourceKind } from '$lib/input/contract';
+import { numberingOf } from '$lib/input/gamepad';
 import type { Controller } from '$lib/input/controllers.svelte';
 import { stickCalibration, type StickCalibration } from '$lib/model/axes';
 import type { LabelSet } from '$lib/model/controls';
@@ -53,7 +55,7 @@ export function testDetails(
     app: boolean;
     agent: string;
     name: string;
-    known?: Pick<Recognition, 'model' | 'presentsAs'>;
+    known?: Pick<Recognition, 'model' | 'presentsAs' | 'identity'>;
     /** How the pad's latest switch to its full report went, where there was one. */
     switched?: SwitchResult;
     /** How the pad's setup through WebUSB stands, where it needs one. */
@@ -78,6 +80,12 @@ export function testDetails(
   }
   lines.push(m.details_text_key({ key: info.key }));
   if (info.named === 'guess') lines.push(m.details_text_guessed());
+  // Its record's map, for the numbering it is read in, where that is one players' checks sent.
+  const numbering = info.source === 'webhid' ? 'hid' : numberingOf(info, agent);
+  const recorded = numbering && known?.identity?.controls?.[numbering];
+  if (info.named === 'record' && recorded && recorded.unverified) {
+    lines.push(m.details_text_unverified());
+  }
   if (known?.model) lines.push(m.details_text_model({ model: known.model.id }));
   if (known?.presentsAs) lines.push(m.details_text_presents_as({ name: known.presentsAs }));
   const measured =
