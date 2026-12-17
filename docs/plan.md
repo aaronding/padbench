@@ -5263,7 +5263,25 @@ Wireless Controller of the Series X|S and the Elite Series 2, and Valve's Steam 
   fight stick's first three columns; the sticks drawn stay still. Left for later: the Japanese
   cabinets' button curves and the Neo Geo's four in a row, which map as the arcade stick does; the
   all-button controllers made for Smash (B0XX, Frame1), which fake analog values with modifier
-  buttons; and a single Joy-Con held sideways.
+  buttons; a single Joy-Con held sideways; and each PS VR2 Sense controller drawn as itself,
+  rather than as a pad (below).
+- **The PS VR2 Sense controllers are two devices,** one per hand, `054c:0e45` the left and
+  `054c:0e46` the right, which none of the lists knows. Each has a record of its own, so each is
+  named apart, and drawn as a pad with PlayStation's labels, the left one lighting the pad's left
+  side and the right one its right, as its record's map names them: on the left, Square,
+  Triangle, L1, L2, Create, the left stick and L3; on the right, Cross, Circle, R1, R2, Options,
+  the right stick and R3; and PS on both. The two share one descriptor, Sony's, which declares
+  for each a report of six axes, the stick on X and Y and the trigger on Z, and twenty buttons,
+  each half setting the bits of its own controls, as Monado's driver (`pssense_driver.c`) reads
+  them, so each half's map is in the same numbering, wherever padbench reads the descriptor or
+  Chrome and Edge on Windows do. The other half's buttons stay numbered and never press, the
+  trigger's click, at half its pull, repeats the trigger and is left out, and so the drawing and
+  Check every control count only the half's own controls. Five of the twenty buttons are its
+  touch sensors, a finger resting on the trigger, the upper face button, the lower face button,
+  the stick or the shoulder, and its other axes their nearness, the trigger's on Rz and the
+  shoulder's on Rx: they stay numbered, as no named control stands for them, and light in the
+  Buttons card as they are touched. No one at padbench has a pair, so the map is checked by a
+  player's Check every control, whose details say what it found.
 - **The eight buttons** follow the common arcade layout on the arcade stick: a top row that curves
   with the fingers, and a bottom row set slightly left of it. The leverless boards use the common
   all-button layout, measured from a real board: closer together, with the bottom row almost
@@ -7103,6 +7121,14 @@ and checked once one is on hand.
       window and an Incognito one, the Sticks card's ≈ going once WebUSB is allowed.
 - [ ] **The rest of the Switch 2 Pro Controller** (see The Switch 2 Pro Controller): the checks that
       section lists, with the pad, in Chrome and in the app, and a capture of 0x05.
+- [x] **The PS VR2 Sense controllers named** (see Controller drawings): a record for each half,
+      at `054c:0e45` and `054c:0e46`, each with the map Sony's descriptor and Monado's driver give,
+      so each is drawn as a pad whose own side lights, and counts only its own controls. Checked by
+      a unit test of each half as Chrome on Windows lists it, and end to end with a faked right one.
+- [ ] **With a player's PS VR2 Sense pair,** through Check every control and Copy details, in
+      Chrome on Windows: that each half's map holds, which bit each touch sensor sets, and what
+      Chrome lists over Bluetooth and over USB, since one visitor's Edge listed twelve axes where
+      others listed six.
 - [ ] **The DualSense Edge** in WebHID and the engine, at `054c:0df2`: the DualSense's decoders
       with its function buttons and back paddles, its haptics' audio under its own name, and the
       PlayStation stage, checked against reports built from its layout, and with a pad once one is

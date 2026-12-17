@@ -1,0 +1,29 @@
+{
+  "brand": "Sony",
+  "name": "PlayStation VR2 Sense controller (R)",
+  "layout": "pad",
+  "labels": "playstation",
+  "ids": [
+    {
+      "id": "054c:0e46",
+      "mode": "hid",
+      "controls": {
+        "hid": {
+          "map": {
+            "south": "button1",
+            "east": "button2",
+            "right_shoulder": "button5",
+            "right_trigger": "axis2",
+            "start": "button9",
+            "right_stick": "button11",
+            "guide": "button12",
+            "rightx": "axis0",
+            "righty": "axis1"
+          },
+          "repeats": ["button7"]
+        }
+      }
+    }
+  ],
+  "names": ["^(Sony Interactive Entertainment )?PlayStation VR2 Sense Controller \\(R\\)$"]
+}

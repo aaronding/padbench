@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { STANDARD_AXES, STANDARD_BUTTONS } from '$lib/input/contract';
+import { STANDARD_AXES, STANDARD_BUTTONS, type DeviceInfo } from '$lib/input/contract';
+import { nameControls } from '$lib/input/control-map';
 import { SDL_FIELD } from '$lib/input/sdl-mapping';
 import { decoderFor } from '$lib/input/hid/decoders';
 import { LAYOUTS } from '$lib/ui/pad/layouts';
@@ -653,6 +654,58 @@ describe('web/models and models.json', () => {
         other.candidates.map((model) => model.id),
         name
       ).toContain('gulikit-tt-pro');
+    }
+  });
+
+  // The two halves of a PS VR2 Sense pair, as Chrome on Windows lists them. Sony's descriptor, the
+  // same for both, declares one input report of six axes and twenty buttons, each half setting
+  // only the bits of its own controls, and five of them its touch sensors', which stay numbered;
+  // Monado's driver (pssense_driver.c) says which bit is which.
+  it('knows each half of a PS VR2 Sense pair, and names only its own controls', () => {
+    const real = new ModelList(written);
+    const device: Pick<DeviceInfo, 'buttons' | 'axes'> = {
+      buttons: Array.from({ length: 20 }, (_, i) => ({ id: `button${i}` as const, raw: `B${i}` })),
+      axes: Array.from({ length: 6 }, (_, i) => ({
+        id: `axis${i}` as const,
+        raw: `A${i}`,
+        min: -1,
+        max: 1,
+        center: i < 2 ? 0 : -1,
+        inverted: false
+      }))
+    };
+    const halves = [
+      {
+        product: 0x0e45,
+        name: 'PlayStation VR2 Sense Controller (L)',
+        model: 'sony-playstation-vr2-sense-controller-l',
+        buttons: ['west', 'north', 'left_shoulder', 'back', 'left_stick', 'guide'],
+        axes: ['leftx', 'lefty', 'left_trigger']
+      },
+      {
+        product: 0x0e46,
+        name: 'PlayStation VR2 Sense Controller (R)',
+        model: 'sony-playstation-vr2-sense-controller-r',
+        buttons: ['south', 'east', 'right_shoulder', 'start', 'right_stick', 'guide'],
+        axes: ['rightx', 'righty', 'right_trigger']
+      }
+    ];
+    for (const half of halves) {
+      const known = real.recognise({ vendor: 0x054c, product: half.product, name: half.name });
+      expect(known.model?.id, half.name).toBe(half.model);
+      expect(known, half.name).toMatchObject({
+        settled: 'ids',
+        layout: 'pad',
+        labels: 'playstation'
+      });
+      const map = known.identity?.controls?.hid;
+      const naming = map && nameControls(device, map);
+      const named = <T extends { id: string }>(controls: readonly T[] = []) =>
+        controls.map(({ id }) => id).filter((id) => !/^(button|axis)\d+$/.test(id));
+      expect(named(naming?.buttons).sort(), half.name).toEqual([...half.buttons].sort());
+      expect(named(naming?.axes).sort(), half.name).toEqual([...half.axes].sort());
+      // The trigger's click, half its pull, repeats the trigger, so it is left out.
+      expect(naming?.buttons, half.name).toHaveLength(19);
     }
   });
 
