@@ -314,6 +314,47 @@ test.describe('in Chrome on Windows', () => {
     await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
   });
 
+  test("a half of a PS VR2 Sense pair is named by its record's map, and shows only its own controls", async ({
+    page
+  }) => {
+    // The right one, as Chrome on Windows lists it: twenty buttons, the pair's, and six axes, its
+    // stick on 0 and 1 and its trigger on 2, resting at -1, as do the others.
+    await fakeBrowser(
+      page,
+      'chrome',
+      'PlayStation VR2 Sense Controller (R) (Vendor: 054c Product: 0e46)',
+      {
+        mapping: '',
+        buttons: 20,
+        axes: 6,
+        rest: [0.0039, 0.0039, -1, -1, -1, -1]
+      }
+    );
+    const pad = fake(page);
+    await pad.reveal([1]);
+    await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'pad');
+    await expect(page.locator('.stage .live-pad [data-control="south"]')).toHaveClass(/pressed/);
+    // Options, and the trigger's click, which repeats the trigger and so names nothing.
+    await pad.press(9, true);
+    await pad.press(7, true);
+    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage ul.buttons li[data-control="start"]')).toHaveAttribute(
+      'data-pressed',
+      'true'
+    );
+    // Its own controls named, none of the left half's, and the trigger's click left out; a finger
+    // resting on its stick presses a numbered button, its touch sensor's.
+    await expect(page.locator('#stage ul.buttons li:not([data-control^="button"])')).toHaveCount(7);
+    await expect(page.locator('#stage ul.buttons li[data-control="west"]')).toHaveCount(0);
+    await expect(page.locator('#stage ul.buttons li[data-control="button7"]')).toHaveCount(0);
+    await pad.press(18, true);
+    await expect(page.locator('#stage ul.buttons li[data-control="button18"]')).toHaveAttribute(
+      'data-pressed',
+      'true'
+    );
+    await expect(page.locator('[data-notice="unnamed"]')).toHaveCount(0);
+  });
+
   test('a DualShock 3, which sends nothing, has a notice say it is not supported, and why', async ({
     page
   }) => {
