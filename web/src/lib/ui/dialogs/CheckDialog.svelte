@@ -123,7 +123,7 @@
     void recorder.recording;
     const pad = controller;
     if (!pad) return;
-    untrack(() => settleCheck(pad, recorder, names));
+    untrack(() => settleCheck(pad, recorder, names, controllers.report));
   });
 
   function start(): void {
@@ -192,7 +192,10 @@
             ? m.check_intro_map()
             : m.check_intro_steps()}
       </p>
-      <p>{m.check_intro_file()}</p>
+      <!-- On padbench.com, for now, the map a check makes goes there (input/seen-maps.ts). -->
+      <p>
+        {planned?.mapping && controllers.report ? m.check_intro_file_sent() : m.check_intro_file()}
+      </p>
     {/if}
     {#if planned?.steps.length && !recorder.canRecord(controller.info.id)}
       <p class="note" id="check-busy">

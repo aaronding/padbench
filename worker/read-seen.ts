@@ -17,6 +17,9 @@
 // day's or week's visitors count each of the five that most visitors count, and the rest together.
 // --unmapped lists the pads the page could not name, those most visitors showed first, each with
 // how the page read it and the browsers it was on, and counts rows with unknown naming status.
+// --maps lists the maps players' checks made of the pads the page could not name, every one
+// unverified, the pads most visitors sent one of first, each map with how many sent it, in which
+// numbering, and on which browsers, as JSON a record's map can be written from.
 // --since=7 keeps every view to the latest so many UTC days, today among them. Visitors keep their
 // numbers, and one first seen before the window counts as returned; across all kept rows, one seen
 // on more than one UTC day counts as returned.
@@ -34,6 +37,7 @@ import {
   startOf,
   tally,
   trendOf,
+  mapsOf,
   unmappedOf,
   visitorsOf,
   type Group,
@@ -53,6 +57,8 @@ const COLUMNS = [
   'buttons',
   'axes',
   'named',
+  'map',
+  'numbering',
   'referrer',
   'ip',
   'browser',
@@ -64,9 +70,9 @@ const COLUMNS = [
 
 const SOURCES = { gamepad: 'Gamepad API', webhid: 'WebHID' };
 
-const VIEWS = ['--rows', '--csv', '--days', '--weeks', '--unmapped'] as const;
+const VIEWS = ['--rows', '--csv', '--days', '--weeks', '--unmapped', '--maps'] as const;
 const args = readArgs(
-  'just seen [count|all] [--rows | --csv | --unmapped | --days | --weeks] [--by=referrer|country|' +
+  'just seen [count|all] [--rows | --csv | --unmapped | --maps | --days | --weeks] [--by=referrer|country|' +
     'system|browser|controller|source] [--since=days] [--devices] [--local]',
   [...VIEWS, '--devices'],
   ['--since', '--by']
@@ -272,6 +278,35 @@ if (args.flags.has('--unmapped')) {
     })
   ];
   for (const line of table(cells, '  ')) console.log(line);
+  process.exit(0);
+}
+
+if (args.flags.has('--maps')) {
+  const maps = mapsOf(groups, controllers.kindOf);
+  if (maps.length === 0) {
+    console.log(`\nNo maps from players' checks${within}.`);
+    process.exit(0);
+  }
+  const shown = latest(maps, args.count ?? 20);
+  console.log(
+    `\n${shown.length === maps.length ? 'Every map' : `The ${shown.length} maps of the pads most ${many} sent one of, of the ${maps.length}`} ` +
+      "players' checks made, last sent in UTC. Each is a player's, unverified: a record takes one " +
+      'only marked "unverified": "players" (web/models/README.md).'
+  );
+  for (const found of shown) {
+    const label = controllers.labelOf(found.kind);
+    const pad =
+      /^[0-9a-f]{4}:[0-9a-f]{4}$/.test(found.kind) && found.kind !== label
+        ? `${label}  ${found.kind}`
+        : label;
+    const numbering = found.numbering
+      ? `${found.numbering} numbering`
+      : "the browser's own numbering";
+    console.log(
+      `\n${pad}\n  ${plural(found.count, one, many)}, ${plural(found.rows, 'row', 'rows')}, last ${time(found.last)}, ` +
+        `in ${numbering}, on ${found.where.map(([where, n]) => `${where} ${n}`).join(', ')}\n  ${found.map}`
+    );
+  }
   process.exit(0);
 }
 

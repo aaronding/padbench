@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { STANDARD_AXES, STANDARD_BUTTONS, type DeviceInfo } from '$lib/input/contract';
-import { nameControls } from '$lib/input/control-map';
+import { nameControls, type ControlMap } from '$lib/input/control-map';
 import { SDL_FIELD } from '$lib/input/sdl-mapping';
 import { decoderFor } from '$lib/input/hid/decoders';
 import { LAYOUTS } from '$lib/ui/pad/layouts';
@@ -447,9 +447,13 @@ function mapProblems(controls: NonNullable<Identity['controls']>): string[] {
   const buttons: readonly string[] = STANDARD_BUTTONS;
   const axes: readonly string[] = STANDARD_AXES;
   const triggers = ['left_trigger', 'right_trigger'];
-  for (const [numbering, { map, repeats = [], ranges = {}, ...rest }] of Object.entries(controls)) {
+  for (const [numbering, { map, repeats = [], ranges = {}, unverified, ...rest }] of Object.entries(
+    controls
+  )) {
     if (!(NUMBERINGS as readonly string[]).includes(numbering)) problems.push(`${numbering}?`);
     if (Object.keys(rest).length > 0) problems.push(`${Object.keys(rest)} in ${numbering}`);
+    // A map taken from what players' checks sent is marked so, and nothing else is.
+    if (![undefined, 'players'].includes(unverified)) problems.push(`unverified ${unverified}`);
     const used = new Set<string>();
     for (const [named, numbered = ''] of Object.entries(map)) {
       const button = /^button(0|[1-9][0-9]*)$/.test(numbered);
@@ -561,6 +565,13 @@ describe('web/models and models.json', () => {
         if (modes.size > 1) expect(entry.names, `${where}: ${entry.id} in each mode`).toBeTruthy();
       }
     }
+  });
+
+  it("marks a map taken from players' checks unverified, and nothing else", () => {
+    const map = { south: 'button1' } as const;
+    expect(mapProblems({ hid: { map, unverified: 'players' } })).toEqual([]);
+    const marked = { map, unverified: 'me' } as unknown as ControlMap;
+    expect(mapProblems({ hid: marked })).toEqual(['unverified me']);
   });
 
   it('holds an override file of known vendors, ids, layouts and families', () => {

@@ -4,6 +4,7 @@ import {
   controllersOf,
   devicesOf,
   isReturned,
+  mapsOf,
   networkOf,
   readingOf,
   referrerOf,
@@ -31,6 +32,8 @@ function seen(received: string, row: Partial<SeenRow> = {}): SeenRow {
     buttons: 17,
     axes: 4,
     named: 'source',
+    map: null,
+    numbering: null,
     referrer: null,
     ip: '108.53.8.143',
     browser: 'Chrome',
@@ -282,6 +285,15 @@ describe('readingOf', () => {
     assert.equal(readingOf(seen(at, { named: 'sdl' })), 'named by SDL_GameControllerDB');
     assert.equal(readingOf(seen(at, { named: 'later' })), 'named by later');
   });
+
+  it("says a row sent a player's map, which is unverified", () => {
+    const map = '{"map":{"south":"button1"}}';
+    const sent = { named: 'capture', map, numbering: 'hid' };
+    assert.equal(
+      readingOf(seen('2026-11-22T15:42:00.000Z', sent)),
+      "sent a player's map, unverified"
+    );
+  });
 });
 
 describe('tally', () => {
@@ -489,5 +501,52 @@ describe('unmappedOf', () => {
   it('gives none where the page named every pad', () => {
     const rows = [seen('2026-12-01T08:00:00.000Z')];
     assert.deepEqual(unmappedOf(visitorsOf(rows), controllersOf(rows).kindOf), []);
+  });
+});
+
+describe('mapsOf', () => {
+  const [one, other] = ['{"map":{"south":"button1"}}', '{"map":{"south":"button0"}}'];
+  const sense = { ids: '054c:0e46', name: 'PS VR2 Sense', named: 'capture', numbering: 'hid' };
+
+  it("lists each map players' checks made of a kind once, with how many visitors sent it", () => {
+    const rows = [
+      seen('2026-12-01T08:00:00.000Z'),
+      seen('2026-12-01T09:00:00.000Z', { ...sense, map: one }),
+      // The same visitor again, and another with the same map in another browser.
+      seen('2026-12-02T09:00:00.000Z', { ...sense, map: one }),
+      seen('2026-12-03T09:00:00.000Z', { ...sense, map: one, ip: '203.0.113.9', browser: 'Edge' }),
+      // A third with another map, and one in a browser whose numbering padbench does not know.
+      seen('2026-12-04T09:00:00.000Z', { ...sense, map: other, ip: '203.0.113.10' }),
+      seen('2026-12-05T09:00:00.000Z', {
+        ...sense,
+        map: other,
+        numbering: null,
+        ip: '203.0.113.11'
+      }),
+      // Another pad, which fewer visitors sent a map of.
+      seen('2026-12-06T09:00:00.000Z', { ids: '3537:1041', name: null, named: 'capture', map: one })
+    ];
+    assert.deepEqual(
+      mapsOf(visitorsOf(rows), controllersOf(rows).kindOf).map(
+        ({ kind, map, numbering, count, rows }) => [kind, map, numbering, count, rows]
+      ),
+      [
+        ['054c:0e46', one, 'hid', 2, 3],
+        ['054c:0e46', other, null, 1, 1],
+        ['054c:0e46', other, 'hid', 1, 1],
+        ['3537:1041', one, null, 1, 1]
+      ]
+    );
+    const [first] = mapsOf(visitorsOf(rows), controllersOf(rows).kindOf);
+    assert.equal(first.last, '2026-12-03T09:00:00.000Z');
+    assert.deepEqual(first.where, [
+      ['Chrome on Android', 1],
+      ['Edge on Android', 1]
+    ]);
+  });
+
+  it('gives none where no player sent a map', () => {
+    const rows = [seen('2026-12-01T08:00:00.000Z'), seen('2026-12-01T09:00:00.000Z', sense)];
+    assert.deepEqual(mapsOf(visitorsOf(rows), controllersOf(rows).kindOf), []);
   });
 });

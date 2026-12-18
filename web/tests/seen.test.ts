@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 // faked through the Gamepad API as its kind, its source and how the page read it, with the host of
 // the site that led to it, alone and once, and a headset the browser lists as a gamepad, which
 // gets no tab, marked as one. A pad the browser only numbers goes once what could name it has
-// loaded, as it is named then.
+// loaded, as it is named then, and the map a player's check makes of it once the check ends.
 // Served from anywhere else, as every other test serves it, it sends nothing, which the privacy
 // test holds it to.
 
@@ -184,6 +184,85 @@ test.describe('in Chrome on Linux', () => {
       .poll(() => sent.map(({ body }) => (body as { named: unknown }).named))
       .toEqual(['none']);
   });
+  // Where a player's check of every control maps it, the map goes too, as a capture's, in the
+  // browser's own numbering, which padbench does not know on Linux.
+  test("padbench.com sends the map a player's check makes of a pad nothing names", async ({
+    page,
+    baseURL
+  }) => {
+    const sent = await asPadbench(page, baseURL);
+    await page.addInitScript(() => {
+      const button = (down: boolean) => ({ pressed: down, touched: down, value: down ? 1 : 0 });
+      const pad = {
+        id: 'Some Pad (Vendor: 1234 Product: abcd)',
+        index: 0,
+        connected: true,
+        mapping: '',
+        timestamp: 1,
+        axes: Array.from({ length: 10 }, () => 0),
+        buttons: Array.from({ length: 20 }, () => button(false))
+      };
+      Object.defineProperty(Navigator.prototype, 'getGamepads', {
+        configurable: true,
+        value: () => [pad, null, null, null]
+      });
+      Object.assign(window, {
+        press(index: number, down: boolean) {
+          pad.buttons[index] = button(down);
+          pad.timestamp = performance.now();
+        }
+      });
+    });
+    const press = (index: number, down: boolean) =>
+      page.evaluate(
+        ([index, down]) =>
+          (window as unknown as { press(i: number, d: boolean): void }).press(index, down),
+        [index, down] as const
+      );
+    await page.goto('https://padbench.com/');
+    await expect
+      .poll(() => sent.map(({ body }) => (body as { named: unknown }).named))
+      .toEqual(['none']);
+
+    await page
+      .locator('[data-notice="unnamed"]')
+      .getByRole('button', { name: 'Name them by checking every control' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Check every control' });
+    await dialog.getByRole('button', { name: 'Start' }).click();
+    // Past the sticks, to the first control it asks to have pressed, which button 3 answers.
+    const asked = dialog.locator('[data-asked]');
+    let step = await asked.getAttribute('data-asked');
+    while (step?.startsWith('push_') || step?.startsWith('roll_')) {
+      await dialog.getByRole('button', { name: 'Skip' }).click();
+      await expect(asked).not.toHaveAttribute('data-asked', step);
+      step = await asked.getAttribute('data-asked');
+    }
+    await press(3, true);
+    await expect(asked).not.toHaveAttribute('data-asked', step!);
+    await press(3, false);
+    await dialog.getByRole('button', { name: 'Stop' }).click();
+    await expect(dialog.locator('[data-check-named]')).toBeVisible();
+    await expect
+      .poll(() => sent.map(({ body }) => body))
+      .toEqual([
+        expect.objectContaining({ named: 'none' }),
+        {
+          source: 'gamepad',
+          ids: '1234:abcd',
+          name: 'Some Pad',
+          xinput: false,
+          mapping: '',
+          buttons: 20,
+          axes: 10,
+          named: 'capture',
+          map: { map: { [step!]: 'button3' } },
+          numbering: null,
+          referrer: null
+        }
+      ]);
+  });
+
   // Help has no tester, so nothing loads there that would name the pad, and nothing is waited for.
   test('padbench.com sends a pad nothing names from Help, where no tester loads what could name it', async ({
     page,

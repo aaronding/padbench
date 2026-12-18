@@ -9,7 +9,8 @@
 // padbench.com.
 
 import { deviceKey, type DeviceInfo } from './contract';
-import { hasNumbered } from './control-map';
+import { hasNumbered, type ControlMap } from './control-map';
+import type { Numbering } from '$lib/model/models';
 
 /** The only origin whose pages send it. */
 export const SEEN_ORIGIN = 'https://padbench.com';
@@ -53,7 +54,19 @@ export interface Seen {
   axes: number;
   /** What named its controls as it was sent (see `reporter`). */
   named: Named;
+  /** The map a player's check of every control, or guided capture, made of it, where this says
+   * one did, with `named` a capture: which numbered button or axis each control is, and which
+   * numbered controls only repeat another, but no range, which neither makes. A player's map, which
+   * nothing has checked: padbench.com keeps it as unverified. */
+  map?: Pick<ControlMap, 'map' | 'repeats'>;
+  /** Whose numbering the map is in: padbench's own for a HID pad, `hid`, which Chrome and Edge give
+   * on Windows and macOS, Firefox's on the Mac, or null for the browser's own, which padbench does
+   * not know. */
+  numbering?: Numbering | null;
 }
+
+/** The map a player's check or capture made of a pad, as it is sent (see `reporter`). */
+export type Made = Required<Pick<Seen, 'map' | 'numbering'>>;
 
 /** What is posted: a kind of controller, and the site that led to padbench, by its host, as
  * cn.bing.com, or null where the browser named none. */
@@ -120,9 +133,11 @@ export function seenOf(info: DeviceInfo, declared: Declared = info): Seen | unde
  * device set aside as no controller (ui/others.svelte.ts). `settled` says whether everything that
  * could name a pad's numbered controls has loaded, so one nothing names yet is not held back, and
  * `declared` is a reading's pad as its source declared it, where a map has named its controls
- * since (see `seenOf`). `flush` sends what is held back as it stands. */
+ * since (see `seenOf`). `made` is the map a player's check or capture made of the pad, which goes
+ * as a capture named it, once for each different map of each kind in a page load, whatever was sent
+ * of the pad before (input/seen-maps.ts). `flush` sends what is held back as it stands. */
 export interface Reporter {
-  (of: DeviceInfo | Seen, settled?: boolean, declared?: Declared): void;
+  (of: DeviceInfo | Seen, settled?: boolean, declared?: Declared, made?: Made): void;
   flush(): void;
 }
 
@@ -164,11 +179,13 @@ export function reporter(
       if (count < ATTEMPTS) sent.delete(kind);
     });
   };
-  const report = (of: DeviceInfo | Seen, settled = true, declared?: Declared) => {
-    const seen = 'id' in of ? seenOf(of, declared) : of;
-    if (!seen) return;
-    const { source, ids, name, xinput } = seen;
-    const kind = JSON.stringify({ source, ids, name, xinput });
+  const report = (of: DeviceInfo | Seen, settled = true, declared?: Declared, made?: Made) => {
+    const read = 'id' in of ? seenOf(of, declared) : of;
+    if (!read) return;
+    // A map a player's check or capture made goes as a capture named the pad, a kind of its own.
+    const seen: Seen = made ? { ...read, named: 'capture', ...made } : read;
+    const { source, ids, name, xinput, map, numbering } = seen;
+    const kind = JSON.stringify({ source, ids, name, xinput, map, numbering });
     if (sent.has(kind) || (failed.get(kind)?.next ?? 0) > now()) return;
     if (seen.named === 'none' && !settled) held.set(kind, seen);
     else go(kind, seen);

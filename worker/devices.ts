@@ -1,7 +1,7 @@
 // What `just seen` makes of the controllers seen (docs/plan.md, Privacy): the rows grouped into the
 // visitors (or with --devices, the devices) that sent them, how many count each system, browser,
-// country, referrer, controller and source, what each day or week saw, and the pads the page could
-// not name. A visitor is told from another by the network its address is in, an IPv4 address or an
+// country, referrer, controller and source, what each day or week saw, the pads the page could
+// not name, and the maps players' checks made of them, which are unverified. A visitor is told from another by the network its address is in, an IPv4 address or an
 // IPv6 /64, so one person reloading the page, coming back, or trying another browser is one
 // visitor, and so are the addresses an IPv6 home's device moves between. A device also splits by
 // browser and system. People behind one IPv4 address count as one visitor, and someone whose relay
@@ -19,6 +19,10 @@ export type SeenRow = {
   buttons: number | null;
   axes: number | null;
   named: string | null;
+  /** The map a player's check made, as JSON, where the row sends one, and whose numbering it is
+   * in, `hid` or `firefox-mac`, or null for the browser's own; both null in every other row. */
+  map: string | null;
+  numbering: string | null;
   /** The host of the site that led to padbench, empty where the browser named none, and null in
    * rows kept before it was sent. */
   referrer: string | null;
@@ -168,6 +172,8 @@ export function readingOf(row: SeenRow): string | undefined {
   }
   // What the page set aside as no controller, and shows no tab for.
   if (row.named === 'headset') return 'a headset';
+  // A player's map, which nothing has checked.
+  if (row.map !== null) return "sent a player's map, unverified";
   return `named by ${NAMED_BY[row.named] ?? row.named}`;
 }
 
@@ -323,4 +329,71 @@ export function unmappedOf(groups: readonly Group[], kindOf: (row: SeenRow) => s
       };
     })
     .sort((a, b) => b.count - a.count || b.last.localeCompare(a.last));
+}
+
+/** One map players' checks made of a kind of pad, in one numbering: how many visitors (or devices)
+ * and rows sent it, when it last was, and how many count each browser and system it came from. */
+export type PlayersMap = {
+  kind: string;
+  map: string;
+  numbering: string | null;
+  count: number;
+  rows: number;
+  last: string;
+  where: [string, number][];
+};
+
+/**
+ * The maps players' checks made, each different one of a kind of pad, in its numbering, once: the
+ * kinds most visitors (or devices) sent a map of first, and of a kind, the map most sent first, then
+ * the latest. Every one is a player's, and unverified: one wrong press makes a wrong map, so maps
+ * that agree, from more than one visitor, say more than one alone. A row the purge kept past its
+ * 90 days has no address left, so it is a group of its own.
+ */
+export function mapsOf(groups: readonly Group[], kindOf: (row: SeenRow) => string): PlayersMap[] {
+  const found = new Map<string, { kind: string; map: string; numbering: string | null }>();
+  for (const row of groups.flatMap((group) => group.rows)) {
+    if (row.map === null) continue;
+    const kind = kindOf(row);
+    found.set(JSON.stringify([kind, row.numbering, row.map]), {
+      kind,
+      map: row.map,
+      numbering: row.numbering
+    });
+  }
+  const maps = [...found.values()].map(({ kind, map, numbering }) => {
+    const same = (row: SeenRow) =>
+      row.map === map && row.numbering === numbering && kindOf(row) === kind;
+    const sent = groups.map((group) => group.rows.filter(same)).filter((rows) => rows.length > 0);
+    const rows = sent.flat();
+    const on = new Map<string, number>();
+    for (const its of sent) {
+      for (const where of new Set(
+        its.map((row) => `${row.browser ?? '?'} on ${row.system ?? '?'}`)
+      ))
+        on.set(where, (on.get(where) ?? 0) + 1);
+    }
+    return {
+      kind,
+      map,
+      numbering,
+      count: sent.length,
+      rows: rows.length,
+      last: rows
+        .map((row) => row.received)
+        .sort()
+        .at(-1)!,
+      where: [...on].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    };
+  });
+  const visitorsOfKind = new Map<string, number>();
+  for (const { kind, count } of maps)
+    visitorsOfKind.set(kind, (visitorsOfKind.get(kind) ?? 0) + count);
+  return maps.sort(
+    (a, b) =>
+      visitorsOfKind.get(b.kind)! - visitorsOfKind.get(a.kind)! ||
+      a.kind.localeCompare(b.kind) ||
+      b.count - a.count ||
+      b.last.localeCompare(a.last)
+  );
 }

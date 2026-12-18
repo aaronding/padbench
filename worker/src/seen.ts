@@ -5,16 +5,21 @@
 // system its user agent names, which come with the request as they do with any, the country and
 // the city Cloudflare places the address in, and the network it says the address belongs to: the
 // page sends nothing more for them. With each the page also sends the site whose link brought the
-// visitor to padbench, by its host alone, so the developer learns where they come from. Plain TypeScript on the standard Request and Response, as
-// feedback.ts is: what it needs from the platform comes in as `Services`.
+// visitor to padbench, by its host alone, so the developer learns where they come from. Once a
+// player's check of every control maps a pad padbench could only number, the page sends the map it
+// made too, unasked, so the developer learns which numbered control is which without waiting for
+// the player to send it: a player's map, unverified, which a record takes only marked so. Plain
+// TypeScript on the standard Request and Response, as feedback.ts is: what it needs from the
+// platform comes in as `Services`.
 
 import { answer, isJson, objectOf, readUpTo } from './http.ts';
 
-/** The most each part may hold: far more than one pad's body, a name as long as a USB product
- * string can be, a mapping as long as the Gamepad API's longest, `xr-standard`, and more buttons or
- * axes than a HID report could carry. The page cuts a name and a mapping to these before it sends
- * them. */
-export const LIMITS = { body: 1024, name: 128, mapping: 16, controls: 1000 };
+/** The most each part may hold: far more than one pad's body, a map of every control included, a
+ * name as long as a USB product string can be, a mapping as long as the Gamepad API's longest,
+ * `xr-standard`, more buttons or axes than a HID report could carry, and more entries in a map, and
+ * in the numbered controls it leaves out as repeats, than a pad has controls. The page cuts a name
+ * and a mapping to these before it sends them. */
+export const LIMITS = { body: 2048, name: 128, mapping: 16, controls: 1000, entries: 64 };
 
 /** How long a row is kept before the daily purge deletes it, or strips it of its sender. */
 export const KEPT_DAYS = 90;
@@ -39,6 +44,21 @@ const NAMED = [
 
 /** A vendor and a product id, as 054c:0ce6. */
 const IDS = /^[0-9a-f]{4}:[0-9a-f]{4}$/;
+
+/** A control a map names, as web/src/lib/input/contract.ts writes its ids, as `right_shoulder`. */
+const CONTROL = /^[a-z][a-z0-9_]{0,31}$/;
+
+/** What a map names a control from: a numbered button, or a numbered axis, with `~` for one that
+ * runs the other way, or `+` or `-` for its upper or lower half (web/src/lib/input/control-map.ts). */
+const NUMBERED = /^(?:button(?:0|[1-9][0-9]{0,2})|axis(?:0|[1-9][0-9]{0,2})[~+-]?)$/;
+
+/** A numbered control a map leaves out as a repeat of a named one. */
+const REPEAT = /^(?:button|axis)(?:0|[1-9][0-9]{0,2})$/;
+
+/** Whose numbering a map is in: `hid`, padbench's own for a HID pad, which Chrome and Edge give on
+ * Windows and macOS, and `firefox-mac`, Firefox's on the Mac; null for the browser's own, which
+ * padbench does not know. */
+const NUMBERINGS = ['hid', 'firefox-mac'] as const;
 
 /** The host of the site a link to padbench was followed from, as bing.com, or the package of the
  * Android app it was followed in. */
@@ -102,6 +122,13 @@ export type Seen = {
    * `headset` for a device it set aside as no controller; null from a page from before it was
    * sent. */
   named: (typeof NAMED)[number] | null;
+  /** The map a player's check of every control made, where this row sends one: as JSON, its
+   * entries in order, as `{"map":{"east":"button2","south":"button1"},"repeats":["button7"]}`, and
+   * only where a capture named the pad's controls. A player's map is unverified. */
+  map: string | null;
+  /** Whose numbering the map is in, `hid` or `firefox-mac`, or null for the browser's own, and for
+   * a row with no map. */
+  numbering: (typeof NUMBERINGS)[number] | null;
   /** The host of the site whose link brought the visitor to padbench, as bing.com; empty where the
    * page says the browser named none, as for an address typed or a link whose site withholds it;
    * null from a page from before it was sent. */
@@ -192,18 +219,18 @@ export function senderOf(cf: Cf | undefined): Pick<Seen, 'country' | 'city' | 'n
 
 /** What the daily purge does, each with the time `purgeBefore` gives: it deletes the rows that
  * arrived before then, but those of a pad the page could only number, which padbench has yet to
- * learn to name. Those it keeps for good, as the kind of pad alone, with its source, how the page
- * read it and the browser and system that read it so, which the same pad's layout differs by; it
- * strips them of what says anything of the sender, the address, where Cloudflare placed it, its
- * network and the site that led there. A headset goes with the rest, whether the page marked it
- * one, as it does now for a device it sets aside (`isController` in web/src/lib/input/gamepad.ts),
- * or the page of the time took it for a pad it could only number, no standard layout, no axes and
- * seven buttons. */
+ * learn to name, and those with the map a player's check made of one, which says how. Those it
+ * keeps for good, as the kind of pad alone, with its source, how the page read it, the map, and
+ * the browser and system that read it so, which the same pad's layout differs by; it strips them of
+ * what says anything of the sender, the address, where Cloudflare placed it, its network and the
+ * site that led there. A headset goes with the rest, whether the page marked it one, as it does now
+ * for a device it sets aside (`isController` in web/src/lib/input/gamepad.ts), or the page of the
+ * time took it for a pad it could only number, no standard layout, no axes and seven buttons. */
 export const PURGE: readonly string[] = [
-  'DELETE FROM seen WHERE received < ?' +
+  'DELETE FROM seen WHERE received < ? AND map IS NULL' +
     " AND (named IS NOT 'none' OR (axes = 0 AND buttons = 7 AND mapping IS NOT 'standard'))",
   'UPDATE seen SET referrer = NULL, ip = NULL, country = NULL, city = NULL, network = NULL' +
-    " WHERE received < ? AND named = 'none'" +
+    " WHERE received < ? AND (named = 'none' OR map IS NOT NULL)" +
     ' AND COALESCE(referrer, ip, country, city, network) IS NOT NULL'
 ];
 
@@ -214,17 +241,28 @@ export function purgeBefore(now: Date): string {
 
 type Sent = Pick<
   Seen,
-  'source' | 'ids' | 'name' | 'xinput' | 'mapping' | 'buttons' | 'axes' | 'named' | 'referrer'
+  | 'source'
+  | 'ids'
+  | 'name'
+  | 'xinput'
+  | 'mapping'
+  | 'buttons'
+  | 'axes'
+  | 'named'
+  | 'map'
+  | 'numbering'
+  | 'referrer'
 >;
 
 /** What the page sent, or undefined for what it never sends. How the page read the pad may be
  * missing as a whole, from a page loaded before it was sent, and is then null, but not in part;
  * the site that led to padbench may be missing too, and is then null, and where the page says there
- * was none it is kept empty. */
+ * was none it is kept empty. A map comes only with what a capture named, with its numbering. */
 function parse(text: string): Sent | undefined {
   const value = objectOf(text);
   if (!value) return undefined;
   const { source, ids, name, xinput, mapping, buttons, axes, named, referrer } = value;
+  const { map, numbering } = value;
   const known = SOURCES.find((kind) => kind === source);
   if (known === undefined) return undefined;
   if (ids !== null && (typeof ids !== 'string' || !IDS.test(ids))) return undefined;
@@ -242,9 +280,13 @@ function parse(text: string): Sent | undefined {
     buttons: null,
     axes: null,
     named: null,
+    map: null,
+    numbering: null,
     referrer: referrer === undefined ? null : (referrer ?? '')
   };
-  if ([mapping, buttons, axes, named].every((part) => part === undefined)) return sent;
+  if ([mapping, buttons, axes, named].every((part) => part === undefined)) {
+    return map === undefined && numbering === undefined ? sent : undefined;
+  }
   if (mapping !== null && (typeof mapping !== 'string' || mapping.length > LIMITS.mapping))
     return undefined;
   const count = (n: unknown): n is number =>
@@ -253,5 +295,30 @@ function parse(text: string): Sent | undefined {
   const how = NAMED.find((kind) => kind === named);
   if (how === undefined) return undefined;
   const plain = mapping?.replace(UNPRINTABLE, '');
-  return { ...sent, mapping: plain ?? null, buttons, axes, named: how };
+  const read = { ...sent, mapping: plain ?? null, buttons, axes, named: how };
+  if (map === undefined && numbering === undefined) return read;
+  const whose = numbering === null ? null : NUMBERINGS.find((kind) => kind === numbering);
+  const kept = mapOf(map);
+  if (how !== 'capture' || whose === undefined || kept === undefined) return undefined;
+  return { ...read, map: kept, numbering: whose };
+}
+
+/** A map as the page sends one, `{ map, repeats }`, as JSON with its entries in order, so two that
+ * say the same read the same; or undefined for anything else: a control or a numbered control not
+ * written as the page writes them, a map naming none, or more entries than a pad has. */
+function mapOf(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const { map, repeats, ...rest } = value as Record<string, unknown>;
+  if (Object.keys(rest).length > 0) return undefined;
+  if (typeof map !== 'object' || map === null || Array.isArray(map)) return undefined;
+  const entries = Object.entries(map);
+  if (entries.length === 0 || entries.length > LIMITS.entries) return undefined;
+  if (!entries.every(([control, from]) => CONTROL.test(control) && typeof from === 'string'))
+    return undefined;
+  if (!entries.every(([, from]) => NUMBERED.test(from as string))) return undefined;
+  const sorted = Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : 1)));
+  if (repeats === undefined) return JSON.stringify({ map: sorted });
+  if (!Array.isArray(repeats) || repeats.length > LIMITS.entries) return undefined;
+  if (!repeats.every((id) => typeof id === 'string' && REPEAT.test(id))) return undefined;
+  return JSON.stringify({ map: sorted, repeats: [...new Set(repeats as string[])].sort() });
 }

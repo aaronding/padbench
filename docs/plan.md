@@ -437,7 +437,7 @@ The commands, run from the repository root:
 | `just worker-format` / `just worker-check` / `just worker-test` | The Worker's Prettier / its type check (`tsc`), format check and lint / its tests, on Node's own runner |
 | `just worker-dev` | The built site with the Worker's endpoints at http://localhost:8787, through `wrangler dev`, with a D1 database of its own on the machine |
 | `just feedback` | The latest feedback in padbench.com's D1, newest first: 10, as many as given, or `all`; `--local` reads `just worker-dev`'s database. Where wrangler is not signed in to the Cloudflare account, it runs `wrangler login`, which opens the browser, and asks again once, unless `CLOUDFLARE_API_TOKEN` is set, which a login would not mend |
-| `just seen` | For now, what padbench.com has seen, by visitor (see Privacy): how many rows since when, from how many visitors (new and returned), across how many devices and in how many countries; how many visitors each system, browser, country, referrer, controller and source counts; then the latest visitors, newest first, each marked new or returned, with its browsers and systems, city, country, network, address, referrer and controllers: 20, as many as given, or `all`. `--devices` groups by address, browser and system instead, in any view; `--rows` lists the latest rows instead, and `--csv` writes them to `dist/seen.csv`, every one unless a number is given, oldest first, each with its visitor's (or device's) number; `--days` shows the trend instead, how many visitors each UTC day saw, how many of them new and how many returned, and how many devices and rows, oldest first, every day unless a number gives the latest so many, and `--weeks` the same by week, each named by its Monday; with either, `--by=referrer`, or `country`, `system`, `browser`, `controller` or `source`, shows how many of each day's or week's visitors count each of the five that most visitors count, and the rest together; `--unmapped` lists the pads the page could not name, those most visitors showed first, 20, as many as given, or `all`, each with the browsers it was on and how the page read it, which is what to map next; `--since=7` keeps any of these to the latest 7 UTC days, today among them, visitors keeping their numbers; `--local` and signing in as `just feedback` |
+| `just seen` | For now, what padbench.com has seen, by visitor (see Privacy): how many rows since when, from how many visitors (new and returned), across how many devices and in how many countries; how many visitors each system, browser, country, referrer, controller and source counts; then the latest visitors, newest first, each marked new or returned, with its browsers and systems, city, country, network, address, referrer and controllers: 20, as many as given, or `all`. `--devices` groups by address, browser and system instead, in any view; `--rows` lists the latest rows instead, and `--csv` writes them to `dist/seen.csv`, every one unless a number is given, oldest first, each with its visitor's (or device's) number; `--days` shows the trend instead, how many visitors each UTC day saw, how many of them new and how many returned, and how many devices and rows, oldest first, every day unless a number gives the latest so many, and `--weeks` the same by week, each named by its Monday; with either, `--by=referrer`, or `country`, `system`, `browser`, `controller` or `source`, shows how many of each day's or week's visitors count each of the five that most visitors count, and the rest together; `--unmapped` lists the pads the page could not name, those most visitors showed first, 20, as many as given, or `all`, each with the browsers it was on and how the page read it, which is what to map next; `--maps` lists the maps players' checks made of them, every one a player's and unverified, each different map of a pad once, with how many visitors sent it, in which numbering and on which browsers, as JSON a record's map is written from, the pads most visitors sent a map of first; `--since=7` keeps any of these to the latest 7 UTC days, today among them, visitors keeping their numbers; `--local` and signing in as `just feedback` |
 | `just forget` | For now, deletes every controller seen from one IP address, as `just forget 203.0.113.7`, which is how the developer's own testing is taken out of what `just seen` counts: it prints how many rows the address holds, from when to when, and the places and browsers they name, asks, deletes them, and checks none are left. `--yes` does not ask; `--local` and signing in as `just feedback`. Feedback keeps no address, so none of it can be chosen this way |
 | `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust, and before each release of the website |
@@ -1097,7 +1097,8 @@ its number. Maps come from four places, the first that has one for the pad namin
 
 1. **The pad's record,** for the mode recognition finds, under its numbering (`hid`, the generic
    decoder's, the same in WebHID and the engine), taken from a guided capture or the maker's
-   source, and checked by every capture of the pad in `shared/fixtures/hid/`. A multi-mode
+   source, or from the maps players' checks sent padbench.com, marked so (item 3), and checked by
+   every capture of the pad in `shared/fixtures/hid/`. A multi-mode
    board's modes that share ids take one each, told apart by name, as GP2040-CE's Generic HID
    and PS3 modes are. A mode's map, made under one of its ids, also names a pad at the record's
    other ids in that mode and over that connection that have none, and at ids the record lacks
@@ -1140,7 +1141,13 @@ its number. Maps come from four places, the first that has one for the pad namin
    pad's details). A stick a map names one axis of, as a check stopped after the stick's first
    step maps, is no stick: it is left out of what is kept, and of what was kept before, and a map
    naming nothing else is not kept. So a half stick never names the pad, nor keeps the maps and the
-   guess below from naming it, and a later check asks for the stick again.
+   guess below from naming it, and a later check asks for the stick again. On padbench.com, for
+   now, each map a capture or a check keeps goes to padbench.com too, as it names the pad (see
+   Privacy), so the developer has it whether or not the person sends it, and `just seen --maps`
+   lists them. A player's map is unverified, since one wrong press makes a wrong map: a record
+   takes one only where maps from more than one visitor agree, and only marked `unverified`, until
+   a capture of the pad checks it and the mark goes; while it names a pad, Copy details and
+   Feedback's details say its names are an unverified map from players' checks.
 4. **SDL_GameControllerDB's Windows mapping** for the pad's ids, where every one there agrees and
    the ids are not copied, converted from the DirectInput numbering SDL gives (buttons in order
    of their usages, axes counted among those the pad has) where that leaves no doubt: buttons
@@ -4344,8 +4351,9 @@ editor's status bar is.
 
 A friend with a pad or a browser the developer has not got can check it from afar: padbench gathers
 what it read of the pad, and the Controller tab asks the friend to send it to contact@padbench.com,
-by email or a messenger, as they would a photo. padbench sends nothing itself; the clipboard and the
-system's share sheet are the friend's own. It is built on Recordings: the same recorder records the
+by email or a messenger, as they would a photo. padbench sends nothing of it itself, but on
+padbench.com, for now, the map a check makes of a pad whose controls are only numbered (below);
+the clipboard and the system's share sheet are the friend's own. It is built on Recordings: the same recorder records the
 pad, the same file holds it, and the same Open recording plays it back; what it adds is the guide,
 the sharing, and the pad's details in the file.
 
@@ -4394,7 +4402,10 @@ the sharing, and the pad's details in the file.
   with numbered controls after it maps only what is still unnamed, and adds what it maps to the
   map before. A pad named by a guess is mapped as one nothing names, the guide saying it only
   guessed: Start sets the guess aside, so every control the drawing shows is asked for, and the
-  map, once it names anything, names the pad in the guess's place (see Model matching).
+  map, once it names anything, names the pad in the guess's place (see Model matching). On
+  padbench.com, for now, the map goes to padbench.com as it names the pad, the whole of it, an
+  earlier check's added, so the developer has it though the friend sends nothing (see Privacy); it
+  is a player's map, unverified, which a record takes only marked so (see Model matching).
 - **Sending the file:** at its end the guide says how the check went, and offers Share, which opens
   the system's share sheet with the recording, where the browser shares files, Save the recording,
   which saves it on the device to attach by hand, and Copy details. The Controller tab keeps what
@@ -6097,7 +6108,10 @@ tester never asks for it.
   Performance), nor a game's files, the same for every visitor, which it loads as the game first
   opens, nor Help's pages and articles, the same for every visitor too (see Help center). A
   recording, like a guided capture, is a file saved on the device only when asked, and opening one
-  reads it in the page: neither sends anything (see Recordings). The microphone, which Chrome asks
+  reads it in the page: neither sends anything (see Recordings), but on padbench.com, for now, the
+  map a guided capture or a check of every control makes of which numbered control is which, which
+  goes with the count (below), as the capture's and the check's opening words say there, where
+  elsewhere they say nothing is sent. The microphone, which Chrome asks
   for before it names a DualSense's audio output, is asked for only when the player asks the motor
   test for the pad's frequencies, after the card says why: padbench opens it for a moment to learn
   the devices' names, closes it at once, and records nothing (see The DualSense's haptics).
@@ -6128,7 +6142,17 @@ tester never asks for it.
   gives a pad the
   standard layout or a decoder reads it, the map that did, its record, its ids, a capture kept in
   that browser, SDL_GameControllerDB's mapping or a guess, or none, where the page could only number
-  them. A pad nothing names is held back while the tester's screen loads what could name it, the
+  them. Once a player's check of every control, or a guided capture, maps a pad (see Sending a
+  pad's details), the page posts the map it keeps too, as it names the pad, beside the same kind,
+  source and counts, as a capture named it: which numbered button or axis each control is, and
+  which numbered controls only repeat another, and whose numbering it is in, padbench's own for a
+  HID pad, `hid`, as WebHID and Chrome and Edge on Windows and macOS number one, Firefox's on the
+  Mac, `firefox-mac`, or the browser's own, which padbench does not know; once for each different
+  map of each kind in a page load, whatever was sent of the pad before, through the page's own
+  reporter, which only the check and the capture call, as later parts, so the first paint carries
+  none of it (`web/src/lib/input/seen-maps.ts`). The Worker takes a map
+  only as the page writes one, and keeps it, with its entries in order, beside the row, as a
+  player's map, unverified. A pad nothing names is held back while the tester's screen loads what could name it, the
   models and the tester's later parts, which come after the page and so after a pad that was there
   already: it is sent as the map names it once one does, as numbered once both are in, or have
   failed to load, and none did, which a guess may still name later, after it was sent, and as it
@@ -6155,9 +6179,10 @@ tester never asks for it.
   in, as CA and Toronto, and the network it says the address belongs to, by its owner's name, as
   Mozilla Corporation, all from its own properties of the request, with no lookup elsewhere; then
   its daily purge deletes it after 90 days, but a pad the page could only number, which padbench has
-  yet to learn to name and may not see again: that row is kept for good as the kind of pad alone,
-  with its source, how the page read it, when, and the browser and the system that read it so, since
-  the same pad's layout differs by them, and the purge strips it of everything of the sender, the
+  yet to learn to name and may not see again, and the map a player's check made of one, which says
+  how: that row is kept for good as the kind of pad alone, with its source, how the page read it,
+  its map, when, and the browser and the system that read it so, since the same pad's layout
+  differs by them, and the purge strips it of everything of the sender, the
   address, the country, the city, the network and the site that led there (`PURGE` in
   `worker/src/seen.ts`, which a test runs against the migrations' table in SQLite), and deletes with
   the rest a headset the page of the time took for such a pad, by the rule the source now sets one
@@ -6191,7 +6216,10 @@ tester never asks for it.
   and its rows, or its visitors by referrer, country, system, browser, controller or source, a
   visitor back after the 90 days its rows are kept counting as new; or it lists the pads the page
   could only number or guessed at, by kind, with how many visitors showed each so, a row the purge
-  kept without its sender being a visitor of its own. This view also counts rows whose naming status
+  kept without its sender being a visitor of its own; or it lists the maps players' checks made of
+  them, each different one of a pad once, with how many visitors sent it, its numbering and the
+  browsers it came from, every one marked a player's and unverified, so maps that agree, from more
+  than one visitor, stand out. This view also counts rows whose naming status
   is unknown. Any view can be limited to the latest days asked for, or switched to devices with
   `--devices`. Only padbench.com's own pages send it,
   and the Worker refuses any other origin's: the app, `just dev`, a preview and the tests
@@ -6200,8 +6228,9 @@ tester never asks for it.
   as its kind, its source and how the page read it, with the host of the site that led there, alone,
   and that a Chinese browser taken to `/zh-Hans` still sends that site. The website's Privacy says,
   in a line of its own, that padbench.com records each controller's type and source, and the site
-  whose link brought the visitor, by its domain alone, for testing, and deletes them after 90 days,
-  but the type of a controller whose controls padbench could not name, kept with nothing about who
+  whose link brought the visitor, by its domain alone, for testing, and the map Check every control
+  works out of which button is which, and deletes them after 90 days, but the type of a controller
+  whose controls padbench could not name and the maps checks made of it, kept with nothing about who
   connected it, its type covering its layout, its counts and what named it, and in its line on
   Cloudflare, that padbench stores the IP address only with these; it does not name the browser, the
   system, the country, the city or the network. Once the question is answered, the page's code, the
@@ -7067,6 +7096,14 @@ and checked once one is on hand.
       among the debugging details. Tested end to end with faked pads, a standard one and one with
       no standard layout, the file opened again through Open recording, its details shown and its
       pad named.
+- [x] **Players' maps sent to padbench.com** (see Privacy): on padbench.com, the map a check of
+      every control or a guided capture makes of a pad, with its numbering, sent as it names the
+      pad; the Worker's `map` and `numbering` columns, the map checked as the page writes one and
+      kept for good without its sender, as a pad the page could only number is; `just seen --maps`
+      listing each map, a player's and unverified; and a record's `unverified` mark for a map
+      taken from them, which Copy details and Feedback's details then say. Checked by unit tests
+      of the page's reporter, the Worker's endpoint, its purge and `just seen`, and end to end with
+      a faked pad served as padbench.com.
 - [ ] **Stick calibration** (see Stick calibration): Calibrate in the PlayStation stage's pad
       tools, its dialog, the check, Centre and Range, Before and After, Undo and Save, through
       WebHID and the engine's `calibrate`, both tested against
