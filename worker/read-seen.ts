@@ -39,7 +39,7 @@ import {
   type Group,
   type SeenRow
 } from './devices.ts';
-import { csv, newestRows, readArgs, type Count } from './read.ts';
+import { csv, newestRows, query, readArgs, type Count } from './read.ts';
 
 /** What is kept of each controller seen, in the order the CSV's columns give it, before its
  * visitor's or device's number. Each of `ip` on is null in rows kept before it was. */
@@ -161,6 +161,36 @@ console.log(
     (countries > 0 ? ` in ${plural(countries, 'country', 'countries')}` : '') +
     '.'
 );
+
+if (every === undefined && !args.flags.has('--rows')) {
+  const hasChecks =
+    query<{ name: string }>(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'checks'",
+      args.local
+    ).length > 0;
+  if (hasChecks) {
+    const filter = from === undefined ? '' : ` WHERE received >= '${from}'`;
+    const [reported] = query<{ checks: number; maps: number; lastMap: string | null }>(
+      'SELECT count(*) AS checks, count(map) AS maps, ' +
+        `max(CASE WHEN map IS NOT NULL THEN received END) AS lastMap FROM checks${filter}`,
+      args.local
+    );
+    if (reported.maps > 0) {
+      console.log(
+        `Checks${within}: ${plural(reported.checks, 'check', 'checks')}, ` +
+          `${plural(reported.maps, 'map', 'maps')} (latest map ${time(reported.lastMap!)} UTC)` +
+          ' — run `just checks --maps`.'
+      );
+    } else if (reported.checks > 0) {
+      console.log(
+        `Checks${within}: ${plural(reported.checks, 'check', 'checks')}, ` +
+          'no maps yet — run `just checks`.'
+      );
+    } else {
+      console.log(`Checks${within}: none.`);
+    }
+  }
+}
 
 const itself = (value: string) => value;
 /** What a trend can be split by, each of SPLITS: what a row counts its group for, and what to call that. */
