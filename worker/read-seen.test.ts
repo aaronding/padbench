@@ -207,6 +207,17 @@ describe('the database readers', () => {
     );
     assert.match(mapsOut, /\{"map":\{"south":"button1"\}\}/);
 
+    const seenWithChecks = run('seen', '1');
+    assert.match(
+      seenWithChecks,
+      /Checks: 2 checks, 1 map \(latest map .+ UTC\) — run `just checks --maps`\./
+    );
+    const seenUnmapped = run('seen', '--unmapped');
+    assert.match(
+      seenUnmapped,
+      /Checks: 2 checks, 1 map \(latest map .+ UTC\) — run `just checks --maps`\./
+    );
+
     const forgot = execFileSync(
       process.execPath,
       ['forget-seen.ts', '198.51.100.10', '--yes', '--local'],
@@ -214,6 +225,14 @@ describe('the database readers', () => {
     );
     assert.match(forgot, /1 check from 198\.51\.100\.10/);
     assert.match(forgot, /Deleted 1 check\. 1 check left in all\./);
+
+    const forgotMap = execFileSync(
+      process.execPath,
+      ['forget-seen.ts', '198.51.100.11', '--yes', '--local'],
+      { cwd: worker, encoding: 'utf8' }
+    );
+    assert.match(forgotMap, /Deleted 1 check\. 0 checks left in all\./);
+    assert.match(run('seen', '1'), /Checks: none\./);
   });
 });
 
