@@ -50,8 +50,8 @@ export const PINS = {
     }
   },
   gcdb: {
-    commit: '94c48e92e0c969b438263bc4a7c74ba2ee2103da',
-    sha256: 'ade9fc954c4adc91a37eb56fc9a4caa417d07a7c1cd7533af83d664da79c91c8'
+    commit: '3fcd764d7663159540146fc2840e044938581c1e',
+    sha256: '701c4f7ecb5d00a5cb40129aeb225601a1028868e94fa69c6d06d58b5ead322a'
   },
   // usb.ids as the usbids/usbids repository mirrors it; its version is the file's own.
   usbids: {
