@@ -438,7 +438,8 @@ The commands, run from the repository root:
 | `just worker-dev` | The built site with the Worker's endpoints at http://localhost:8787, through `wrangler dev`, with a D1 database of its own on the machine |
 | `just feedback` | The latest feedback in padbench.com's D1, newest first: 10, as many as given, or `all`; `--local` reads `just worker-dev`'s database. Where wrangler is not signed in to the Cloudflare account, it runs `wrangler login`, which opens the browser, and asks again once, unless `CLOUDFLARE_API_TOKEN` is set, which a login would not mend |
 | `just seen` | For now, what padbench.com has seen, by visitor (see Privacy): how many rows since when, from how many visitors (new and returned), across how many devices and in how many countries; how many visitors each system, browser, country, referrer, controller and source counts; then the latest visitors, newest first, each marked new or returned, with its browsers and systems, city, country, network, address, referrer and controllers: 20, as many as given, or `all`. `--devices` groups by address, browser and system instead, in any view; `--rows` lists the latest rows instead, and `--csv` writes them to `dist/seen.csv`, every one unless a number is given, oldest first, each with its visitor's (or device's) number; `--days` shows the trend instead, how many visitors each UTC day saw, how many of them new and how many returned, and how many devices and rows, oldest first, every day unless a number gives the latest so many, and `--weeks` the same by week, each named by its Monday; with either, `--by=referrer`, or `country`, `system`, `browser`, `controller` or `source`, shows how many of each day's or week's visitors count each of the five that most visitors count, and the rest together; `--unmapped` lists the pads the page could not name, those most visitors showed first, 20, as many as given, or `all`, each with the browsers it was on and how the page read it, which is what to map next; `--since=7` keeps any of these to the latest 7 UTC days, today among them, visitors keeping their numbers; `--local` and signing in as `just feedback` |
-| `just forget` | For now, deletes every controller seen from one IP address, as `just forget 203.0.113.7`, which is how the developer's own testing is taken out of what `just seen` counts: it prints how many rows the address holds, from when to when, and the places and browsers they name, asks, deletes them, and checks none are left. `--yes` does not ask; `--local` and signing in as `just feedback`. Feedback keeps no address, so none of it can be chosen this way |
+| `just checks` | For now, the results of Check every control and player-submitted maps sent from padbench.com (see Sending a pad's details and Privacy): how many checks since when, from how many visitors (or devices with `--devices`), how many count each kind, controller, source, system and browser, and the latest 10 (or as many as given, or `all`) with their skipped/absent controls, maps and indented details text; `--rows` prints a compact one-line summary per check, `--maps` aggregates unverified player maps with visitor agreement counts, `--since=7` limits to the latest 7 UTC days, and `--local` reads `just worker-dev`'s database |
+| `just forget` | For now, deletes every controller seen and check result from one IP address, as `just forget 203.0.113.7`, which is how the developer's own testing is taken out of what `just seen` and `just checks` count: it prints how many rows the address holds, from when to when, and the places and browsers they name, asks, deletes them, and checks none are left. `--yes` does not ask; `--local` and signing in as `just feedback`. Feedback keeps no address, so none of it can be chosen this way |
 | `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust, and before each release of the website |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
@@ -1140,7 +1141,14 @@ its number. Maps come from four places, the first that has one for the pad namin
    pad's details). A stick a map names one axis of, as a check stopped after the stick's first
    step maps, is no stick: it is left out of what is kept, and of what was kept before, and a map
    naming nothing else is not kept. So a half stick never names the pad, nor keeps the maps and the
-   guess below from naming it, and a later check asks for the stick again.
+   guess below from naming it, and a later check asks for the stick again. On padbench.com, for
+   now, each check result (and any map a check or guided capture keeps) goes to padbench.com too
+   (see Sending a pad's details and Privacy), so the developer has it without waiting for the
+   player to send it, and `just checks --maps` lists the maps. A player's map is unverified, since
+   one wrong press makes a wrong map: a record takes one only where maps from more than one visitor
+   agree, and only marked `unverified`, until a capture of the pad checks it and the mark goes;
+   while it names a pad, Copy details and Feedback's details say its names are an unverified map
+   from players' checks.
 4. **SDL_GameControllerDB's Windows mapping** for the pad's ids, where every one there agrees and
    the ids are not copied, converted from the DirectInput numbering SDL gives (buttons in order
    of their usages, axes counted among those the pad has) where that leaves no doubt: buttons
@@ -4342,15 +4350,18 @@ editor's status bar is.
 
 ### Sending a pad's details
 
-A friend with a pad or a browser the developer has not got can check it from afar: padbench gathers
-what it read of the pad, and the Controller tab asks the friend to send it to contact@padbench.com,
-by email or a messenger, as they would a photo. padbench sends nothing itself; the clipboard and the
-system's share sheet are the friend's own. It is built on Recordings: the same recorder records the
-pad, the same file holds it, and the same Open recording plays it back; what it adds is the guide,
-the sharing, and the pad's details in the file.
+A player with a pad or a browser the developer has not got can check it from afar: padbench gathers
+what it read of the pad, walks the player through every control, and on padbench.com automatically
+uploads the check summary, controller details, and any map it produced to `/api/checks` once the
+check ends. The local recording is still captured so the player can optionally save or share it on
+their device, or copy the details themselves; off padbench.com (in the app or local builds), nothing
+is sent anywhere. It is built on Recordings: the same recorder records the pad, the same file holds
+it, and the same Open recording plays it back; what it adds is the guide, automatic upload on
+padbench.com, optional sharing/saving, and the pad's details in the file.
 
-- **Under what the pad is,** in its Controller tab, where anyone can find it: a line, "Help me know
-  your controller: send its details to contact@padbench.com", over Copy details and Check every
+- **Under what the pad is,** in its Controller tab, where anyone can find it: a line explaining
+  that Check every control sends the result and controller details to padbench.com automatically
+  (or records and gathers details locally off padbench.com), over Copy details and Check every
   control.
 - **Copy details** copies the test details, as Feedback attaches them (see Feedback), with what the
   source reported, as the Raw tab lists it: the buttons and axes the Gamepad API counts, a HID pad's
@@ -4395,12 +4406,17 @@ the sharing, and the pad's details in the file.
   map before. A pad named by a guess is mapped as one nothing names, the guide saying it only
   guessed: Start sets the guess aside, so every control the drawing shows is asked for, and the
   map, once it names anything, names the pad in the guess's place (see Model matching).
-- **Sending the file:** at its end the guide says how the check went, and offers Share, which opens
-  the system's share sheet with the recording, where the browser shares files, Save the recording,
-  which saves it on the device to attach by hand, and Copy details. The Controller tab keeps what
-  the check found, with Share and Save, once the guide is closed. Browsers share only some kinds of
-  file, Chrome text but not JSON lines, so where a `.jsonl` cannot be shared, the same lines go as
-  a `.txt` file, which Open recording opens as well.
+- **Uploading and optional file saving:** on padbench.com, as soon as the check finishes or stops
+  (on any controller, mapped or unmapped), the page posts the check summary (`done`, `total`,
+  `skipped`, `absent`), the plain-text details (same as Copy details), and any control map +
+  numbering it produced to `/api/checks`, showing the upload status (`Sending…`, `Result sent to
+  padbench.com.`, or a fallback note if offline). Done is the primary action once uploaded, while
+  Share (where the browser shares files), Save the recording, and Copy details stay available as
+  optional secondary actions. Off padbench.com, nothing is sent and Share/Save stays primary. The
+  Controller tab keeps what the check found, its upload status, and Share/Save once the guide is
+  closed. Browsers share only some kinds of file, Chrome text but not JSON lines, so where a
+  `.jsonl` cannot be shared, the same lines go as a `.txt` file, which Open recording opens as
+  well.
 - **The details travel in the file:** every recording is saved with its pad's details in its
   header, as Copy details gives them at that moment, and with the map that names its numbered
   controls in this browser, where one does (see Recordings), from the check, from Record and from
@@ -6199,14 +6215,16 @@ tester never asks for it.
   `web/tests/seen.test.ts` serves the built site as padbench.com and checks that a pad is sent once,
   as its kind, its source and how the page read it, with the host of the site that led there, alone,
   and that a Chinese browser taken to `/zh-Hans` still sends that site. The website's Privacy says,
-  in a line of its own, that padbench.com records each controller's type and source, and the site
-  whose link brought the visitor, by its domain alone, for testing, and deletes them after 90 days,
-  but the type of a controller whose controls padbench could not name, kept with nothing about who
-  connected it, its type covering its layout, its counts and what named it, and in its line on
-  Cloudflare, that padbench stores the IP address only with these; it does not name the browser, the
-  system, the country, the city or the network. Once the question is answered, the page's code, the
-  endpoint, `just seen` and Privacy's line go, and a migration drops the table's other rows and its
-  columns of the sender, leaving the pads it could only number.
+  in a line of its own, that padbench.com records each controller's type and source, the site whose
+  link brought the visitor (by its domain alone), and when Check every control ends its result, the
+  controller's details, and any map a check or guided capture made, for testing, deleting records
+  after 90 days except unnamed controllers' types and maps (kept with nothing about who sent them),
+  and in its line on Cloudflare that padbench stores the IP address only with these. `/api/checks`
+  keeps each check result and player map in D1's `checks` table (rate-limited at ten per minute per
+  address), and `just checks` prints usage counts, latest results with details, or `--maps` for
+  unverified player maps. Once the question is answered, the page's code, the endpoints, `just seen`
+  / `just checks` and Privacy's line go, and a migration drops the tables' other rows and sender
+  columns, leaving the pads it could only number and their maps.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free

@@ -7,9 +7,11 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { getNamedControls } from '$lib/input/control-map';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getRecorded } from '$lib/input/recorded.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
+  import { sendCheck } from '$lib/input/seen-checks';
   import { m } from '$lib/paraglide/messages.js';
   import { settleCheck, stepName, viewOf } from '../check';
   import { openDialog } from '../dialogs/dialogs';
@@ -27,6 +29,7 @@
   const recorder = getRecorder();
   const recorded = getRecorded();
   const names = getPadNames();
+  const named = getNamedControls();
   const id = $props.id();
   const info = $derived(controller.info);
   const drawn = $derived(screen.drawn(info));
@@ -40,7 +43,13 @@
   $effect(() => {
     void now;
     void recorder.recording;
-    untrack(() => settleCheck(controller, recorder, names));
+    untrack(() =>
+      settleCheck(controller, recorder, names, {
+        declared: named.source(controller.info.id),
+        describe: () => detailsText(controller, controllers, screen, writes),
+        send: controllers.report ? sendCheck : undefined
+      })
+    );
   });
 
   /** Why no check can start now: a recording is being made, or waits to be saved, of another pad,
@@ -79,7 +88,7 @@
       <button type="button" onclick={copy}>{copied ? m.debug_copied() : m.debug_copy()}</button>
     </div>
   {:else}
-    <p class="about">{m.send_about()}</p>
+    <p class="about">{controllers.report ? m.send_about_sent() : m.send_about()}</p>
     <div class="row">
       <button type="button" onclick={copy}>{copied ? m.debug_copied() : m.debug_copy()}</button>
       <button
@@ -103,6 +112,13 @@
         </p>
         {#if now.named}
           <p>{m.check_map_named()}</p>
+        {/if}
+        {#if now.upload === 'sending'}
+          <p class="note" data-check-upload="sending">{m.check_uploading()}</p>
+        {:else if now.upload === 'sent'}
+          <p data-check-upload="sent">{m.check_uploaded()}</p>
+        {:else if now.upload === 'failed'}
+          <p class="note" data-check-upload="failed">{m.check_upload_failed()}</p>
         {/if}
         {#if now.file}
           {@const file = now.file}

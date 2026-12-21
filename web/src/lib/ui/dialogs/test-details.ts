@@ -10,6 +10,7 @@
 
 import { version } from '../../../../package.json';
 import type { AxisInfo, ButtonInfo, DeviceInfo, SourceKind } from '$lib/input/contract';
+import { numberingOf } from '$lib/input/gamepad';
 import type { Controller } from '$lib/input/controllers.svelte';
 import { stickCalibration, type StickCalibration } from '$lib/model/axes';
 import type { LabelSet } from '$lib/model/controls';
@@ -53,7 +54,7 @@ export function testDetails(
     app: boolean;
     agent: string;
     name: string;
-    known?: Pick<Recognition, 'model' | 'presentsAs'>;
+    known?: Pick<Recognition, 'model' | 'presentsAs' | 'identity'>;
     /** How the pad's latest switch to its full report went, where there was one. */
     switched?: SwitchResult;
     /** How the pad's setup through WebUSB stands, where it needs one. */
@@ -78,6 +79,12 @@ export function testDetails(
   }
   lines.push(m.details_text_key({ key: info.key }));
   if (info.named === 'guess') lines.push(m.details_text_guessed());
+  // Its record's map, for the numbering it is read in, where that is one players' checks sent.
+  const numbering = info.source === 'webhid' ? 'hid' : numberingOf(info, agent);
+  const recorded = numbering && known?.identity?.controls?.[numbering];
+  if (info.named === 'record' && recorded?.unverified) {
+    lines.push(m.details_text_unverified());
+  }
   if (known?.model) lines.push(m.details_text_model({ model: known.model.id }));
   if (known?.presentsAs) lines.push(m.details_text_presents_as({ name: known.presentsAs }));
   const measured =

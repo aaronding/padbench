@@ -54,11 +54,15 @@ export type NamedControl = StandardButtonId | StandardAxisId;
  * 0 its minimum and 1 its maximum, before any `~` turns it round: the axis is declared with that
  * range, as assumed, since it stands in for the pad's own calibration, which the source did not
  * read, and still reads past it, so a stick that reaches beyond it reads beyond its edge.
+ * `unverified` marks a record's map taken from the maps players' checks of every control sent
+ * padbench.com: a player's map, which no capture of the pad has checked yet, and which the test
+ * details say names the pad.
  */
 export interface ControlMap {
   map: Partial<Record<NamedControl, string>>;
   repeats?: readonly string[];
   ranges?: Partial<Record<NamedControl, readonly [min: number, center: number, max: number]>>;
+  unverified?: 'players';
 }
 
 /** Where a pad's names came from: its record, the person's own guided capture of it, which holds

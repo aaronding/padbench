@@ -4,6 +4,7 @@
 // TypeScript: it turns the bindings wrangler.jsonc declares into what each endpoint needs, and
 // runs the daily purge.
 
+import * as checks from './checks.ts';
 import * as feedback from './feedback.ts';
 import * as seen from './seen.ts';
 
@@ -21,6 +22,8 @@ type Env = {
   FEEDBACK_LIMIT: RateLimit;
   /** How often one address may tell of a controller seen. */
   SEEN_LIMIT: RateLimit;
+  /** How often one address may send a check result. */
+  CHECKS_LIMIT: RateLimit;
 };
 
 type RateLimit = { limit(options: { key: string }): Promise<{ success: boolean }> };
@@ -44,6 +47,14 @@ export default {
         cf: () => (request as Request & { cf?: seen.Cf }).cf
       });
     }
+    if (pathname === '/api/checks') {
+      return checks.handleCheck(request, {
+        allow: async (address) => (await env.CHECKS_LIMIT.limit({ key: address })).success,
+        keep: (check) => keepCheck(env, check),
+        now: () => new Date(),
+        cf: () => (request as Request & { cf?: seen.Cf }).cf
+      });
+    }
     return new Response(null, { status: 404 });
   },
 
@@ -56,6 +67,9 @@ export default {
     // The controllers seen, but those the page could only number, kept without their senders.
     for (const statement of seen.PURGE)
       await env.DB.prepare(statement).bind(seen.purgeBefore(now)).run();
+    // Check results older than 90 days without a map go; those with a map stay without sender info.
+    for (const statement of checks.PURGE)
+      await env.DB.prepare(statement).bind(checks.purgeBefore(now)).run();
   }
 };
 
@@ -88,6 +102,45 @@ async function keepSeen(env: Env, kept: seen.Seen): Promise<void> {
       axes,
       named,
       referrer,
+      ip,
+      browser,
+      system,
+      country,
+      city,
+      network
+    )
+    .run();
+}
+
+async function keepCheck(env: Env, kept: checks.Check): Promise<void> {
+  const { received, source, ids, name, xinput, mapping, buttons, axes, named } = kept;
+  const { kind, done, total, skipped, absent, map, numbering, details } = kept;
+  const { ip, browser, system, country, city, network } = kept;
+  await env.DB.prepare(
+    'INSERT INTO checks' +
+      ' (received, source, ids, name, xinput, mapping, buttons, axes, named,' +
+      ' kind, done, total, skipped, absent, map, numbering, details,' +
+      ' ip, browser, system, country, city, network)' +
+      ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  )
+    .bind(
+      received,
+      source,
+      ids,
+      name,
+      xinput ? 1 : 0,
+      mapping,
+      buttons,
+      axes,
+      named,
+      kind,
+      done,
+      total,
+      skipped,
+      absent,
+      map,
+      numbering,
+      details,
       ip,
       browser,
       system,
