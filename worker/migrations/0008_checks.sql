@@ -37,7 +37,8 @@ CREATE TABLE checks (
   numbering TEXT,
   -- Plain-text details (same as Copy details), where sent.
   details TEXT,
-  -- Sender metadata from the request and Cloudflare; stripped or deleted after 90 days.
+  -- Metadata from the request and Cloudflare; IP, country, city and network are stripped
+  -- or deleted after 90 days. Browser and system stay with maps to identify their numbering.
   ip TEXT,
   browser TEXT,
   system TEXT,

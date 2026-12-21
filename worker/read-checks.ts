@@ -45,6 +45,8 @@ if (rows.length === 0) {
 }
 
 const groups = byDevice ? checkDevicesOf(rows) : checkVisitorsOf(rows);
+const identified = groups.filter((group) => group.address !== null);
+const unattributed = rows.filter((row) => row.ip === null).length;
 const controllers = checkControllersOf(kept);
 const latest = <T>(list: readonly T[], count: Count): T[] =>
   count === 'all' ? [...list] : list.slice(0, count);
@@ -78,7 +80,8 @@ const kindSummary = kinds
 
 console.log(
   `${plural(rows.length, 'check', 'checks')}${within}${within && ','} since ` +
-    `${time(rows.at(-1)!.received)} UTC, from ${plural(groups.length, one, many)} (${kindSummary}).`
+    `${time(rows.at(-1)!.received)} UTC, from ${plural(identified.length, one, many)} with addresses` +
+    `${unattributed ? ` and ${plural(unattributed, 'row', 'rows')} without` : ''} (${kindSummary}).`
 );
 
 if (args.flags.has('--maps')) {
@@ -98,8 +101,8 @@ if (args.flags.has('--maps')) {
       ? `${found.numbering} numbering`
       : "the browser's own numbering";
     console.log(
-      `\n${padLabel(found.kind)}\n  ${plural(found.count, one, many)}, ${plural(found.rows, 'row', 'rows')}, last ${time(found.last)}, ` +
-        `in ${numbering}, on ${found.where.map(([where, n]) => `${where} ${n}`).join(', ')}\n  ${found.map}`
+      `\n${padLabel(found.kind)}\n  ${plural(found.count, one, many)} with addresses, ${plural(found.unattributed, 'row', 'rows')} without, ${plural(found.rows, 'row', 'rows')} in all, last ${time(found.last)}, ` +
+        `in ${numbering}, submissions on ${found.where.map(([where, n]) => `${where} ${n}`).join(', ')}\n  ${found.map}`
     );
   }
   process.exit(0);
@@ -129,13 +132,17 @@ const summary = (pairs: [string, number][], named: (value: string) => string, sh
     : listed.join(', ');
 };
 const tallies: [string, [string, number][], (value: string) => string][] = [
-  ['Kinds', checkTally(groups, (g) => g.rows.map((r) => r.kind)), itself],
-  ['Controllers', checkTally(groups, (g) => g.rows.map(controllers.kindOf)), controllers.labelOf],
-  ['Sources', checkTally(groups, (g) => g.rows.map((r) => SOURCES[r.source])), itself],
-  ['Systems', checkTally(groups, (g) => g.rows.map((r) => r.system ?? 'unknown')), itself],
-  ['Browsers', checkTally(groups, (g) => g.rows.map((r) => r.browser ?? 'unknown')), itself]
+  ['Kinds', checkTally(identified, (g) => g.rows.map((r) => r.kind)), itself],
+  [
+    'Controllers',
+    checkTally(identified, (g) => g.rows.map(controllers.kindOf)),
+    controllers.labelOf
+  ],
+  ['Sources', checkTally(identified, (g) => g.rows.map((r) => SOURCES[r.source])), itself],
+  ['Systems', checkTally(identified, (g) => g.rows.map((r) => r.system ?? 'unknown')), itself],
+  ['Browsers', checkTally(identified, (g) => g.rows.map((r) => r.browser ?? 'unknown')), itself]
 ];
-console.log(`\nHow many ${many} each counts${within}:\n`);
+console.log(`\nHow many ${many} with addresses each counts${within}:\n`);
 for (const line of table(
   tallies.map(([what, pairs, named]) => [what, summary(pairs, named)]),
   '  '

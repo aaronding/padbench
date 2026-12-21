@@ -20,6 +20,7 @@ import type { Family, Recognition } from '$lib/model/models';
 import type { CheckStep } from '$lib/model/pad-check';
 import { m } from '$lib/paraglide/messages.js';
 import { drawnControls } from '../drawn';
+import { sharedMap } from '../pad-names.svelte';
 import type { Layout } from '../pad/layouts';
 import type { Skin } from '../pad/skins';
 import type { SwitchResult } from '$lib/input/hid/reader';
@@ -54,7 +55,7 @@ export function testDetails(
     app: boolean;
     agent: string;
     name: string;
-    known?: Pick<Recognition, 'model' | 'presentsAs' | 'identity'>;
+    known?: Recognition;
     /** How the pad's latest switch to its full report went, where there was one. */
     switched?: SwitchResult;
     /** How the pad's setup through WebUSB stands, where it needs one. */
@@ -81,7 +82,10 @@ export function testDetails(
   if (info.named === 'guess') lines.push(m.details_text_guessed());
   // Its record's map, for the numbering it is read in, where that is one players' checks sent.
   const numbering = info.source === 'webhid' ? 'hid' : numberingOf(info, agent);
-  const recorded = numbering && known?.identity?.controls?.[numbering];
+  const recorded =
+    numbering &&
+    (known?.identity?.controls?.[numbering] ??
+      (known && info.hid ? sharedMap(known, info.hid.collections) : undefined));
   if (info.named === 'record' && recorded?.unverified) {
     lines.push(m.details_text_unverified());
   }

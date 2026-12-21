@@ -124,8 +124,8 @@ export async function handleCheck(request: Request, services: Services): Promise
   return answer(204);
 }
 
-/** Daily purge: deletes check rows older than 90 days that carry no map, and strips sender info
- * from rows that carry a map so the unverified player maps remain available without sender data. */
+/** Daily purge: deletes check rows older than 90 days that carry no map. Maps and their details,
+ * browser and system remain available for mapping, with IP, country, city and network removed. */
 export const PURGE: readonly string[] = [
   'DELETE FROM checks WHERE received < ? AND map IS NULL',
   'UPDATE checks SET ip = NULL, country = NULL, city = NULL, network = NULL' +

@@ -16,7 +16,7 @@
 -->
 <script lang="ts">
   import type { AxisInfo, DeviceInfo, RawReport } from '$lib/input/contract';
-  import { getNamedControls } from '$lib/input/control-map';
+  import { getNamedControls, wholeSticks } from '$lib/input/control-map';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { captureReportOf, sendCheck } from '$lib/input/seen-checks';
   import {
@@ -258,13 +258,13 @@
   /** Names the numbered controls of the pad captured, from its labels, in this browser; it says so
    * where nothing comes before the capture's map, such as the pad's record. */
   function nameControls(info: DeviceInfo): void {
-    const map = controlsFrom(info, stepsRecorded(capture!.steps));
+    const found = controlsFrom(info, stepsRecorded(capture!.steps));
+    const map = found && wholeSticks(found);
     if (!map) return;
     names.teach(info, map);
     named = names.resolve(screen, info)?.from === 'capture';
-    const kept = names.taught(info);
-    if (kept && report) {
-      const sent = captureReportOf(info, kept, { declared: namedControls.source(info.id) });
+    if (report) {
+      const sent = captureReportOf(info, map, { declared: namedControls.source(info.id) });
       if (sent) void sendCheck(sent);
     }
   }
