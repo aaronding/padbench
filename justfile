@@ -181,8 +181,17 @@ feedback *args:
 seen *args:
     node worker/read-seen.ts {{ args }}
 
-# Delete every controller seen from one IP address, as `just forget 203.0.113.7`, after showing
-# what it holds and asking; `--yes` does not ask, and `--local` deletes from just worker-dev's.
+# Print Check every control results and player maps sent from padbench.com, newest first, as
+# `just checks 20` or `all`; `--rows` lists one line per check, `--maps` aggregates unverified
+# player maps with visitor counts, `--since=7` keeps to the latest 7 days, `--devices` groups by
+# browser and system too, and `--local` reads just worker-dev's.
+[group('worker')]
+checks *args:
+    node worker/read-checks.ts {{ args }}
+
+# Delete every controller seen and check result from one IP address, as `just forget 203.0.113.7`,
+# after showing what it holds and asking; `--yes` does not ask, and `--local` deletes from just
+# worker-dev's.
 [group('worker')]
 forget *args:
     node worker/forget-seen.ts {{ args }}

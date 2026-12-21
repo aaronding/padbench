@@ -80,9 +80,16 @@ them, from `axis0`, whatever their usage. Each map holds:
   calibration padbench reads elsewhere, through WebHID or the app, which the Sticks card's note
   points to.
 
+- `unverified`: `"players"`, for a map taken from the maps players' checks of every control sent
+  padbench.com, which `just checks --maps` lists: a player's map, which no capture of the pad has
+  checked, since one wrong press makes a wrong map. Take one only where maps from more than one
+  visitor agree, and only marked so: Copy details and Feedback then say the pad's names are an
+  unverified map from players' checks. A capture of the pad that checks it takes the mark away.
+
 What a map leaves out keeps its number. A map comes from a guided capture of the pad, which works it
-out at its end, or from the maker's firmware or documentation; the captures of the pad in
-`shared/fixtures/hid/` check it. A record gives a mode's map once, under the ids it was made from:
+out at its end, or from the maker's firmware or documentation, or, marked `unverified`, from
+players' checks; the captures of the pad in `shared/fixtures/hid/` check it. A record gives a mode's
+map once, under the ids it was made from:
 it names the record's other ids in that mode and over that connection that have no map, and ids
 the record lacks whose pad its name or the player's answer settles, wherever the pad is read
 through its descriptor and that declares every control the map names, each at the usage its number

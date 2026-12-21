@@ -16,7 +16,9 @@
 -->
 <script lang="ts">
   import type { AxisInfo, DeviceInfo, RawReport } from '$lib/input/contract';
-  import type { Controller } from '$lib/input/controllers.svelte';
+  import { getNamedControls } from '$lib/input/control-map';
+  import { getControllers, type Controller } from '$lib/input/controllers.svelte';
+  import { captureReportOf, sendCheck } from '$lib/input/seen-checks';
   import {
     captureFile,
     captureFileName,
@@ -41,6 +43,9 @@
 
   const screen = getScreen();
   const names = getPadNames();
+  const namedControls = getNamedControls();
+  // On padbench.com, for now, any map a capture makes goes there (input/seen-checks.ts).
+  const { report } = getControllers();
 
   const count = new Intl.NumberFormat(getLocale());
 
@@ -257,6 +262,11 @@
     if (!map) return;
     names.teach(info, map);
     named = names.resolve(screen, info)?.from === 'capture';
+    const kept = names.taught(info);
+    if (kept && report) {
+      const sent = captureReportOf(info, kept, { declared: namedControls.source(info.id) });
+      if (sent) void sendCheck(sent);
+    }
   }
 
   function back(): void {
@@ -295,7 +305,7 @@
 </script>
 
 <section class="capture">
-  <p>{m.capture_intro()}</p>
+  <p>{report ? m.capture_intro_sent() : m.capture_intro()}</p>
   {#if !capture}
     <button type="button" onclick={start} bind:this={startButton}>{m.capture_start()}</button>
   {:else if step}

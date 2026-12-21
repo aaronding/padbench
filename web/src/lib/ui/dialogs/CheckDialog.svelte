@@ -18,6 +18,7 @@
   import { getNamedControls } from '$lib/input/control-map';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
+  import { sendCheck } from '$lib/input/seen-checks';
   import { DIRECTIONS, type CheckStep } from '$lib/model/pad-check';
   import { m } from '$lib/paraglide/messages.js';
   import {
@@ -107,11 +108,22 @@
     void tick().then(() => dialog?.querySelector<HTMLButtonElement>('.foot button')?.focus());
   });
 
+  function settle(pad: Controller): void {
+    settleCheck(pad, recorder, names, {
+      declared: named.source(pad.info.id),
+      describe: () => detailsText(pad, controllers, screen, writes),
+      send: controllers.report ? sendCheck : undefined
+    });
+  }
+
   // Closing the dialog ends a check under way, and the next opening starts with the guide again.
   $effect(() => {
     if (open) return;
     untrack(() => {
-      if (checked?.check && !checked.check.over) stopCheck(checked);
+      if (checked?.check && !checked.check.over) {
+        stopCheck(checked);
+        settle(checked);
+      }
       checked = undefined;
       started = false;
     });
@@ -123,7 +135,7 @@
     void recorder.recording;
     const pad = controller;
     if (!pad) return;
-    untrack(() => settleCheck(pad, recorder, names));
+    untrack(() => settle(pad));
   });
 
   function start(): void {
@@ -192,7 +204,7 @@
             ? m.check_intro_map()
             : m.check_intro_steps()}
       </p>
-      <p>{m.check_intro_file()}</p>
+      <p>{controllers.report ? m.check_intro_file_sent() : m.check_intro_file()}</p>
     {/if}
     {#if planned?.steps.length && !recorder.canRecord(controller.info.id)}
       <p class="note" id="check-busy">
@@ -251,8 +263,15 @@
     {#if now.named}
       <p data-check-named>{m.check_map_named()}</p>
     {/if}
+    {#if now.upload === 'sending'}
+      <p class="note" data-check-upload="sending">{m.check_uploading()}</p>
+    {:else if now.upload === 'sent'}
+      <p data-check-upload="sent">{m.check_uploaded()}</p>
+    {:else if now.upload === 'failed'}
+      <p class="note" data-check-upload="failed">{m.check_upload_failed()}</p>
+    {/if}
     {#if now.file}
-      <p>{m.check_send()}</p>
+      <p class:note={!!now.upload}>{now.upload ? m.check_save_optional() : m.check_send()}</p>
     {:else}
       <p class="note">{m.check_saved_elsewhere()}</p>
     {/if}
@@ -278,19 +297,28 @@
       <button type="button" onclick={() => skipStep(controller)}>{m.check_skip()}</button>
       <button type="button" onclick={() => stopCheck(controller)}>{m.check_stop()}</button>
     {:else if over && now}
+      {#if now.upload}
+        <button type="button" class="primary" onclick={close}>{m.check_done()}</button>
+      {/if}
       {#if now.file}
         {@const file = now.file}
         {#if toShare}
-          <button type="button" class="primary" onclick={() => shareFile(toShare)}>
+          <button type="button" class:primary={!now.upload} onclick={() => shareFile(toShare)}>
             {m.check_share()}
           </button>
         {/if}
-        <button type="button" class:primary={!toShare} onclick={() => saveFile(file)}>
+        <button
+          type="button"
+          class:primary={!now.upload && !toShare}
+          onclick={() => saveFile(file)}
+        >
           {m.check_save()}
         </button>
       {/if}
       <button type="button" onclick={copy}>{copied ? m.debug_copied() : m.debug_copy()}</button>
-      <button type="button" onclick={close}>{m.check_done()}</button>
+      {#if !now.upload}
+        <button type="button" onclick={close}>{m.check_done()}</button>
+      {/if}
     {:else}
       <button type="button" onclick={close}>{m.check_done()}</button>
     {/if}

@@ -40,14 +40,19 @@ async function fakePad(page: Page): Promise<void> {
 
 type Sent = { origin: string | null; type: string | null; body: unknown };
 
-/** Serves the built site as padbench.com, and gives what it posts to /api/seen. */
-async function asPadbench(page: Page, baseURL: string | undefined): Promise<Sent[]> {
+/** Serves the built site as padbench.com, and gives what it posts to /api/seen and /api/checks. */
+async function asPadbench(
+  page: Page,
+  baseURL: string | undefined,
+  checks: Sent[] = []
+): Promise<Sent[]> {
   const sent: Sent[] = [];
   await page.route('https://padbench.com/**', async (route) => {
     const request = route.request();
     const { pathname, search } = new URL(request.url());
-    if (pathname === '/api/seen') {
-      sent.push({
+    if (pathname === '/api/seen' || pathname === '/api/checks') {
+      const target = pathname === '/api/checks' ? checks : sent;
+      target.push({
         origin: await request.headerValue('origin'),
         type: await request.headerValue('content-type'),
         body: request.postDataJSON()
@@ -98,6 +103,81 @@ test('padbench.com sends the kind of pad it sees, its source, how it read it and
         }
       }
     ]);
+});
+
+test('padbench.com uploads a standard check result automatically when the check ends', async ({
+  page,
+  baseURL
+}) => {
+  const checks: Sent[] = [];
+  await asPadbench(page, baseURL, checks);
+  await page.addInitScript(() => {
+    const button = (down: boolean) => ({ pressed: down, touched: down, value: down ? 1 : 0 });
+    const pad = {
+      id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      timestamp: 0,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => button(false))
+    };
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [pad, null, null, null]
+    });
+    Object.assign(window, {
+      press(index: number, down: boolean) {
+        pad.buttons[index] = button(down);
+        pad.timestamp = performance.now();
+      }
+    });
+  });
+  const press = (index: number, down: boolean) =>
+    page.evaluate(
+      ([i, d]) => (window as unknown as { press(i: number, d: boolean): void }).press(i, d),
+      [index, down] as const
+    );
+
+  await page.goto('https://padbench.com/');
+  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  await page
+    .locator('article.controller [data-send]')
+    .getByRole('button', { name: 'Check every control' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Check every control' });
+  await expect(dialog).toContainText('sent to padbench.com automatically');
+  await dialog.getByRole('button', { name: 'Start' }).click();
+  await press(0, true);
+  await expect(dialog.locator('[data-asked]')).not.toHaveAttribute('data-asked', 'south');
+  await press(0, false);
+  await dialog.getByRole('button', { name: 'Skip' }).click();
+  await dialog.getByRole('button', { name: 'Stop' }).click();
+  await expect(dialog.locator('[data-check-upload="sent"]')).toHaveText(
+    'Result sent to padbench.com.'
+  );
+  await expect(dialog.getByRole('button', { name: 'Save the recording' })).toBeVisible();
+
+  await expect.poll(() => checks).toHaveLength(1);
+  expect(checks[0]).toMatchObject({
+    origin: 'https://padbench.com',
+    type: 'application/json',
+    body: {
+      source: 'gamepad',
+      ids: '054c:0ce6',
+      name: 'DualSense Wireless Controller',
+      xinput: false,
+      mapping: 'standard',
+      buttons: 17,
+      axes: 4,
+      named: 'source',
+      kind: 'check',
+      done: 1,
+      skipped: ['east'],
+      absent: [],
+      details: expect.stringContaining('Check of every control: 1 of')
+    }
+  });
 });
 
 test('padbench.com sends a headset the browser lists as a gamepad, marked as one, once', async ({
@@ -183,6 +263,85 @@ test.describe('in Chrome on Linux', () => {
     await expect
       .poll(() => sent.map(({ body }) => (body as { named: unknown }).named))
       .toEqual(['none']);
+  });
+  // Where a player's check of every control maps an unnamed pad, the check result and its map go
+  // to /api/checks automatically, in the browser's own numbering on Linux.
+  test("padbench.com uploads the check result and map a player's check makes of a pad nothing names", async ({
+    page,
+    baseURL
+  }) => {
+    const checks: Sent[] = [];
+    const sent = await asPadbench(page, baseURL, checks);
+    await page.addInitScript(() => {
+      const button = (down: boolean) => ({ pressed: down, touched: down, value: down ? 1 : 0 });
+      const pad = {
+        id: 'Some Pad (Vendor: 1234 Product: abcd)',
+        index: 0,
+        connected: true,
+        mapping: '',
+        timestamp: 1,
+        axes: Array.from({ length: 10 }, () => 0),
+        buttons: Array.from({ length: 20 }, () => button(false))
+      };
+      Object.defineProperty(Navigator.prototype, 'getGamepads', {
+        configurable: true,
+        value: () => [pad, null, null, null]
+      });
+      Object.assign(window, {
+        press(index: number, down: boolean) {
+          pad.buttons[index] = button(down);
+          pad.timestamp = performance.now();
+        }
+      });
+    });
+    const press = (index: number, down: boolean) =>
+      page.evaluate(
+        ([index, down]) =>
+          (window as unknown as { press(i: number, d: boolean): void }).press(index, down),
+        [index, down] as const
+      );
+    await page.goto('https://padbench.com/');
+    await expect
+      .poll(() => sent.map(({ body }) => (body as { named: unknown }).named))
+      .toEqual(['none']);
+
+    await page
+      .locator('[data-notice="unnamed"]')
+      .getByRole('button', { name: 'Name them by checking every control' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Check every control' });
+    await dialog.getByRole('button', { name: 'Start' }).click();
+    const asked = dialog.locator('[data-asked]');
+    let step = await asked.getAttribute('data-asked');
+    while (step?.startsWith('push_') || step?.startsWith('roll_')) {
+      await dialog.getByRole('button', { name: 'Skip' }).click();
+      await expect(asked).not.toHaveAttribute('data-asked', step);
+      step = await asked.getAttribute('data-asked');
+    }
+    await press(3, true);
+    await expect(asked).not.toHaveAttribute('data-asked', step!);
+    await press(3, false);
+    await dialog.getByRole('button', { name: 'Stop' }).click();
+    await expect(dialog.locator('[data-check-named]')).toBeVisible();
+    await expect(dialog.locator('[data-check-upload="sent"]')).toHaveText(
+      'Result sent to padbench.com.'
+    );
+    await expect.poll(() => checks).toHaveLength(1);
+    expect(checks[0].body).toMatchObject({
+      source: 'gamepad',
+      ids: '1234:abcd',
+      name: 'Some Pad',
+      xinput: false,
+      mapping: '',
+      buttons: 20,
+      axes: 10,
+      named: 'capture',
+      kind: 'map',
+      done: 1,
+      map: { map: { [step!]: 'button3' } },
+      numbering: null,
+      details: expect.stringContaining('Map from the check:')
+    });
   });
   // Help has no tester, so nothing loads there that would name the pad, and nothing is waited for.
   test('padbench.com sends a pad nothing names from Help, where no tester loads what could name it', async ({

@@ -12,6 +12,8 @@ import { hasNumbered, wholeSticks, type ControlMap } from '$lib/input/control-ma
 import { normalizeAxis, type ButtonInfo, type DeviceInfo } from '$lib/input/contract';
 import type { Controller } from '$lib/input/controllers.svelte';
 import type { Recorder, RecordingFile } from '$lib/input/recorder.svelte';
+import type { Declared } from '$lib/input/seen';
+import { checkReportOf, type CheckReport } from '$lib/input/seen-checks';
 import { axisGroups, type StickSide } from '$lib/model/axes';
 import { CONTROL_ORDER, deviceLabel, type Labelling } from '$lib/model/labels';
 import { PadCheck, type CheckStep } from '$lib/model/pad-check';
@@ -29,6 +31,9 @@ const files = new WeakMap<PadCheck, RecordingFile>();
 const settled = new WeakSet<PadCheck>();
 /** The mappings whose map now names their pad's controls in this browser. */
 const taught = new WeakSet<PadCheck>();
+/** Automatic upload status of each finished check on padbench.com. */
+export type CheckUpload = 'sending' | 'sent' | 'failed';
+const uploads = new WeakMap<PadCheck, CheckUpload>();
 
 /** A check as it stands: a new object each time it is read, so what shows it follows. */
 export interface CheckView {
@@ -51,6 +56,8 @@ export interface CheckView {
   file: RecordingFile | undefined;
   /** Whether its map names the pad's controls in this browser now. */
   named: boolean;
+  /** Status of uploading the check result to padbench.com; undefined when not uploaded. */
+  upload: CheckUpload | undefined;
 }
 
 export function viewOf(check: PadCheck | undefined): CheckView | undefined {
@@ -69,7 +76,8 @@ export function viewOf(check: PadCheck | undefined): CheckView | undefined {
     asked,
     reached: asked?.kind === 'stick' ? check.reached(asked.side) : 0,
     file: files.get(check),
-    named: taught.has(check)
+    named: taught.has(check),
+    upload: uploads.get(check)
   };
 }
 
@@ -209,6 +217,16 @@ function addedTo(earlier: ControlMap, later: ControlMap): ControlMap {
   return { ...earlier, map: Object.fromEntries([...Object.entries(later.map), ...kept]) };
 }
 
+/** Options for uploading a finished check result on padbench.com. */
+export interface SettleOptions {
+  /** Declared buttons and axes before any map named them. */
+  declared?: Declared;
+  /** Builds the plain-text details (Copy details) once the check has settled. */
+  describe?: () => string;
+  /** Sends the check result to padbench.com; omitted off padbench.com. */
+  send?: (report: CheckReport) => Promise<boolean>;
+}
+
 /**
  * Sees to the end of a pad's check that is over, or whose recording stopped or went: its recording
  * is stopped and taken from the recorder, the pad's details and how the check went in its header,
@@ -216,11 +234,17 @@ function addedTo(earlier: ControlMap, later: ControlMap): ControlMap {
  * that notice already. A mapping's map, if it names anything but one axis of a stick, names the
  * pad's controls in this browser, with what an earlier check or capture named, which it mapped
  * around, and goes into the recording's header beside its lines, which keep the controls as the
- * source numbered them. A guess set aside for the check comes back, for whatever the map leaves to
- * it: nothing, where the map names anything. Does nothing while the check goes on, or once its end
- * was seen to.
+ * source numbered them. On padbench.com, the check summary, details text and any map are sent
+ * automatically through `options.send`. A guess set aside for the check comes back, for whatever
+ * the map leaves to it: nothing, where the map names anything. Does nothing while the check goes
+ * on, or once its end was seen to.
  */
-export function settleCheck(controller: Controller, recorder: Recorder, names: PadNames): void {
+export function settleCheck(
+  controller: Controller,
+  recorder: Recorder,
+  names: PadNames,
+  options: SettleOptions = {}
+): void {
   const check = controller.check;
   if (!check || settled.has(check)) return;
   const mine = recorder.recording?.device === controller.info.id;
@@ -235,13 +259,30 @@ export function settleCheck(controller: Controller, recorder: Recorder, names: P
   // A stick it mapped one axis of, as a check stopped after the stick's first step does, is no
   // stick, and is left out (control-map.ts, `wholeSticks`).
   const map = check.mapping ? wholeSticks(check.map()) : undefined;
+  let kept: ControlMap | undefined;
   if (map) {
     const before = names.taught(controller.info);
     names.teach(controller.info, before ? addedTo(before, map) : map);
     taught.add(check);
+    kept = names.taught(controller.info);
   }
   guesses.setAside(controller.info, false);
   const file = keep ? recorder.take() : undefined;
   if (file) files.set(check, file);
+  if (options.send) {
+    const report = checkReportOf(controller.info, check, {
+      declared: options.declared,
+      map: kept,
+      details: options.describe?.() ?? null,
+      stepKey
+    });
+    if (report) {
+      uploads.set(check, 'sending');
+      void options.send(report).then((ok) => {
+        uploads.set(check, ok ? 'sent' : 'failed');
+        controller.version++;
+      });
+    }
+  }
   controller.version++;
 }

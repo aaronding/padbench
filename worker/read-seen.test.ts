@@ -126,6 +126,92 @@ describe('the database readers', () => {
     assert.match(output, /Chrome on Windows/);
     assert.match(output, /Deleted 1 row\. 10003 left in all\./);
   });
+
+  it('reads check results, aggregates maps with --maps, and forgets checks by IP', () => {
+    const db = new DatabaseSync(join(worker, 'fixture.db'));
+    db.exec(readFileSync(new URL('migrations/0008_checks.sql', import.meta.url), 'utf8'));
+    const insert = db.prepare(
+      'INSERT INTO checks (received, source, ids, name, xinput, mapping, buttons, axes, named,' +
+        ' kind, done, total, skipped, absent, map, numbering, details,' +
+        ' ip, browser, system, country, city, network)' +
+        ' VALUES (?, ?, ?, ?, 0, ?, 12, 6, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    );
+    const now = new Date().toISOString();
+    insert.run(
+      now,
+      'gamepad',
+      '054c:0ce6',
+      'DualSense',
+      'standard',
+      'source',
+      'check',
+      18,
+      19,
+      '["guide"]',
+      '[]',
+      null,
+      null,
+      'Controller: DualSense\nCheck of every control: 18 of 19 done',
+      '198.51.100.10',
+      'Chrome',
+      'Windows',
+      'US',
+      'Seattle',
+      'ISP A'
+    );
+    insert.run(
+      now,
+      'gamepad',
+      '1234:5678',
+      'Generic Pad',
+      '',
+      'capture',
+      'map',
+      12,
+      12,
+      '[]',
+      '[]',
+      '{"map":{"south":"button1"}}',
+      'hid',
+      'Controller: Generic Pad',
+      '198.51.100.11',
+      'Edge',
+      'Windows',
+      'CA',
+      'Toronto',
+      'ISP B'
+    );
+    db.close();
+
+    const runChecks = (...args: string[]) =>
+      execFileSync(process.execPath, ['read-checks.ts', '--local', ...args], {
+        cwd: worker,
+        encoding: 'utf8'
+      });
+
+    const summary = runChecks();
+    assert.match(summary, /2 checks since .+ from 2 visitors \(1 check, 1 map\)\./);
+    assert.match(summary, /DualSense/);
+    assert.match(summary, /Skipped: guide/);
+    assert.match(summary, /Check of every control: 18 of 19 done/);
+
+    const rowsOut = runChecks('--rows');
+    assert.match(rowsOut, /18\/19/);
+    assert.match(rowsOut, /mapped/);
+
+    const mapsOut = runChecks('--maps');
+    assert.match(mapsOut, /Generic Pad {2}1234:5678/);
+    assert.match(mapsOut, /1 visitor, 1 row.+in hid numbering/);
+    assert.match(mapsOut, /\{"map":\{"south":"button1"\}\}/);
+
+    const forgot = execFileSync(
+      process.execPath,
+      ['forget-seen.ts', '198.51.100.10', '--yes', '--local'],
+      { cwd: worker, encoding: 'utf8' }
+    );
+    assert.match(forgot, /1 check from 198\.51\.100\.10/);
+    assert.match(forgot, /Deleted 1 check\. 1 check left in all\./);
+  });
 });
 
 describe('visitor grouping and new/returned status in just seen', () => {

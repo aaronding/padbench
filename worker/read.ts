@@ -103,10 +103,10 @@ export function query<Row>(sql: string, local: boolean): Row[] {
   return results;
 }
 
-/** Descending IDs keep new arrivals from shifting the next page. Feedback entries can each
- * contain 40,000 characters, so fewer fit in the same Wrangler output buffer. */
+/** Descending IDs keep new arrivals from shifting the next page. Feedback and check entries can
+ * each contain up to 30,000–40,000 characters, so fewer fit in the same Wrangler output buffer. */
 export function* newestRows<Row>(
-  table: 'seen' | 'feedback',
+  table: 'seen' | 'feedback' | 'checks',
   local: boolean,
   count: Count = 'all'
 ): Generator<Row> {
