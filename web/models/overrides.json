@@ -28,6 +28,11 @@
   },
   "ignore": ["0000", "0001", "0003", "dead", "ffff"],
   "ids": {
+    "0010:0082": {
+      "name": "Akishop Customs PS360",
+      "layout": null,
+      "note": "Akishop's multi-console board, used in arcade sticks and leverless boards alike, which SDL_GameControllerDB calls a Fightstick."
+    },
     "045e:028e": {
       "copied": true,
       "controls": {
