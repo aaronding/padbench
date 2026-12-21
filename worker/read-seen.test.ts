@@ -190,7 +190,7 @@ describe('the database readers', () => {
       });
 
     const summary = runChecks();
-    assert.match(summary, /2 checks since .+ from 2 visitors \(1 check, 1 map\)\./);
+    assert.match(summary, /2 checks since .+ from 2 visitors with addresses \(1 check, 1 map\)\./);
     assert.match(summary, /DualSense/);
     assert.match(summary, /Skipped: guide/);
     assert.match(summary, /Check of every control: 18 of 19 done/);
@@ -201,7 +201,10 @@ describe('the database readers', () => {
 
     const mapsOut = runChecks('--maps');
     assert.match(mapsOut, /Generic Pad {2}1234:5678/);
-    assert.match(mapsOut, /1 visitor, 1 row.+in hid numbering/);
+    assert.match(
+      mapsOut,
+      /1 visitor with addresses, 0 rows without, 1 row in all.+in hid numbering/
+    );
     assert.match(mapsOut, /\{"map":\{"south":"button1"\}\}/);
 
     const forgot = execFileSync(

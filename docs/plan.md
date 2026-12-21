@@ -1145,8 +1145,9 @@ its number. Maps come from four places, the first that has one for the pad namin
    now, each check result (and any map a check or guided capture keeps) goes to padbench.com too
    (see Sending a pad's details and Privacy), so the developer has it without waiting for the
    player to send it, and `just checks --maps` lists the maps. A player's map is unverified, since
-   one wrong press makes a wrong map: a record takes one only where maps from more than one visitor
-   agree, and only marked `unverified`, until a capture of the pad checks it and the mark goes;
+   one wrong press makes a wrong map: the developer reviews the submitted maps and their browser
+   and system offline. A record takes a map judged sound, marked `unverified` until a capture of
+   the pad checks it and the mark goes;
    while it names a pad, Copy details and Feedback's details say its names are an unverified map
    from players' checks.
 4. **SDL_GameControllerDB's Windows mapping** for the pad's ids, where every one there agrees and
@@ -6218,8 +6219,10 @@ tester never asks for it.
   in a line of its own, that padbench.com records each controller's type and source, the site whose
   link brought the visitor (by its domain alone), and when Check every control ends its result, the
   controller's details, and any map a check or guided capture made, for testing, deleting records
-  after 90 days except unnamed controllers' types and maps (kept with nothing about who sent them),
-  and in its line on Cloudflare that padbench stores the IP address only with these. `/api/checks`
+  after 90 days except unnamed controllers' types and maps, with their controller details,
+  browser and system. The purge removes their IP, location and network information. Maps without
+  an address do not count towards distinct visitor agreement. The line on Cloudflare says padbench
+  stores the IP address only with the controllers and checks recorded for testing. `/api/checks`
   keeps each check result and player map in D1's `checks` table (rate-limited at ten per minute per
   address), and `just checks` prints usage counts, latest results with details, or `--maps` for
   unverified player maps. Once the question is answered, the page's code, the endpoints, `just seen`

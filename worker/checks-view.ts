@@ -117,6 +117,7 @@ export type PlayerMap = {
   numbering: string | null;
   map: string;
   count: number;
+  unattributed: number;
   rows: number;
   last: string;
   where: [string, number][];
@@ -125,7 +126,7 @@ export type PlayerMap = {
 /**
  * Aggregates player-submitted maps from checks and guided captures, grouped by controller kind,
  * numbering, and canonical map JSON. Ordered by total visitors per pad kind (most first), then by
- * visitors agreeing on each map. Rows stripped of IP after 90 days each count as their own group.
+ * visitors agreeing on each map. Rows without IP are counted separately from identifiable groups.
  */
 export function mapsOf(
   groups: readonly CheckGroup[],
@@ -155,24 +156,16 @@ export function mapsOf(
   }
   const maps: PlayerMap[] = [...buckets.values()].map((bucket) => {
     const on = new Map<string, number>();
-    for (const group of bucket.groups) {
-      const matching = group.rows.filter(
-        (row) =>
-          kindOf(row) === bucket.kind &&
-          row.numbering === bucket.numbering &&
-          row.map === bucket.map
-      );
-      for (const where of new Set(
-        matching.map((row) => `${row.browser ?? '?'} on ${row.system ?? '?'}`)
-      )) {
-        on.set(where, (on.get(where) ?? 0) + 1);
-      }
+    for (const row of bucket.rows) {
+      const where = `${row.browser ?? '?'} on ${row.system ?? '?'}`;
+      on.set(where, (on.get(where) ?? 0) + 1);
     }
     return {
       kind: bucket.kind,
       numbering: bucket.numbering,
       map: bucket.map,
-      count: bucket.groups.size,
+      count: [...bucket.groups].filter((group) => group.address !== null).length,
+      unattributed: bucket.rows.filter((row) => row.ip === null).length,
       rows: bucket.rows.length,
       last: bucket.rows
         .map((row) => row.received)

@@ -85,10 +85,11 @@ describe('mapsOf', () => {
         numbering: 'hid',
         map: '{"map":{"south":"button1"}}',
         count: 2,
+        unattributed: 0,
         rows: 3,
         last: '2026-12-21T12:00:00.000Z',
         where: [
-          ['Chrome on Windows', 1],
+          ['Chrome on Windows', 2],
           ['Edge on Windows', 1]
         ]
       },
@@ -97,11 +98,22 @@ describe('mapsOf', () => {
         numbering: 'hid',
         map: '{"map":{"south":"button0"}}',
         count: 1,
+        unattributed: 0,
         rows: 1,
         last: '2026-12-21T13:00:00.000Z',
         where: [['Chrome on Windows', 1]]
       }
     ]);
+  });
+
+  it('keeps maps without addresses without counting them as distinct visitors', () => {
+    const rows = [row({ ip: null }), row({ ip: null }), row()];
+    const { kindOf } = checkControllersOf(rows);
+    const [map] = mapsOf(checkVisitorsOf(rows), kindOf);
+    assert.equal(map.count, 1);
+    assert.equal(map.unattributed, 2);
+    assert.equal(map.rows, 3);
+    assert.deepEqual(map.where, [['Chrome on Windows', 3]]);
   });
 });
 

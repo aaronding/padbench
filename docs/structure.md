@@ -209,7 +209,8 @@ site that led the visitor there and the sender's IP address, browser, system, co
 network, while the developer learns
 whether anyone uses padbench, and `just seen` prints them or writes them as CSV; and `/api/checks`,
 which keeps Check every control results (summary, details text, and any map made) and guided
-capture maps for 90 days (keeping rows with maps permanently without sender info), which
+capture maps for 90 days (keeping rows with maps and their details, browser and system permanently,
+with IP, location and network information removed), which
 `just checks` prints or aggregates with `--maps`. The report endpoint joins in
 milestone 13. The endpoints are plain TypeScript on the standard `Request` and `Response`, with
 Cloudflare's bindings behind one thin adapter, `src/index.ts`.
