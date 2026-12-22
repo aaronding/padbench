@@ -386,6 +386,12 @@ export class Controller {
     this.#motionRows.reset();
   }
 
+  /** Clears seen button presses, chatter, and timed presses for this reading. */
+  resetButtons(): void {
+    this.stats.resetButtons();
+    this.version++;
+  }
+
   /** Input went missing: all of it, or only axis rows, which hold the triggers' crossings. */
   lose(lost: InputGap['lost'] = 'all'): void {
     this.#lost = true;

@@ -181,6 +181,8 @@ export class Screen {
   view: TesterView = $state('home');
   /** On the website, whether Focus mode expands the tester to a full-viewport 100dvh screen. */
   focusMode = $state(false);
+  /** Remembers whether Raw was open before entering Focus mode so exiting restores it. */
+  #panelBeforeFocus: boolean | undefined;
   /** Whether the PlayStation stage shows its light card and its trigger test's, among the cards,
    * as Light and Triggers in the pad tools set them: for the visit, from one pad on that stage to
    * the next. They show only where the Gamepad API does not read the pad (see playstation.ts,
@@ -385,6 +387,20 @@ export class Screen {
   showPanel(shown: boolean): void {
     if (this.#docked.current) this.panelOpen = shown;
     else this.panelOver = shown;
+  }
+
+  /** Enters or exits Focus mode: on desktop screens where Raw docks beside the stage, entering
+   * Focus mode opens Raw automatically and exiting restores the prior Raw state. */
+  setFocusMode(on: boolean, docked = this.#docked.current): void {
+    if (this.focusMode === on) return;
+    this.focusMode = on;
+    if (on) {
+      this.#panelBeforeFocus = this.panelOpen;
+      if (docked && !this.phone) this.panelOpen = true;
+    } else if (this.#panelBeforeFocus !== undefined) {
+      this.panelOpen = this.#panelBeforeFocus;
+      this.#panelBeforeFocus = undefined;
+    }
   }
 
   /** How a device is drawn: as itself, a DualSense, a DualShock 4, a Switch Pro Controller or an

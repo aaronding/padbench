@@ -314,7 +314,7 @@
     <Explain explanation={EXPLAINED.motors} />
   </div>
   {#if motors.length === 0 && !why}
-    <PanelSource sets="motors" />
+    <PanelSource sets="motors" {info} />
   {:else}
     {#if tones}
       <label class="field">
@@ -338,6 +338,69 @@
       <p class="note" data-browser-motor>{m.motors_browser_both()}</p>
     {/if}
     {#if motors.length > 0}
+      <div class="motors">
+        {#each motors as motor (motor.key)}
+          {@const on = playing(motor) || sweeping(motor)}
+          {@const heavy = motor.side === 'left' && motor.part === 'grip'}
+          <div
+            class="motor"
+            class:active={on}
+            class:fast={!heavy}
+            role="group"
+            aria-labelledby="{id}-{motor.key}"
+            data-motor-row={motor.key}
+          >
+            <button
+              type="button"
+              class="dial-btn"
+              aria-label={motor.name}
+              aria-pressed={playing(motor)}
+              onclick={() => play(motor)}
+            >
+              <svg class="dial" viewBox="0 0 64 64" aria-hidden="true">
+                <circle class="ticks" cx="32" cy="32" r="27" />
+                <circle class="ring" cx="32" cy="32" r="21" />
+                <g class="rotor">
+                  {#if heavy}
+                    <path class="weight" d="M17 32a15 15 0 0 1 30 0Z" />
+                  {:else}
+                    <path class="weight" d="M22 32a10 10 0 0 1 20 0Z" />
+                  {/if}
+                  <circle class="hub" cx="32" cy="32" r="2.8" />
+                </g>
+              </svg>
+            </button>
+            <span class="name" id="{id}-{motor.key}">{motor.name}</span>
+            <div class="motor-actions">
+              <button
+                type="button"
+                aria-pressed={playing(motor)}
+                onclick={() => play(motor)}
+                data-play
+              >
+                {#if playing(motor)}
+                  {m.motors_stop()} <span class="num">{seconds.format(left)}</span>
+                {:else}
+                  {m.motors_play()}
+                {/if}
+              </button>
+              <button
+                type="button"
+                aria-pressed={sweeping(motor)}
+                aria-label={sweeping(motor) ? m.motors_sweep_at({ value: reached }) : undefined}
+                onclick={() => sweep(motor)}
+                data-sweep
+              >
+                {#if sweeping(motor)}
+                  <span class="num">{reached}</span>
+                {:else}
+                  {m.motors_sweep()}
+                {/if}
+              </button>
+            </div>
+          </div>
+        {/each}
+      </div>
       <label class="field">
         <span>{m.motors_strength()}</span>
         <input
@@ -353,43 +416,6 @@
         />
         <output class="num">{percent.format(strength / 100)}</output>
       </label>
-      <div class="motors">
-        {#each motors as motor (motor.key)}
-          <div
-            class="motor"
-            role="group"
-            aria-labelledby="{id}-{motor.key}"
-            data-motor-row={motor.key}
-          >
-            <span class="name" id="{id}-{motor.key}">{motor.name}</span>
-            <button
-              type="button"
-              aria-pressed={playing(motor)}
-              onclick={() => play(motor)}
-              data-play
-            >
-              {#if playing(motor)}
-                {m.motors_stop()} <span class="num">{seconds.format(left)}</span>
-              {:else}
-                {m.motors_play()}
-              {/if}
-            </button>
-            <button
-              type="button"
-              aria-pressed={sweeping(motor)}
-              aria-label={sweeping(motor) ? m.motors_sweep_at({ value: reached }) : undefined}
-              onclick={() => sweep(motor)}
-              data-sweep
-            >
-              {#if sweeping(motor)}
-                <span class="num">{reached}</span>
-              {:else}
-                {m.motors_sweep()}
-              {/if}
-            </button>
-          </div>
-        {/each}
-      </div>
     {/if}
     {#if why}
       <p class="note" data-no-triggers={why}>{WHY[why]()}</p>
@@ -413,9 +439,9 @@
       position: relative;
       display: grid;
       align-content: start;
-      gap: 8px;
+      gap: 10px;
       min-inline-size: 0;
-      padding-block: 8px 10px;
+      padding-block: 8px 12px;
       padding-inline: 12px;
       font-size: 12px;
     }
@@ -460,52 +486,156 @@
       text-align: end;
     }
 
-    /* A row for each motor, its name, then Play and Sweep, each as wide as the longest it says, so
-       nothing moves as they count; two side by side where the card is wide. */
+    /* Side-by-side eccentric-weight motor tiles, 2 per row. */
     .motors {
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 6px 20px;
-    }
-
-    @container (width >= 28rem) {
-      .motors {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
     }
 
     .motor {
       display: grid;
-      grid-template-columns: minmax(3rem, 1fr) auto auto;
-      align-items: center;
+      justify-items: center;
       gap: 6px;
+      padding: 8px 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      transition:
+        border-color 140ms,
+        background-color 140ms;
+    }
+
+    .motor.active {
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--surface-raised), var(--accent-soft) 55%);
+    }
+
+    .dial-btn {
+      --cut-control: 0px;
+      display: grid;
+      place-items: center;
+      padding: 2px;
+      border: 0;
+      background: none;
+      cursor: pointer;
+    }
+
+    .dial-btn:hover {
+      background: none;
+    }
+
+    .dial {
+      inline-size: 58px;
+      block-size: 58px;
+      overflow: visible;
+    }
+
+    .ticks {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 2;
+      stroke-dasharray: 1.5 3.8;
+    }
+
+    .ring {
+      fill: var(--surface);
+      stroke: var(--text-muted);
+      stroke-width: 1.6;
+      transition: stroke 140ms;
+    }
+
+    .weight {
+      fill: color-mix(in oklab, var(--text-muted) 14%, transparent);
+      stroke: var(--text-muted);
+      stroke-width: 1.5;
+      stroke-linejoin: round;
+      transition:
+        fill 140ms,
+        stroke 140ms;
+    }
+
+    .hub {
+      fill: var(--text-muted);
+      transition: fill 140ms;
+    }
+
+    .rotor {
+      transform-origin: 32px 32px;
+    }
+
+    .motor.active .ticks {
+      stroke: var(--accent);
+    }
+
+    .motor.active .ring {
+      stroke: var(--accent);
+    }
+
+    .motor.active .weight {
+      fill: color-mix(in oklab, var(--accent) 26%, transparent);
+      stroke: var(--accent);
+    }
+
+    .motor.active .hub {
+      fill: var(--accent);
+    }
+
+    .motor.active .rotor {
+      animation: motor-spin 0.45s linear infinite;
+    }
+
+    .motor.active.fast .rotor {
+      animation-duration: 0.28s;
+    }
+
+    @keyframes motor-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .motor.active .rotor {
+        animation: none;
+      }
     }
 
     .name {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-weight: 650;
+      max-inline-size: 100%;
+      font-weight: 700;
+      font-size: 12.5px;
     }
 
-    .motor button {
-      min-inline-size: 4.75rem;
-      min-block-size: 28px;
-      padding-inline: 10px;
-      font-size: 12px;
+    .motor-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 4px;
+      inline-size: 100%;
+    }
+
+    .motor-actions button {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      min-block-size: 26px;
+      padding-inline: 5px;
+      font-size: 11px;
       white-space: nowrap;
     }
 
     /* Play while its motor plays, and Sweep while it climbs: bordered and filled, not only
        coloured, as an icon button that is on. */
-    .motor button[aria-pressed='true'] {
+    .motor-actions button[aria-pressed='true'] {
       border-color: var(--accent);
       box-shadow: inset 0 0 0 1px var(--accent);
       background: var(--accent-soft);
       font-weight: 700;
     }
 
-    .motor button .num {
+    .motor-actions button .num {
       font-variant-numeric: tabular-nums;
     }
 
@@ -523,7 +653,7 @@
     }
 
     @media (forced-colors: active) {
-      .motor button[aria-pressed='true'] {
+      .motor-actions button[aria-pressed='true'] {
         forced-color-adjust: none;
         border-color: Highlight;
         background: Highlight;

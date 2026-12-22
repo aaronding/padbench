@@ -124,6 +124,25 @@ describe('WebHID offered on a pad', () => {
     expect(webHidOffered(pad({ name: 'Some Pad' }), controllers('live'), screen)).toBe(false);
   });
 
+  it('uses knownBy and linked twins for an id-less Gamepad API reading with copied WebHID ids', () => {
+    const ds4 = pad({ name: 'Wireless Controller' });
+    const twin = {
+      ...ds4,
+      id: 'webhid:0',
+      source: 'webhid' as const,
+      vendor: 0x054c,
+      product: 0x09cc
+    };
+    const linkedScreen = {
+      recognise: () => ({ presentsAs: 'Sony DualShock 4', candidates: [] }),
+      knownBy: () => twin
+    };
+    expect(decodersOf(ds4, linkedScreen).map(({ vendor, product }) => [vendor, product])).toEqual([
+      [0x054c, 0x09cc]
+    ]);
+    expect(webHidOffered(ds4, controllers('live'), linkedScreen)).toBe(true);
+  });
+
   /** As Chrome on Windows lists a wired Xbox pad: an XInput pad, with no ids and no name. */
   const xinput = pad({
     key: 'unknown',

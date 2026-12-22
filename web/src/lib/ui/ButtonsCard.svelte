@@ -103,6 +103,9 @@
 
 {#snippet head()}
   <Explain explanation={EXPLAINED.buttons} />
+  <button type="button" class="link reset" onclick={() => controller.resetButtons()}>
+    {m.sticks_reset()}
+  </button>
 {/snippet}
 
 <!-- A control's tile: its label, and a metered trigger's pull; to screen readers, its label and
@@ -168,6 +171,28 @@
 
 <style>
   @layer components {
+    .link {
+      --cut-control: 0px;
+      min-block-size: 24px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent-text);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .reset {
+      margin-inline-start: auto;
+    }
+
+    .link:hover {
+      background: none;
+      text-decoration-thickness: 2px;
+    }
+
     /* A tile is a block here, so the button over the whole of it is laid out on its own: what a
        press changes in it, its label's bold and what screen readers hear, lays out only the
        button, not the tiles around it. (Before any pad, a tile with no button keeps ButtonsFrame's

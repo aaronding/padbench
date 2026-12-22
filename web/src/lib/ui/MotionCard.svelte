@@ -14,6 +14,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Controller } from '$lib/input/controllers.svelte';
+  import { getControllers } from '$lib/input/controllers.svelte';
+  import { getWebHid } from '$lib/input/webhid';
   import { EXPLAINED } from '$lib/help/explain';
   import { NumberPace } from '$lib/model/axes';
   import type { LabelSet } from '$lib/model/controls';
@@ -22,10 +24,17 @@
   import Explain from './Explain.svelte';
   import MotionTraces from './MotionTraces.svelte';
   import Pad3D from './Pad3D.svelte';
+  import { chooseWebHid, webHidOffered } from './pad-source';
+  import { getScreen } from './screen/screen-state.svelte';
 
   let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
 
+  const controllers = getControllers();
+  const screen = getScreen();
+  const webhid = getWebHid();
   const id = $props.id();
+  const available = $derived(controller.info.motion !== undefined);
+  const offered = $derived(!available && webHidOffered(controller.info, controllers, screen));
 
   const degrees = new Intl.NumberFormat(getLocale(), {
     maximumFractionDigits: 1,
@@ -56,29 +65,49 @@
   <div class="head">
     <h3 id="{id}-title">{m.tile_motion()}</h3>
     <Explain explanation={EXPLAINED.motion} />
-    <span class="actions">
-      <button type="button" class="link" onclick={() => controller.orientation.recentre()}
-        >{m.motion_recentre()}</button
-      >
-    </span>
+    {#if available}
+      <span class="actions">
+        <button type="button" class="link" onclick={() => controller.orientation.recentre()}
+          >{m.motion_recentre()}</button
+        >
+      </span>
+    {/if}
   </div>
-  <div class="body">
-    <div class="pad">
-      <Pad3D {controller} {labels} />
+  {#if available}
+    <div class="body">
+      <div class="pad">
+        <Pad3D {controller} {labels} />
+      </div>
+      <div class="plots">
+        <MotionTraces {controller} />
+      </div>
+      <!-- What the pad shows, for screen readers alone, which it says nothing to. -->
+      <dl class="angles visually-hidden">
+        <dt>{m.motion_pitch()}</dt>
+        <dd><span class="live-figure" bind:this={cells.pitch}>—</span></dd>
+        <dt>{m.motion_roll()}</dt>
+        <dd><span class="live-figure" bind:this={cells.roll}>—</span></dd>
+        <dt>{m.motion_yaw()}</dt>
+        <dd><span class="live-figure" bind:this={cells.yaw}>—</span></dd>
+      </dl>
     </div>
-    <div class="plots">
-      <MotionTraces {controller} />
+  {:else}
+    <div class="unavailable" data-motion-unavailable>
+      <div class="line">
+        <span class="big">—</span>
+        <span class="aside">{m.device_rate_none()}</span>
+      </div>
+      {#if offered}
+        <button
+          type="button"
+          class="use-webhid"
+          onclick={() => chooseWebHid({ webhid, screen, controllers }, controller.info)}
+        >
+          {m.tile_use_webhid()}
+        </button>
+      {/if}
     </div>
-    <!-- What the pad shows, for screen readers alone, which it says nothing to. -->
-    <dl class="angles visually-hidden">
-      <dt>{m.motion_pitch()}</dt>
-      <dd><span class="live-figure" bind:this={cells.pitch}>—</span></dd>
-      <dt>{m.motion_roll()}</dt>
-      <dd><span class="live-figure" bind:this={cells.roll}>—</span></dd>
-      <dt>{m.motion_yaw()}</dt>
-      <dd><span class="live-figure" bind:this={cells.yaw}>—</span></dd>
-    </dl>
-  </div>
+  {/if}
 </section>
 
 <style>
@@ -95,11 +124,52 @@
       --cut-notch: var(--accent);
       position: relative;
       display: grid;
+      grid-template-rows: auto 1fr;
       align-content: start;
       gap: 6px;
       min-inline-size: 0;
       padding-block: 8px 10px;
       padding-inline: 12px;
+    }
+
+    .unavailable {
+      display: grid;
+      align-self: start;
+      justify-items: start;
+      gap: 8px;
+    }
+
+    .unavailable .line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 12px;
+    }
+
+    .unavailable .big {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--accent-text);
+    }
+
+    .unavailable .aside {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .use-webhid {
+      min-block-size: 30px;
+      padding-inline: 10px;
+      border-color: var(--extra-line);
+      background: var(--extra-soft);
+      color: var(--extra-text);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .use-webhid:hover {
+      background: color-mix(in oklab, var(--extra-soft), var(--extra) 18%);
     }
 
     /* What WebHID and the app add, which most testers cannot show: in the violet that marks
@@ -163,6 +233,7 @@
       grid-template-columns: minmax(0, 36%) minmax(9rem, 1fr);
       gap: 10px 12px;
       align-items: center;
+      align-self: center;
       min-inline-size: 0;
     }
 

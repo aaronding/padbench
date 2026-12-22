@@ -187,7 +187,7 @@
     <Explain explanation={EXPLAINED.light} />
   </div>
   {#if light === 'none'}
-    <PanelSource sets="light" />
+    <PanelSource sets="light" {info} />
   {:else}
     <div class="parts" class:two={pad === 'dualsense'}>
       <div class="part" role="group" aria-labelledby="{id}-bar">

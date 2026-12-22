@@ -211,7 +211,7 @@
         aria-label={m.focus_exit()}
         title={m.focus_exit()}
         data-focus-toggle
-        onclick={() => (screen.focusMode = false)}
+        onclick={() => screen.setFocusMode(false)}
       >
         <Icon name="windowed" />
       </button>
@@ -341,6 +341,10 @@
     .site-nav :global(.nav-link.games-trigger[aria-expanded='true']) {
       background: var(--accent-soft);
       color: var(--text);
+    }
+
+    .bar-inner > :global(.menu-wrap:has(.top-games)) {
+      align-self: center;
     }
 
     .top :global(.top-games) {
