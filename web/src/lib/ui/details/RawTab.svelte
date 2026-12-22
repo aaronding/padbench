@@ -1,57 +1,155 @@
 <!--
-  The Raw tab (docs/plan.md, Details panel), for every pad: the pad as its source reports it, before
-  padbench reads it. What the source reported, verbatim but for a HID pad's collections, laid out
-  to be read (HidCollections.svelte), and what it measures, each with a "?" chosen by the source's
-  value; Record, which records the pad as its source reads it, to a file on this device
-  (docs/plan.md, Recordings), unless it plays from a recording already, and Open recording, which
-  plays one back; the pad's touchpad and battery as read, and whether its motion is read and
-  calibrated; for an engine pad, the axis and motion rows that reach the page a second, what
-  thinning keeps, with the box that turns it off, unless it plays from a recording, whose stream
-  is as it was recorded; the buttons and axes live, each control by its label beside where it
-  sits in the pad's report, the keyboard's test area over them in a browser, so its keys are pressed
-  where they show, and every bounce, where any control bounced (BounceList.svelte); each
-  axis as padbench reads it, with the lowest and highest it reached (Axes.svelte); the motion as
-  padbench reads it, the tilt and the sensors' values (MotionReadout.svelte); for a pad read through
-  both the Gamepad API and WebHID, how the two readings compare (CompareReadings.svelte); and where
-  the source passes on raw reports, the raw report view, with the guided capture at its end, which
-  the stage's notice for a pad whose controls are only numbered opens. A line stands between each
-  two of its sections.
+  The Raw panel (docs/plan.md, Details panel), for every pad: what the source reported and what it
+  measures; source actions (WebHID Forget / Use WebHID, Bluetooth Sony full-report switch,
+  unreported controls note), calibration, colours, player lights, and WhichPad; for the keyboard,
+  its test area and key mapping; Copy details and Check every control (SendDetails.svelte); SOCD
+  results once known; Record and Open recording; live raw buttons and axes with bounces; axes,
+  motion, reading comparison, and raw HID reports with guided capture.
 -->
 <script lang="ts">
+  import { tick } from 'svelte';
+  import type { Bus, Rgb, SourceKind } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getRecorded } from '$lib/input/recorded.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
-  import { changesExplained, rateExplained } from '$lib/help/explain';
+  import { getWebHid } from '$lib/input/webhid';
+  import { changesExplained, EXPLAINED, rateExplained } from '$lib/help/explain';
+  import { stickCalibration, type StickCalibration } from '$lib/model/axes';
   import type { LabelSet } from '$lib/model/controls';
+  import { deviceLabel } from '$lib/model/labels';
+  import { decodedBuses, unreported, webHidReadsOn } from '$lib/model/unreported';
   import { m } from '$lib/paraglide/messages.js';
+  import { getLocale } from '$lib/paraglide/runtime';
   import Axes from '../Axes.svelte';
-  import KeyboardArea from '../KeyboardArea.svelte';
-  import { areaInDialog } from '../keyboard-mode.svelte';
-  import MotionReadout from '../MotionReadout.svelte';
+  import { openDialog } from '../dialogs/dialogs';
   import { measuresOf } from '../dialogs/test-details';
   import Explain from '../Explain.svelte';
   import ExtrasReadout from '../ExtrasReadout.svelte';
+  import { CONTROLLERS_HEADING, focusHeading, headingId } from '../headings';
+  import KeyboardMode from '../KeyboardMode.svelte';
+  import { areaInDialog } from '../keyboard-mode.svelte';
+  import { lightsText } from '../lights';
+  import MotionReadout from '../MotionReadout.svelte';
+  import { chooseWebHid, webHidOffered } from '../pad-source';
+  import { getPadWrites } from '../pad-writes.svelte';
   import { playChosen, RECORDING_TYPES, saveRecording } from '../recording';
   import RawReports from '../RawReports.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
+  import SocdResults from '../SocdResults.svelte';
+  import WhichPad from '../WhichPad.svelte';
   import BounceList from './BounceList.svelte';
   import CompareReadings from './CompareReadings.svelte';
   import HidCollections from './HidCollections.svelte';
   import RawLive from './RawLive.svelte';
+  import SendDetails from './SendDetails.svelte';
 
-  let { controller, labels, name }: { controller: Controller; labels: LabelSet; name: string } =
-    $props();
+  let {
+    controller,
+    labels,
+    name,
+    heading
+  }: { controller: Controller; labels: LabelSet; name: string; heading: string } = $props();
 
   const engine = getEngine();
+  const webhid = getWebHid();
   const controllers = getControllers();
   const screen = getScreen();
+  const writes = getPadWrites();
   const recorder = getRecorder();
   const recorded = getRecorded();
   const id = $props.id();
   let file: HTMLInputElement;
   const info = $derived(controller.info);
+  const known = $derived(screen.recognise(info));
+
+  const busText: Record<Bus, () => string> = {
+    usb: m.bus_usb,
+    bluetooth: m.bus_bluetooth,
+    dongle: m.bus_dongle,
+    unknown: m.device_connection_unknown
+  };
+
+  const sourceName: Record<SourceKind, () => string> = {
+    gamepad: m.source_name_gamepad,
+    webhid: m.source_name_webhid,
+    keyboard: m.source_name_keyboard,
+    engine: m.source_name_engine
+  };
+
+  const calibrationText: Record<StickCalibration, () => string> = {
+    read: m.device_calibration_read,
+    unread: m.device_calibration_unread,
+    partly: m.device_calibration_partly
+  };
+
+  const offered = $derived(webHidOffered(info, controllers, screen));
+  const switchable = $derived(writes.support(info, 'full') === 'after_switch');
+  const switchText = $derived.by(() => {
+    if (writes.switching === info.id) return m.switch_switching();
+    return writes.switched(info.id)?.full === false ? m.switch_not_taken() : '';
+  });
+
+  function switchToFull(): void {
+    if (writes.switching === info.id) return;
+    writes.askSwitch(info);
+    openDialog('switch', info.id);
+  }
+
+  function forget(): void {
+    const twin = controllers.linkOf(controller);
+    webhid.forget(info.id);
+    if (twin) {
+      const same = twin.info.id;
+      screen.choose(same);
+      void tick().then(() => focusHeading(headingId(same)));
+    } else {
+      focusHeading(CONTROLLERS_HEADING);
+    }
+  }
+
+  const note = $derived.by(() => {
+    if (info.source === 'webhid') return undefined;
+    const ids = unreported(info, (known.model ?? known.presenting)?.extras);
+    if (ids.length === 0) return undefined;
+    const locale = getLocale();
+    const controls = new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+      ids.map((controlId) => deviceLabel({ id: controlId }, screen.drawn(info)))
+    );
+    const readable = webHidReadsOn(info, ids);
+    const everywhere = decodedBuses(info).every((bus) => readable.includes(bus));
+    const buses = new Intl.ListFormat(locale, { type: 'disjunction' }).format(
+      readable.filter((bus) => bus !== 'unknown').map((bus) => busText[bus]())
+    );
+    return { controls, readable: readable.length > 0, everywhere, buses };
+  });
+
+  const lights = $derived(
+    info.playerLights && lightsText(controller.playerLights, info.playerLights.count, getLocale())
+  );
+  const colours = $derived.by(() => {
+    const stored = info.colours;
+    if (!stored) return undefined;
+    const hex = (rgb: Rgb) => `#${rgb.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+    const [body, buttons] = [hex(stored.body), hex(stored.buttons)];
+    return stored.grips
+      ? m.colours_four({ body, buttons, left: hex(stored.grips[0]), right: hex(stored.grips[1]) })
+      : m.colours_two({ body, buttons });
+  });
+  const calibration = $derived(stickCalibration(info.axes));
+
+  const opposite = $derived.by(() => {
+    void controller.version;
+    const { socd } = controller;
+    return {
+      known: (['horizontal', 'vertical'] as const).some(
+        (pair) => socd.pairs[pair].outcome !== undefined || socd.pairs[pair].together > 0
+      ),
+      checked: socd.started
+    };
+  });
+
   /** Whether this pad is being recorded now, and whether its recording stopped by itself and
    * waits to be saved or discarded in the stage's notice. */
   const recording = $derived(
@@ -75,13 +173,7 @@
     saveRecording(recorder);
   }
   const twin = $derived(controllers.twinOf(controller));
-  /** Whether the keyboard's test area is here, over its buttons live: for the keyboard read in a
-   * browser, not played from a recording, unless a dialog has the area. */
-  const keys = $derived(
-    info.source === 'keyboard' &&
-      info.recording === undefined &&
-      !areaInDialog(controller, controllers)
-  );
+  const areaElsewhere = $derived(areaInDialog(controller, controllers));
 
   const measures = $derived(measuresOf(info));
   /** The "?" beside each of them, in their order, button changes then the polling rate, each
@@ -101,9 +193,66 @@
 
 <!-- Its sections, one under another, a line between each two. -->
 <div class="sections">
+  {#if info.keyboard && !info.recording}
+    <KeyboardMode area={!areaElsewhere} />
+  {/if}
+
+  <SendDetails {controller} />
+
   <section class="reported">
     <h3>{m.device_details()}</h3>
     <dl>
+      {#if info.recording !== undefined}
+        <dt>{m.device_source()}</dt>
+        <dd data-source={info.source}>
+          {m.via_recording({ source: sourceName[info.source](), file: info.recording })}
+        </dd>
+      {:else if !info.keyboard}
+        <dt>{m.device_source()}</dt>
+        <dd data-source={info.source}>
+          <span>{sourceName[info.source]()}</span>
+          {#if info.source === 'webhid'}
+            <button type="button" class="link" aria-describedby={heading} onclick={forget}
+              >{m.source_forget()}</button
+            >
+          {:else if offered}
+            <button
+              type="button"
+              class="link"
+              aria-describedby={heading}
+              onclick={() => chooseWebHid({ webhid, screen, controllers }, info)}
+              >{m.tile_use_webhid()}</button
+            >
+          {/if}
+        </dd>
+      {/if}
+      {#if switchable}
+        <dd class="under" data-switch>
+          <p id="{id}-offer">{m.switch_offer()}</p>
+          <button
+            type="button"
+            aria-describedby="{heading} {id}-offer {id}-switch"
+            onclick={switchToFull}
+          >
+            {m.switch_to_full()}
+          </button>
+          <span id="{id}-switch" role="status">{switchText}</span>
+        </dd>
+      {/if}
+      {#if note}
+        <dd class="under" data-unreported>
+          {m.unreported({ controls: note.controls })}
+          {#if note.readable && controllers.sources.webhid === 'live'}
+            {note.everywhere
+              ? m.unreported_webhid()
+              : m.unreported_webhid_on({ buses: note.buses })}
+          {:else if note.readable}
+            {note.everywhere
+              ? m.unreported_elsewhere()
+              : m.unreported_elsewhere_on({ buses: note.buses })}
+          {/if}
+        </dd>
+      {/if}
       {#if info.reported}
         <dt>{m.details_id()}</dt>
         <dd><code>{JSON.stringify(info.reported.id)}</code></dd>
@@ -125,8 +274,20 @@
       <dt>{m.details_key()}</dt>
       <dd><code>{info.key}</code></dd>
       <dt>{m.details_model()}</dt>
-      <dd><code>{screen.recognise(info).model?.id ?? '—'}</code></dd>
+      <dd><code>{known.model?.id ?? '—'}</code></dd>
       <ExtrasReadout {controller} />
+      {#if lights}
+        <dt>{m.device_player_lights()}</dt>
+        <dd data-player-lights>{lights}</dd>
+      {/if}
+      {#if colours}
+        <dt>{m.device_colours()}</dt>
+        <dd class="num" data-colours>{colours}</dd>
+      {/if}
+      {#if calibration}
+        <dt>{m.device_calibration()}<Explain explanation={EXPLAINED.calibration} /></dt>
+        <dd data-calibration={calibration}>{calibrationText[calibration]()}</dd>
+      {/if}
       <!-- What reaches the page of a stream the engine thins, beside the box that turns thinning
            off. Every row WebHID reads reaches it, so there the counts would repeat the report
            rate. -->
@@ -153,7 +314,24 @@
         {m.details_full_stream()}
       </label>
     {/if}
+    {#if !info.keyboard}
+      {#key info.id}
+        <WhichPad {controller} />
+      {/key}
+    {/if}
   </section>
+
+  {#if opposite.known}
+    <section aria-labelledby="{id}-socd-title" data-socd-results>
+      <h3 id="{id}-socd-title">{m.socd_title()}</h3>
+      <SocdResults {controller} />
+      <p>
+        <button type="button" aria-haspopup="dialog" onclick={() => openDialog('socd', info.id)}>
+          {opposite.checked ? m.socd_check_again() : m.socd_check()}
+        </button>
+      </p>
+    </section>
+  {/if}
 
   <section>
     <h3>{m.debug_measures()}</h3>
@@ -191,9 +369,6 @@
 
   <section>
     <h3>{m.debug_raw()}</h3>
-    {#if keys}
-      <KeyboardArea />
-    {/if}
     <RawLive {controller} {labels} />
     <BounceList {controller} {labels} />
   </section>
@@ -256,6 +431,41 @@
       overflow-wrap: anywhere;
     }
 
+    .under {
+      grid-column: 2;
+      color: var(--text-muted);
+    }
+
+    [data-switch] {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+    }
+
+    [data-switch] p {
+      flex-basis: 100%;
+      margin: 0;
+    }
+
+    .link {
+      --cut-control: 0px;
+      margin-inline-start: 0.6em;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent-text);
+      font-size: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .link:hover {
+      background: none;
+      text-decoration-thickness: 2px;
+    }
+
     .measures {
       display: grid;
       gap: 2px;
@@ -275,7 +485,8 @@
       gap: 6px;
     }
 
-    .record p {
+    .record p,
+    [data-socd-results] p {
       margin: 0;
       color: var(--text-muted);
     }

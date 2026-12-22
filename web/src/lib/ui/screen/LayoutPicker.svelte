@@ -1,15 +1,13 @@
 <!--
   How the chosen pad is drawn (docs/plan.md, Pad tools): in the pad tools, a button, Layout, whose
-  tooltip names the layout and the label set it is drawn with, and which opens the layouts, a
-  leverless board's two as one, which its drawing then chooses between; the drawing has the label
-  sets too (LabelSets.svelte). Both are remembered for the device. On a phone the button keeps only
-  its icon, its name in its tooltip and for screen readers. As `change`, in the pad's What it is
-  (Identity.svelte), the choice is named, "Pad · Xbox", and the same layouts open from Change after
-  it.
+  tooltip names the layout and the label set it is drawn with, and which opens both the layouts (a
+  leverless board's two as one, which its drawing then chooses between) and the label sets (Xbox,
+  PlayStation, Nintendo) under a Labels heading. Both are remembered for the device. On a phone the
+  button keeps only its icon, its name in its tooltip and for screen readers.
 -->
 <script lang="ts">
   import type { DeviceInfo } from '$lib/input/contract';
-  import type { LabelSet } from '$lib/model/controls';
+  import { LABEL_SETS, type LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
   import { LAYOUTS, type Layout } from '../pad/layouts';
@@ -28,6 +26,7 @@
   } = $props();
 
   const screen = getScreen();
+  const id = $props.id();
 
   const layoutName: Record<Layout, () => string> = {
     pad: m.layout_pad,
@@ -62,6 +61,11 @@
     screen.setDrawn(info, { layout });
     done();
   }
+
+  function chooseLabels(labels: LabelSet, done: () => void): void {
+    screen.setDrawn(info, { labels });
+    done();
+  }
 </script>
 
 {#snippet choices(done: () => void)}
@@ -77,6 +81,19 @@
       </button>
     </li>
   {/each}
+  <li><hr /></li>
+  <li class="labels" role="group" aria-labelledby="{id}-labels">
+    <span class="heading" id="{id}-labels">{m.toolbar_labels()}</span>
+    {#each LABEL_SETS as set (set)}
+      <button
+        type="button"
+        aria-pressed={drawn.labels === set}
+        onclick={() => chooseLabels(set, done)}
+      >
+        {labelSetName[set]()}
+      </button>
+    {/each}
+  </li>
 {/snippet}
 
 {#if change}
@@ -98,6 +115,22 @@
 
 <style>
   @layer components {
+    .labels {
+      display: grid;
+      gap: 2px;
+    }
+
+    .heading {
+      padding-block-start: 4px;
+      padding-inline: 10px;
+      font-size: 11px;
+      font-weight: 650;
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
     /* Change, after the choice's name on its line, as What it is puts Forget and Use WebHID after
        the source's: a line high, as tall as a finger needs, over the row's padding. Its choices
        keep the menu's own weight, not the row's. */

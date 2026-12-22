@@ -20,7 +20,6 @@
   import { getKeyboard } from '$lib/input/keyboard';
   import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
   import Announcer from '../Announcer.svelte';
   import Icon from '../Icon.svelte';
   import { CONTROLLERS_HEADING, focusHeading, headingId } from '../headings';
@@ -86,9 +85,6 @@
   /** The controllers shown: each pad once, through the source chosen for it. */
   const shown = $derived(screen.shownOf(controllers));
   const connected = $derived(shown.length > 0);
-  const panelLeft = $derived(
-    (screen.panelSide === 'start') !== (getTextDirection(getLocale()) === 'rtl')
-  );
   /** Whether the screen locks to 100dvh with no below-the-fold content: only in Focus mode on the
    * website's home view (and always inside the desktop app via :root[data-app]). Otherwise
    * connected pads keep the same website shell (header, guide/FAQ section and footer) and replace
@@ -159,7 +155,6 @@
   class:locked
   class:tool-route={view !== 'home'}
   class:panel-closed={!screen.panelShown || view !== 'home'}
-  class:panel-start={screen.panelSide === 'start'}
   class:panel-sized={screen.panelWidth !== undefined}
   style:--panel={screen.panelWidth === undefined ? undefined : `${screen.panelWidth}px`}
   data-models={screen.models ? 'read' : undefined}
@@ -187,14 +182,13 @@
             {#if screen.detailed}
               <button
                 type="button"
-                class="icon-button wb-btn"
-                aria-label={m.details_panel()}
-                title={m.details_panel()}
+                class="wb-raw"
                 aria-expanded={screen.panelShown}
                 aria-controls="details"
                 onclick={() => screen.showPanel(!screen.panelShown)}
               >
-                <Icon name={panelLeft ? 'panel-left' : 'panel'} />
+                <Icon name="debug" />
+                <span>{m.tab_raw()}</span>
               </button>
             {/if}
             <button
@@ -216,7 +210,7 @@
           <DetailsPanel />
         {/if}
         {#if screen.panelShown}
-          <PanelEdge start={screen.panelSide === 'start'} />
+          <PanelEdge />
         {/if}
       </div>
     </div>
@@ -382,9 +376,35 @@
       min-block-size: 30px;
     }
 
-    .wb-btn[aria-expanded='true'] {
+    .wb-raw {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      block-size: 30px;
+      min-block-size: 30px;
+      padding-inline: 10px;
+      border-color: var(--border-subtle);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .wb-raw :global(.icon) {
+      inline-size: 14px;
+      block-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .wb-raw:hover,
+    .wb-raw[aria-expanded='true'] {
       border-color: var(--accent);
       background: var(--accent-soft);
+    }
+
+    .wb-raw[aria-expanded='true'] :global(.icon) {
+      color: var(--accent-text);
     }
 
     :global(:root:not([data-app]):not([data-phone]))
@@ -413,17 +433,6 @@
       .workbench
       :global(:is(.stage, .panel .body)) {
       overscroll-behavior: auto;
-    }
-
-    @media (min-width: 45em) {
-      :global(:root:not([data-app]):not([data-phone]))
-        .screen.connected:not(.locked):not(.tool-route).panel-start
-        .workbench {
-        grid-template-columns: var(--panel-width) minmax(0, 1fr);
-        grid-template-areas:
-          'bar bar'
-          'panel stage';
-      }
     }
 
     :global(:root:not([data-app]):not([data-phone]))
@@ -490,28 +499,6 @@
       --panel-width: clamp(16rem, var(--panel), calc(100vw - 30rem));
     }
 
-    /* Moved to the stage's start, as an IDE's side panel can be; a phone has no panel. */
-    :global(:where(:root:not([data-phone]))) .screen.panel-start {
-      grid-template-columns: var(--panel-width) minmax(0, 1fr);
-      grid-template-areas:
-        'top top'
-        'panel stage'
-        'below below';
-    }
-
-    .screen.locked.panel-start {
-      grid-template-areas:
-        'top top'
-        'panel stage';
-    }
-
-    :global(:root[data-app]) .screen.panel-start {
-      grid-template-areas:
-        'top top'
-        'panel stage'
-        'status status';
-    }
-
     /* With the panel hidden, the stage takes its column. */
     .screen.panel-closed {
       grid-template-columns: minmax(0, 1fr);
@@ -541,8 +528,7 @@
 
     /* Narrower than 45em, the stage keeps the window's width, and the panel stands over it. */
     @media (max-width: 44.99em) {
-      :global(:where(:root:not([data-phone]))) .screen,
-      :global(:where(:root:not([data-phone]))) .screen.panel-start {
+      :global(:where(:root:not([data-phone]))) .screen {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas:
           'top'
@@ -550,15 +536,13 @@
           'below';
       }
 
-      .screen.locked,
-      .screen.locked.panel-start {
+      .screen.locked {
         grid-template-areas:
           'top'
           'stage';
       }
 
-      :global(:root[data-app]) .screen,
-      :global(:root[data-app]) .screen.panel-start {
+      :global(:root[data-app]) .screen {
         grid-template-areas:
           'top'
           'stage'

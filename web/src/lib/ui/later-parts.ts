@@ -15,7 +15,6 @@ export { default as ButtonsCard } from './ButtonsCard.svelte';
 export { default as ControllerDetails } from './ControllerDetails.svelte';
 export { default as Explanation } from './Explanation.svelte';
 export { default as FrequencyNote } from './FrequencyNote.svelte';
-export { default as LabelSets } from './LabelSets.svelte';
 export { default as Leverless } from './pad/Leverless.svelte';
 export { default as LeverlessDirections } from './LeverlessDirections.svelte';
 export { default as LightPanel } from './LightPanel.svelte';

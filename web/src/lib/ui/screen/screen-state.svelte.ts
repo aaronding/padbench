@@ -39,7 +39,7 @@ export interface Drawn extends Labelling {
 export type TesterView = 'home' | 'polling';
 
 /** The details panel's tabs, in order. */
-export const TABS = ['controller', 'raw'] as const;
+export const TABS = ['raw'] as const;
 export type Tab = (typeof TABS)[number];
 
 /** Whether the page runs in a phone's browser, an iPhone's or an Android phone's, which
@@ -50,9 +50,6 @@ export type Tab = (typeof TABS)[number];
 export function onPhone(): boolean {
   return typeof document !== 'undefined' && document.documentElement.hasAttribute('data-phone');
 }
-
-/** The parts of a tab a press elsewhere opens it at: the Controller tab's what the pad is. */
-export type Part = 'identity';
 
 /** The notices a player can hide with "Not now", kept hidden in this browser. */
 export const NOTICES_KEY = 'padbench.notices';
@@ -65,11 +62,8 @@ export type PadSource = 'gamepad' | 'webhid';
 
 /** Where the source last chosen for a pad of each model is kept, by device key, in this browser. */
 export const SOURCES_KEY = 'padbench.sources';
-/** Where the details panel's width, as dragged, and its side are kept: `{width, side}`. */
+/** Where the Raw panel's width, as dragged, is kept: `{width}`. */
 export const PANEL_KEY = 'padbench.panel';
-
-/** The stage's side the details panel is docked on: its end, as it starts, or its start. */
-export type PanelSide = 'start' | 'end';
 
 /** Where an older version kept its Standard or Advanced view, which the source chosen per pad
  * replaced; removed, so nothing is kept that /privacy does not list. */
@@ -209,28 +203,25 @@ export class Screen {
    * which the drawing rings for LOCATED_MS (see locate). */
   located: { id: DeviceId; control: string } | undefined = $state.raw();
   #locating: ReturnType<typeof setTimeout> | undefined;
-  /** Whether the details panel shows where it is docked beside the stage, from 45em, until its
-   * button hides it; and on a narrower window, a computer's, where it shows over the stage, whether
-   * its button showed it there, which leaves the stage the window until it does. */
-  panelOpen = $state(true);
+  /** Whether the Raw panel shows where it is docked beside the stage, from 45em, once its
+   * button opens it; and on a narrower window, a computer's, where it shows over the stage, whether
+   * its button showed it there. Hidden by default so the workbench keeps the full width. */
+  panelOpen = $state(false);
   panelOver = $state(false);
   /** Whether the window is wide enough for the panel to be docked. */
   readonly #docked = new MediaQuery('(min-width: 45em)');
-  /** The details panel's width in pixels as its edge was dragged, or none for its own, which
-   * follows the window; and the stage's side it is docked on. Kept in this browser. */
+  /** The Raw panel's width in pixels as its edge was dragged, or none for its own, which
+   * follows the window. Kept in this browser. */
   panelWidth: number | undefined = $state();
-  panelSide: PanelSide = $state('end');
-  /** Whether the phone's menu is open, and whether it shows its settings rather than the details'
-   * tab, where the chosen controller's details can show; with none, it shows the settings alone. */
+  /** Whether the phone's menu is open, and whether it shows its settings rather than Raw,
+   * where the chosen controller's details can show; with none, it shows the settings alone. */
   menuOpen = $state(false);
   menuSettings = $state(false);
-  /** Whether the screen is a phone's, upright or sideways, where the menu holds the details. */
+  /** Whether the screen is a phone's, upright or sideways, where the menu holds Raw. */
   readonly phone = onPhone();
   readonly #landscape = new MediaQuery('(orientation: landscape)');
-  /** The details panel's tab. */
-  tab: Tab = $state('controller');
-  /** The part of the tab to bring into view once it shows, until the tab has. */
-  part: Part | undefined = $state();
+  /** The open details tab (Raw). */
+  tab: Tab = $state('raw');
   /** The notices hidden with "Not now". */
   dismissed: Notice[] = $state([]);
   /** models.json, once the page has read it; until then, and if it cannot, each pad is drawn as
@@ -278,11 +269,10 @@ export class Screen {
       }
       const panel: unknown = JSON.parse(storage.getItem(PANEL_KEY) ?? '{}');
       if (panel !== null && typeof panel === 'object') {
-        const { width, side } = panel as { width?: unknown; side?: unknown };
+        const { width } = panel as { width?: unknown };
         if (typeof width === 'number' && Number.isFinite(width) && width > 0) {
           this.panelWidth = width;
         }
-        if (side === 'start' || side === 'end') this.panelSide = side;
       }
     } catch {
       // Storage can be blocked, or hold something else; the defaults stand.
@@ -381,11 +371,9 @@ export class Screen {
     }
   }
 
-  /** Opens a tab of the details, at one of its parts where given: in the panel, and on a phone in
-   * its menu. */
-  open(tab: Tab, part?: Part): void {
+  /** Opens the Raw panel, or on a phone its menu at Raw. */
+  open(tab: Tab = 'raw'): void {
     this.tab = tab;
-    this.part = part;
     if (this.phone) {
       this.menuSettings = false;
       this.menuOpen = true;
@@ -549,16 +537,10 @@ export class Screen {
     this.all = true;
   }
 
-  /** Moves the details panel to the stage's other side, and keeps it there. */
-  movePanel(storage: Pick<Storage, 'setItem'> = localStorage): void {
-    this.panelSide = this.panelSide === 'end' ? 'start' : 'end';
-    this.keepPanel(storage);
-  }
-
-  /** Keeps the details panel's width, as dragged, and its side, in this browser. */
+  /** Keeps the Raw panel's width, as dragged, in this browser. */
   keepPanel(storage: Pick<Storage, 'setItem'> = localStorage): void {
     try {
-      storage.setItem(PANEL_KEY, JSON.stringify({ width: this.panelWidth, side: this.panelSide }));
+      storage.setItem(PANEL_KEY, JSON.stringify({ width: this.panelWidth }));
     } catch {
       // Storage can be blocked; the panel stays as it is for the visit.
     }
@@ -612,7 +594,7 @@ export class Screen {
     const keyboard = added.find((c) => c.info.keyboard && !c.info.recording && shown.includes(c));
     if (keyboard) {
       this.choose(keyboard.info.id);
-      this.open('controller', 'identity');
+      this.open('raw');
     } else if (!shown.some((c) => c.info.id === this.chosen)) {
       const chosen = devices.find((c) => c.info.id === this.chosen);
       const other = chosen && linkOf(chosen);
