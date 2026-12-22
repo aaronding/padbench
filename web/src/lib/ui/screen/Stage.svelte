@@ -225,24 +225,21 @@
   const triggerMotors = $derived(
     xbox && chosen !== undefined && writes.support(chosen.info, 'triggerRumble') !== 'none'
   );
-  /** Whether the motor test can show for the chosen pad: as the other panels, and through the
-   * Gamepad API too, where the browser rumbles the pad; and on Xbox's stage wherever its source
-   * plays any of its motors, its grips' or its triggers' (xbox.ts). */
+  /** Whether the motor test can show for the chosen pad: on PlayStation and Nintendo stages as
+   * their panels do (and through the Gamepad API where the browser rumbles it), and on Xbox and
+   * every other pad wherever its source plays any of its motors. */
   const motorPanels = $derived(
     chosen !== undefined &&
-      (xbox
-        ? xboxMotorsShow(
+      !chosen.info.keyboard &&
+      (playstation !== undefined || nintendo !== undefined
+        ? motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none')
+        : xboxMotorsShow(
             chosen.info,
             writes.support(chosen.info, 'rumble') !== 'none' || triggerMotors
-          )
-        : motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none'))
+          ))
   );
-  /** Whether Vibrate shows the motor test on the PlayStation, Nintendo or Xbox stage. */
-  const motorTest = $derived(
-    (playstation !== undefined || nintendo !== undefined || xbox) &&
-      motorPanels &&
-      screen.motorsOpen
-  );
+  /** Whether Vibrate shows the motor test panel. */
+  const motorTest = $derived(motorPanels && screen.motorsOpen);
   /** Whether Triggers shows the trigger test on a DualSense's stage, unless the motor test shows,
    * the two showing in turn. */
   const triggerTest = $derived(
@@ -357,10 +354,9 @@
   /** Columns for every controller at once: about as many as rows. */
   const columns = $derived(Math.max(1, Math.ceil(Math.sqrt(devices.length))));
 
-  /** A drawing's heading in All: its controller is chosen, and the details panel comes back. */
+  /** A drawing's heading in All: its controller is chosen. */
   function pick(c: Controller): void {
     screen.choose(c.info.id);
-    screen.panelOpen = true;
   }
 </script>
 
@@ -492,10 +488,8 @@
             board={!isPad(drawn.layout)}
             at={drawn.skin && DRAWINGS[drawn.skin].status}
           />
-          <!-- On a leverless board, whether its directions are round buttons or keys; and on
-               every drawing but a pad's own, its label sets. -->
+          <!-- On a leverless board, whether its directions are round buttons or keys. -->
           <parts.LeverlessDirections info={chosen.info} layout={drawn.layout} />
-          <parts.LabelSets info={chosen.info} {drawn} />
         </div>
       {:else}
         <!-- A pad that sends nothing until it is set up says so while it waits; once it reports,

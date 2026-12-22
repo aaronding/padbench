@@ -11,8 +11,6 @@
   import { m } from '$lib/paraglide/messages.js';
   import { getScreen } from './screen-state.svelte';
 
-  let { start }: { start: boolean } = $props();
-
   const screen = getScreen();
 
   /** A step of the arrow keys, and with Shift; the panel's least width and the least the stage
@@ -49,11 +47,10 @@
     };
   });
 
-  /** Which way a move to the right widens the panel: where the panel is on the right, it narrows
-   * it. */
+  /** Which way a move to the right widens the panel: docked on the end side, moving right narrows
+   * it in LTR and widens it in RTL. */
   function towards(): number {
-    const rtl = getComputedStyle(edge).direction === 'rtl';
-    return start === rtl ? -1 : 1;
+    return getComputedStyle(edge).direction === 'rtl' ? 1 : -1;
   }
 
   function set(px: number): void {
@@ -103,7 +100,6 @@
 <div
   bind:this={edge}
   class="edge"
-  class:start
   role="separator"
   aria-orientation="vertical"
   aria-controls="details"
@@ -131,11 +127,6 @@
       margin-inline-start: -4px;
       cursor: col-resize;
       touch-action: none;
-    }
-
-    .edge.start {
-      justify-self: end;
-      margin-inline: 0 -4px;
     }
 
     .edge:hover,

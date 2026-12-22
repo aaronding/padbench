@@ -18,7 +18,7 @@
   import { getControllers } from '$lib/input/controllers.svelte';
   import { unreviewed } from '$lib/languages';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale, getTextDirection, localizeHref } from '$lib/paraglide/runtime';
+  import { localizeHref } from '$lib/paraglide/runtime';
   import Brand from '../Brand.svelte';
   import AddController from './AddController.svelte';
   import { openDialog } from '../dialogs/dialogs';
@@ -35,10 +35,6 @@
   import { inApp, intoHelp, menuOnTitleBar, pressOnTitleBar, windowControl } from './window';
 
   const screen = getScreen();
-  /** Whether the details panel stands at the window's left, which the panel's button shows. */
-  const panelLeft = $derived(
-    (screen.panelSide === 'start') !== (getTextDirection(getLocale()) === 'rtl')
-  );
   const controllers = getControllers();
 
   /** Inside the app, where this bar is the window's title bar. */
@@ -197,14 +193,13 @@
     {#if appBar && screen.detailed && screen.view === 'home'}
       <button
         type="button"
-        class="icon-button panel-button"
-        aria-label={m.details_panel()}
-        title={m.details_panel()}
+        class="panel-button top-raw"
         aria-expanded={screen.panelShown}
         aria-controls="details"
         onclick={() => screen.showPanel(!screen.panelShown)}
       >
-        <Icon name={panelLeft ? 'panel-left' : 'panel'} />
+        <Icon name="debug" />
+        <span>{m.tab_raw()}</span>
       </button>
     {/if}
 
@@ -448,10 +443,36 @@
       background: var(--accent-soft);
     }
 
+    .top-raw {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 32px;
+      padding-inline: 10px;
+      border-color: var(--border-subtle);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 550;
+      white-space: nowrap;
+    }
+
+    .top-raw :global(.icon) {
+      inline-size: 15px;
+      block-size: 15px;
+      color: var(--text-muted);
+    }
+
+    .top-raw:hover,
     .panel-button[aria-expanded='true'],
     .focus-button[aria-pressed='true'] {
       border-color: var(--accent);
       background: var(--accent-soft);
+    }
+
+    .panel-button[aria-expanded='true'] :global(.icon) {
+      color: var(--accent-text);
     }
 
     .get-app {

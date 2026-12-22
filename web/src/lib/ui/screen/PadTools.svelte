@@ -100,14 +100,15 @@
   const plays = (info: DeviceInfo) =>
     writes.support(info, 'rumble') !== 'none' || writes.support(info, 'triggerRumble') !== 'none';
 
-  /** Whether the motor test can show for the chosen pad where it is: as the other panels, and
-   * through the Gamepad API too, where the browser rumbles the pad; and on Xbox's stage wherever
-   * its source plays any of its motors (xbox.ts). */
+  /** Whether the motor test can show for the chosen pad where it is: on PlayStation and Nintendo
+   * stages as their panels do (and through the Gamepad API where the browser rumbles it), and on
+   * Xbox and every other pad wherever its source plays any of its motors. */
   const motorPanels = $derived(
     chosen !== undefined &&
-      (xbox
-        ? xboxMotorsShow(chosen.info, plays(chosen.info))
-        : motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none'))
+      !chosen.info.keyboard &&
+      (playstation || nintendo
+        ? motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none')
+        : xboxMotorsShow(chosen.info, plays(chosen.info)))
   );
 
   /** On Xbox's stage, where WebHID reads the pad through the device Windows makes for it, which
@@ -119,15 +120,13 @@
     return twin?.info.source === 'gamepad' && plays(twin.info) ? twin : undefined;
   });
 
-  /** Whether Vibrate opens the motor test, on the PlayStation, Nintendo and Xbox stages, rather
-   * than playing the vibration test: wherever it can show, or WebHID can be chosen for it and
-   * could rumble the pad; on Xbox's stage, where it can show, or where the pad's Gamepad API
-   * reading can play it. Where neither, nothing here can rumble the pad, which has no Vibrate. */
+  /** Whether Vibrate opens the motor test panel: on any non-recording, non-keyboard pad that can
+   * rumble (or where WebHID / Xbox's Gamepad twin can rumble it). */
   const motorTest = $derived.by(() => {
-    if (!chosen || chosen.info.recording || !(nintendo || playstation || xbox)) return false;
+    if (!chosen || chosen.info.recording || chosen.info.keyboard) return false;
     if (motorPanels) return true;
     if (xbox) return gamepadTwin !== undefined;
-    return hid && webHidRumbles(chosen.info, controllers, screen);
+    return (playstation || nintendo) && hid && webHidRumbles(chosen.info, controllers, screen);
   });
 
   /** Opens or closes a panel's card; the trigger test's and the motor test's show in turn, so

@@ -142,11 +142,7 @@
           <PhoneSettings done={() => close(false)} openRecording={() => file.click()} />
         {:else if chosen && parts}
           <!-- The details come with what only a pad shows, once the page has painted. -->
-          <parts.ControllerDetails
-            controller={chosen}
-            labels={screen.drawn(chosen.info).labels}
-            tab={current}
-          />
+          <parts.ControllerDetails controller={chosen} labels={screen.drawn(chosen.info).labels} />
         {/if}
       </div>
     {/if}

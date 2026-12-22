@@ -490,8 +490,7 @@ describe('Screen, choosing a controller', () => {
     const keyboard = device('keyboard:1', { source: 'keyboard', keyboard: true, key: 'keyboard' });
     screen.sync([pad, keyboard]);
     expect(screen.chosen).toBe('keyboard:1');
-    expect(screen.tab).toBe('controller');
-    expect(screen.part).toBe('identity');
+    expect(screen.tab).toBe('raw');
     // A new mapping brings the keyboard back under a new id, which is chosen again.
     const again = device('keyboard:2', { source: 'keyboard', keyboard: true, key: 'keyboard' });
     screen.sync([pad, again]);
@@ -883,26 +882,26 @@ describe('Screen, how a device is drawn', () => {
   });
 });
 
-describe('Screen, the details panel', () => {
-  it('keeps its width as dragged and its side, and reads them back, past what it cannot use', () => {
+describe('Screen, the Raw panel', () => {
+  it('starts hidden by default, keeps its width as dragged, and reads it back past invalid values', () => {
     const storage = memory();
     const screen = new Screen();
-    expect([screen.panelWidth, screen.panelSide]).toEqual([undefined, 'end']);
+    expect([screen.panelOpen, screen.panelWidth]).toEqual([false, undefined]);
     screen.panelWidth = 420;
-    screen.movePanel(storage);
-    expect(JSON.parse(storage.map.get(PANEL_KEY)!)).toEqual({ width: 420, side: 'start' });
+    screen.keepPanel(storage);
+    expect(JSON.parse(storage.map.get(PANEL_KEY)!)).toEqual({ width: 420 });
     const again = new Screen();
     again.restore(storage);
-    expect([again.panelWidth, again.panelSide]).toEqual([420, 'start']);
-    // Its own width again, and back at the end.
+    expect(again.panelWidth).toBe(420);
+    // Its own width again.
     again.panelWidth = undefined;
-    again.movePanel(storage);
+    again.keepPanel(storage);
     const third = new Screen();
     third.restore(storage);
-    expect([third.panelWidth, third.panelSide]).toEqual([undefined, 'end']);
+    expect(third.panelWidth).toBeUndefined();
     // Anything else stored there is passed over.
     const odd = new Screen();
-    odd.restore(memory({ [PANEL_KEY]: JSON.stringify({ width: 'wide', side: 'left' }) }));
-    expect([odd.panelWidth, odd.panelSide]).toEqual([undefined, 'end']);
+    odd.restore(memory({ [PANEL_KEY]: JSON.stringify({ width: 'wide' }) }));
+    expect(odd.panelWidth).toBeUndefined();
   });
 });

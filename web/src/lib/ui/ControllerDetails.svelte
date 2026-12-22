@@ -1,23 +1,18 @@
 <!--
-  The chosen controller's details, in the details panel (docs/plan.md, Details panel): its name,
-  for screen readers alone, since the stage heads it already, and with several sources, which one
-  this reading came through, as the pad's tools show it; and the open tab: Controller or Raw. The
-  same details show a pad read through the Gamepad API or WebHID in a
-  browser and through the engine in the app, with its controls in the same order and in the label
-  set it is drawn with.
+  The chosen controller's Raw details (docs/plan.md, Details panel): its name, for screen readers
+  alone, since the stage heads it already, and with several sources, which one this reading came
+  through; then RawTab with device details, copy/check/recording tools, live raw values, axes,
+  motion, comparison, and raw HID reports.
 -->
 <script lang="ts">
   import { SOURCE_KINDS, type SourceKind } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import type { LabelSet } from '$lib/model/controls';
   import { m } from '$lib/paraglide/messages.js';
-  import ControllerTab from './details/ControllerTab.svelte';
   import RawTab from './details/RawTab.svelte';
   import { nameOf } from './names';
-  import type { Tab } from './screen/screen-state.svelte';
 
-  let { controller, labels, tab }: { controller: Controller; labels: LabelSet; tab: Tab } =
-    $props();
+  let { controller, labels }: { controller: Controller; labels: LabelSet } = $props();
 
   const controllers = getControllers();
 
@@ -51,11 +46,7 @@
 
 <article class="controller">
   <h2 id={heading} class="visually-hidden" aria-label={several ? label : undefined}>{name}</h2>
-  {#if tab === 'controller'}
-    <ControllerTab {controller} {heading} />
-  {:else}
-    <RawTab {controller} {labels} name={label} />
-  {/if}
+  <RawTab {controller} {labels} name={label} {heading} />
 </article>
 
 <style>
