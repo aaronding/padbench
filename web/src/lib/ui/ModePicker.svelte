@@ -1,36 +1,32 @@
 <!--
-  The mode: Auto, which follows the system, Light or Dark, saved for the next visit, and followed
-  at once by padbench's other pages open beside this one, such as the app's other window
-  (docs/plan.md, Mode and skins). In the bottom bar it is `compact`, three small icons named for
-  what they choose, as slim segments, the one chosen filled; in a top bar, `bar` shows three icon
-  buttons, or `menu` shows one toggle button defaulting to the current system appearance (Light or
-  Dark) and toggling directly to the other while saving the choice; otherwise, as in the phone's
-  menu, three labelled segments.
+  Light / dark mode toggle (docs/plan.md, Mode and skins): defaults to the system's current
+  appearance on first load and toggles directly to the opposite mode while saving the choice in
+  localStorage, followed at once by padbench's other pages open beside this one. Shown as a
+  32px icon button in the website/Help top bar, a compact 22px icon button in the desktop app
+  bottom bar, or a labelled button in the phone menu's Settings.
 -->
+<script module lang="ts">
+  import { MODE_KEY, savedMode, setMode, type Mode } from '$lib/styles/mode';
+
+  // Shared reactive state across every ModePicker mounted in the same document (e.g. Help's
+  // sticky header and mobile drawer) so toggling one updates every instance immediately.
+  let mode = $state<Mode>('auto');
+  let systemDark = $state(false);
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { MODE_KEY, MODES, savedMode, setMode, type Mode } from '$lib/styles/mode';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from './Icon.svelte';
 
-  let {
-    compact = false,
-    bar = false,
-    menu = false
-  }: { compact?: boolean; bar?: boolean; menu?: boolean } = $props();
+  let { compact = false, labelled = false }: { compact?: boolean; labelled?: boolean } = $props();
 
-  const icons = { auto: 'auto', light: 'sun', dark: 'moon' } as const;
+  const icons = { light: 'sun', dark: 'moon' } as const;
 
-  const names: Record<Mode, () => string> = {
-    auto: m.mode_auto,
+  const names: Record<'light' | 'dark', () => string> = {
     light: m.mode_light,
     dark: m.mode_dark
   };
-
-  // Prerendered pages cannot know the saved choice, so it is read once the page runs; the page
-  // itself is already in the right mode, from static/mode.js.
-  let mode = $state<Mode>('auto');
-  let systemDark = $state(false);
 
   onMount(() => {
     mode = savedMode();
@@ -62,48 +58,21 @@
 
 <svelte:window onstorage={follow} />
 
-{#if menu}
-  <button
-    type="button"
-    class="icon-button mode-toggle"
-    aria-label={names[opposite]()}
-    title={names[opposite]()}
-    onclick={() => choose(opposite)}
-  >
-    <Icon name={icons[effective]} />
-  </button>
-{:else}
-  <div class:segments={!bar} class:compact class:bar role="group" aria-label={m.mode_label()}>
-    {#each MODES as each (each)}
-      {#if bar}
-        <button
-          type="button"
-          class="icon-button"
-          aria-pressed={mode === each}
-          aria-label={names[each]()}
-          title={names[each]()}
-          onclick={() => choose(each)}
-        >
-          <Icon name={icons[each]} />
-        </button>
-      {:else if compact}
-        <button
-          type="button"
-          aria-pressed={mode === each}
-          aria-label={names[each]()}
-          title={names[each]()}
-          onclick={() => choose(each)}
-        >
-          <Icon name={icons[each]} />
-        </button>
-      {:else}
-        <button type="button" aria-pressed={mode === each} onclick={() => choose(each)}>
-          <span class="bold-width" data-text={names[each]()}>{names[each]()}</span>
-        </button>
-      {/if}
-    {/each}
-  </div>
-{/if}
+<button
+  type="button"
+  class="mode-toggle"
+  class:icon-button={!compact && !labelled}
+  class:compact
+  class:labelled
+  aria-label={labelled ? undefined : names[opposite]()}
+  title={names[opposite]()}
+  onclick={() => choose(opposite)}
+>
+  <Icon name={icons[effective]} />
+  {#if labelled}
+    <span>{names[opposite]()}</span>
+  {/if}
+</button>
 
 <style>
   @layer components {
@@ -117,49 +86,39 @@
       color: var(--text);
     }
 
-    /* Slim segments, drawn as every row of segments is, the group cut at its outer corners
-       only, a little less than a full-size row's. */
-    .compact {
-      --cut-group: 4px;
-    }
-
-    /* Even sizes throughout, so the icon sits on whole pixels, centred. */
-    .compact > button {
+    .mode-toggle.compact {
+      --cut-control: 4px;
       display: inline-grid;
       place-items: center;
       min-block-size: 22px;
       block-size: 22px;
       inline-size: 28px;
       padding: 0;
-      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
+      background: none;
     }
 
-    .compact > button:hover {
-      color: var(--text);
-    }
-
-    .compact > button[aria-pressed='true'] {
-      color: var(--accent-text);
-    }
-
-    @media (forced-colors: active) {
-      .compact > button[aria-pressed='true'] {
-        forced-color-adjust: none;
-        border-color: Highlight;
-        background: Highlight;
-        color: HighlightText;
-      }
-    }
-
-    .compact :global(.icon) {
+    .mode-toggle.compact :global(.icon) {
       inline-size: 14px;
       block-size: 14px;
     }
 
-    /* In a top bar, the top bar's icon buttons side by side. */
-    .bar {
+    .mode-toggle.labelled {
       display: inline-flex;
-      gap: 2px;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding-inline: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .mode-toggle.labelled :global(.icon) {
+      inline-size: 16px;
+      block-size: 16px;
+      flex: none;
     }
   }
 </style>

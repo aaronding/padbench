@@ -445,31 +445,6 @@ test('on a phone, a "?" opens a sheet across the screen\'s foot, which Escape an
   expect(Math.round(side.y + side.height)).toBe(390);
 });
 
-/** A colour as the browser paints it, in sRGB, read back through a canvas. */
-function painted(page: Page, colour: string): Promise<number[]> {
-  return page.evaluate((colour) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const g = canvas.getContext('2d', { willReadFrequently: true })!;
-    g.fillStyle = colour;
-    g.fillRect(0, 0, 1, 1);
-    return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)];
-  }, colour);
-}
-
-/** WCAG's contrast ratio between two sRGB colours. */
-function contrast(a: number[], b: number[]): number {
-  const luminance = (rgb: number[]) => {
-    const [r, g, b] = rgb.map((v) => {
-      const c = v / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
-
 /** How a "?" draws its disc and its question mark. */
 function drawn(mark: Locator): Promise<{ disc: string; glyph: string; surface: string }> {
   return mark.evaluate((button) => {
@@ -483,23 +458,6 @@ function drawn(mark: Locator): Promise<{ disc: string; glyph: string; surface: s
       glyph: getComputedStyle(button.querySelector('path')!).stroke,
       surface
     };
-  });
-}
-
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`in High contrast, ${colorScheme}, the open "?" is filled, its question mark cut out of the disc`, async ({
-    page
-  }) => {
-    await page.emulateMedia({ colorScheme });
-    await page.addInitScript(() => localStorage.setItem('padbench.skin', 'contrast'));
-    await withPad(page);
-    const drift = explain(page.locator('#stage'), HELP.help_explain_drift_q);
-    expect((await drawn(drift)).disc).toBe('none');
-    await drift.click();
-    const { disc, glyph, surface } = await drawn(drift);
-    const [d, g, s] = await Promise.all([disc, glyph, surface].map((c) => painted(page, c)));
-    expect(contrast(d, s)).toBeGreaterThanOrEqual(3);
-    expect(contrast(g, d)).toBeGreaterThanOrEqual(3);
   });
 }
 

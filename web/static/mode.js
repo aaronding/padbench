@@ -23,8 +23,10 @@
       const mode = localStorage.getItem('padbench.mode');
       if (mode === 'light' || mode === 'dark') root.dataset.mode = mode;
       else delete root.dataset.mode;
-      if (localStorage.getItem('padbench.skin') === 'contrast') root.dataset.skin = 'contrast';
-      else delete root.dataset.skin;
+      // High contrast has been removed; clear any previously saved choice so existing users return
+      // to the default skin automatically.
+      delete root.dataset.skin;
+      localStorage.removeItem('padbench.skin');
     } catch {
       // Storage can be blocked; the page then follows the system.
     }
@@ -32,7 +34,7 @@
   show();
   // Fired only by another page's change; a key of null is storage cleared.
   addEventListener('storage', (event) => {
-    if (event.key === null || event.key === 'padbench.mode' || event.key === 'padbench.skin') {
+    if (event.key === null || event.key === 'padbench.mode') {
       show();
     }
   });

@@ -251,6 +251,9 @@
       lines.push(
         `Intervals (${stats.n}): Min ${formatMs(stats.p01)} ms · Median ${formatMs(stats.med)} ms · 99% ${formatMs(stats.p99)} ms`
       );
+      if (fullReports && stats.pauses > 0) {
+        lines.push(`Stalls (>100 ms): ${stats.pauses} (up to ${formatMs(stats.maxPause)} ms)`);
+      }
     }
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -592,6 +595,7 @@
   const hasLoss = $derived(lossKnown && stats.loss > 0.01);
   const hadLoss = $derived(lossKnown && !hasLoss && peakLoss > 0.01);
   const anyLossWarning = $derived(hasLoss || hadLoss);
+  const hasStalls = $derived(fullReports && hasData && stats.pauses > 0);
   const spikeWarn = $derived(
     hasData && stats.step !== null && stats.max > Math.max(stats.step * 2.5, 4)
   );
@@ -628,6 +632,7 @@
     if (fullReports) {
       if (hasLoss) return { tone: 'warn' as const, label: m.polling_ui_status_loss() };
       if (hadLoss) return { tone: 'warn' as const, label: m.polling_ui_status_loss_seen() };
+      if (hasStalls) return { tone: 'warn' as const, label: m.polling_ui_status_stalls() };
       return { tone: 'ok' as const, label: m.polling_ui_status_live() };
     }
     if (!done) return { tone: 'live' as const, label: m.polling_ui_status_measuring() };
@@ -644,6 +649,12 @@
     if (fullReports) {
       if (hasLoss) return m.polling_ui_verdict_loss({ loss: formatLoss(stats.loss) });
       if (hadLoss) return m.polling_ui_verdict_loss_seen({ loss: formatLoss(peakLoss) });
+      if (hasStalls) {
+        return m.polling_ui_verdict_stalls({
+          pauses: String(stats.pauses),
+          ms: formatMs(stats.maxPause)
+        });
+      }
       if (stats.tier !== null) return m.polling_ui_verdict_live_hid({ tier: String(stats.tier) });
       return m.polling_ui_verdict_wait_hid();
     }
@@ -1110,16 +1121,27 @@
         </div>
       </dl>
 
-      {#if !fullReports || !hasData || anyLossWarning || timestampFrozen || !controller}
+      {#if !fullReports || !hasData || anyLossWarning || hasStalls || timestampFrozen || !controller}
         <div class="result-foot">
           <div class="verdict-line">
             <span
               class="verdict-icon"
-              class:warn={anyLossWarning || timestampFrozen}
+              class:warn={anyLossWarning || hasStalls || timestampFrozen}
               aria-hidden="true">i</span
             >
             <span>{verdictText}</span>
           </div>
+          {#if anyLossWarning && hasStalls}
+            <div class="verdict-line">
+              <span class="verdict-icon warn" aria-hidden="true">i</span>
+              <span>
+                {m.polling_ui_verdict_stalls({
+                  pauses: String(stats.pauses),
+                  ms: formatMs(stats.maxPause)
+                })}
+              </span>
+            </div>
+          {/if}
           {#if controller && !fullReports}
             {#if hid}
               <button

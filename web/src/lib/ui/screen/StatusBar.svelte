@@ -19,7 +19,6 @@
   import LanguagePicker from '../LanguagePicker.svelte';
   import ModePicker from '../ModePicker.svelte';
   import { playChosen, RECORDING_TYPES } from '../recording';
-  import SkinToggle from '../SkinToggle.svelte';
   import { intoHelp } from './window';
 
   const controllers = getControllers();
@@ -110,7 +109,6 @@
   {/if}
   <span class="spacer"></span>
   <ModePicker compact />
-  <SkinToggle />
   <span class="rule" aria-hidden="true"></span>
   <LanguagePicker compact />
   {#if unreviewed()}

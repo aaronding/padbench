@@ -1062,12 +1062,12 @@ test("a recording's notice stays first while it is open, a hidden page's or a gu
     { ...sample('devices.jsonl', 6), id: 1, t: 0 }
   ]);
   await open(page, unplaced);
-  await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'pad');
+  await expect(notice).toHaveAttribute('data-notice', 'playback');
+  await expect(notice.locator('.more')).toHaveText('+1 more');
+  await expect(page.locator('.stage .live-pad .pad-drawing')).toHaveAttribute('data-layout', 'pad');
   await expect(
     page.locator('#stage').getByRole('button', { name: 'Layout', exact: true })
   ).toHaveAttribute('title', 'Pad · Xbox');
-  await expect(notice).toHaveAttribute('data-notice', 'playback');
-  await expect(notice.locator('.more')).toHaveText('+1 more');
   await close(page);
   await expect(notice).toHaveCount(0);
 });

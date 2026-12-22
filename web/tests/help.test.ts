@@ -255,15 +255,13 @@ test('the page comes first, beside the navigation, which a phone keeps in its me
   expect(wide[1].x + wide[1].width).toBeLessThanOrEqual(wide[0].x + 1);
   await expect(opens).toBeHidden();
 
-  // On a phone the top bar is one row: the logo alone, Help and the way back as icons, still
-  // named for screen readers, and the menu button. The tree and the settings are in the menu.
+  // On a phone the top bar is one row: the logo, the light/dark toggle, and the menu button; the
+  // navigation, language picker and Help tree sit in the menu.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(nav).toBeHidden();
-  await expect(top.getByRole('group', { name: 'Mode' })).toBeHidden();
+  await expect(top.getByRole('combobox', { name: 'Language' })).toBeHidden();
   await expect(top.locator('.brand')).toHaveText('PadBench');
-  expect((await top.locator('.brand').boundingBox())!.width).toBeLessThan(40);
-  await expect(top.getByRole('link', { name: HELP.help_title, exact: true })).toBeVisible();
-  await expect(top.getByRole('link', { name: HELP.help_open_tester })).toBeVisible();
+  await expect(top.locator('button.mode-toggle')).toBeVisible();
   expect((await top.locator('.row').boundingBox())!.height).toBeLessThanOrEqual(57);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
@@ -272,7 +270,7 @@ test('the page comes first, beside the navigation, which a phone keeps in its me
   await opens.click();
   await expect(menu).toBeVisible();
   await expect(opens).toHaveAttribute('aria-expanded', 'true');
-  await expect(menu.getByRole('group', { name: 'Mode' })).toBeVisible();
+  await expect(menu.locator('button.mode-toggle')).toBeVisible();
   await expect(menu.getByRole('combobox', { name: 'Language' })).toBeVisible();
   await expect(inMenu.locator('[aria-current="page"]')).toHaveCount(1);
   // Back closes it, staying on the page; so do Escape, back on the menu button, and a press beside
@@ -338,20 +336,23 @@ test('on the website, Help is a page: its settings in the top bar, as wide as th
   await page.goto(article);
   const top = page.getByRole('banner');
   const foot = page.getByRole('contentinfo');
-  await expect(top.getByRole('group', { name: 'Mode' })).toBeVisible();
+  await expect(top.locator('button.mode-toggle')).toBeVisible();
+  await expect(top.getByRole('button', { name: 'High contrast' })).toHaveCount(0);
   await expect(top.getByRole('combobox', { name: 'Language' })).toBeVisible();
-  await expect(foot).toContainText(HELP.help_copyright);
-  await expect(foot.getByRole('link', { name: HELP.help_title, exact: true })).toHaveCount(0);
-  await expect(foot.getByRole('group', { name: 'Mode' })).toHaveCount(0);
-  // Neither bar spans the window; each reaches a little past the page between them on either
-  // side, and the page is the tree beside the article's text, with nothing to spare beyond the
-  // text.
+  await expect(top.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+  await expect(foot).toContainText('© 2026 PadBench');
+  await expect(foot.getByRole('link', { name: HELP.help_title, exact: true })).toBeVisible();
+  await expect(foot.getByRole('button', { name: 'Feedback', exact: true })).toBeVisible();
+  await expect(foot.locator('button.mode-toggle')).toHaveCount(0);
+  // The header and footer share the website's 84rem centered container while the Help body keeps
+  // the tree beside a readable 68ch article column.
   const body = (await page.locator('.help .body').boundingBox())!;
-  for (const bar of [top, foot]) {
-    const row = (await bar.locator('.row').boundingBox())!;
+  for (const row of [
+    (await top.locator('.row').boundingBox())!,
+    (await foot.locator('.foot-inner').boundingBox())!
+  ]) {
     expect(row.width).toBeLessThan(1600);
-    expect(Math.abs(body.x - row.x - 32)).toBeLessThanOrEqual(1);
-    expect(Math.abs(row.width - body.width - 64)).toBeLessThanOrEqual(1);
+    expect(row.width).toBeGreaterThanOrEqual(body.width);
   }
   // No title in the tree wraps: each sets on one line.
   const wrapped = await page
@@ -373,14 +374,8 @@ test('on the website, Help is a page: its settings in the top bar, as wide as th
   ];
   expect(Math.abs(column.x + column.width - body.x - body.width)).toBeLessThanOrEqual(1);
   expect(column.x + column.width - (text.x + text.width)).toBeLessThanOrEqual(29);
-  // The footer's words are at its end, under the way back to the tester.
-  const [about, tester] = [
-    (await foot.getByRole('link', { name: 'About', exact: true }).boundingBox())!,
-    (await top.getByRole('link', { name: HELP.help_open_tester }).boundingBox())!
-  ];
-  expect(Math.abs(about.x + about.width - (tester.x + tester.width))).toBeLessThanOrEqual(1);
-  // The tree, and the rule beside it, start level with the article, clear of the top bar, and
-  // stay in view as the page scrolls past them, as far from the window's top.
+  // The tree, and the rule beside it, start level with the article, clear of the sticky top bar,
+  // and stay in view below the top bar as the page scrolls past them.
   const nav = page.getByRole('navigation', { name: HELP.help_topics });
   const [tree, bar] = [(await nav.boundingBox())!, (await top.boundingBox())!];
   expect(Math.abs(tree.y - text.y)).toBeLessThanOrEqual(1);
@@ -388,9 +383,7 @@ test('on the website, Help is a page: its settings in the top bar, as wide as th
   // Scrolled past where it stays, and short of where the page's end would take it up again.
   await page.evaluate(() => window.scrollTo(0, 300));
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  expect(
-    Math.abs((await nav.boundingBox())!.y - (tree.y - (bar.y + bar.height)))
-  ).toBeLessThanOrEqual(1);
+  expect(Math.abs((await nav.boundingBox())!.y - tree.y)).toBeLessThanOrEqual(2);
   await expect(nav).toBeInViewport();
   // The page scrolls as one, the footer at its end.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -417,9 +410,10 @@ test("in the app, Help's window is laid out as the app is: the bars stay, and th
   await page.mouse.down();
   await page.mouse.up();
   expect(await invoked(page)).toContain('window_control start_dragging');
-  // The settings are in the bottom bar, as in the tester's.
-  await expect(bar.getByRole('group', { name: 'Mode' })).toBeVisible();
-  await expect(top.getByRole('group', { name: 'Mode' })).toHaveCount(0);
+  // The settings are in the bottom bar, as in the tester's (single light/dark toggle, no High contrast).
+  await expect(bar.locator('button.mode-toggle')).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'High contrast' })).toHaveCount(0);
+  await expect(top.locator('button.mode-toggle')).toBeHidden();
   // The window does not scroll; the page between the bars does, beside the tree, and the bars and
   // the tree stay.
   const nav = page.getByRole('navigation', { name: HELP.help_topics });
@@ -463,9 +457,9 @@ test("Help's window is laid out as the app is from its first paint, before its s
   await page.goto(WHERE_TOOLS_WORK.split('#')[0]);
   const top = page.getByRole('banner');
   await expect(top.getByRole('button', { name: 'Minimise' })).toBeVisible();
-  await expect(top.getByRole('group', { name: 'Mode' })).toBeHidden();
-  await expect(page.getByRole('contentinfo').getByRole('group', { name: 'Mode' })).toBeVisible();
-  await expect(page.getByText(HELP.help_copyright)).toBeHidden();
+  await expect(top.locator('button.mode-toggle')).toBeHidden();
+  await expect(page.getByRole('contentinfo').locator('button.mode-toggle')).toBeVisible();
+  await expect(page.locator('footer.web-foot')).toBeHidden();
   // The window itself does not scroll; the page between the bars does.
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(720);
 });
@@ -620,11 +614,11 @@ test('About and Privacy open over Help, and Back or Escape closes them there', a
 
 test('Help leads back to the tester, by Open the tester and by the logo', async ({ page }) => {
   await page.goto('/help');
-  await page.getByRole('link', { name: HELP.help_open_tester }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Tester', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page).toHaveTitle('Gamepad Tester – Controller, Drift & Polling Rate · PadBench');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
-  // The logo and name, the page's heading, are one link to the tester too.
+  // The logo and name are one link to the tester too.
   await page.goto('/help/faq');
   const logo = page.getByRole('banner').locator('.brand').getByRole('link', { name: 'PadBench' });
   await logo.click();

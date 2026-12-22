@@ -74,8 +74,13 @@
       margin: 14px 0 0;
       font-size: 18px;
       line-height: 1.3;
-      /* A link to the part opens with its heading in view, clear of the window's edge. */
+      /* A link to the part opens with its heading in view, clear of the window's edge (and clear
+         of the sticky 52px website header below). */
       scroll-margin-block-start: 16px;
+    }
+
+    :global(:root:not([data-app])) .article :global(h2) {
+      scroll-margin-block-start: 72px;
     }
 
     /* A heading within a part, which no link opens at. */

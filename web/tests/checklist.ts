@@ -1033,8 +1033,6 @@ export const CHECKLIST: Checklist = {
       'explain.test.ts › a source\'s "?" says what its values say: through the browser\'s Gamepad API, the polling rate is not measurable here',
       'explain.test.ts › in the app, the Polling rate card\'s "?" says every report is counted, its figures have their own, and Read more opens Help\'s window',
       'explain.test.ts › on a phone, a "?" opens a sheet across the screen\'s foot, which Escape and a press beside it close',
-      'explain.test.ts › in High contrast, light, the open "?" is filled, its question mark cut out of the disc',
-      'explain.test.ts › in High contrast, dark, the open "?" is filled, its question mark cut out of the disc',
       'explain.test.ts › in forced colours, the open "?" is in Highlight, and its explanation keeps an edge',
       'webhid.test.ts › each card\'s "?" says what it shows, and its Read more leads to Help\'s article on it, in a new tab'
     ],

@@ -190,8 +190,10 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   await article.click();
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
   const helpBar = page.getByRole('banner');
-  for (const mode of ['Dark', 'Auto']) await helpBar.getByRole('button', { name: mode }).click();
-  await page.getByRole('link', { name: HELP.help_open_tester }).click();
+  const helpToggle = helpBar.locator('button.mode-toggle');
+  await helpToggle.click();
+  await helpToggle.click();
+  await helpBar.getByRole('link', { name: 'Tester', exact: true }).click();
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
 
   await Promise.all(reads);
