@@ -66,12 +66,12 @@ export function presentsAsXbox(
  * `listsTriggers` says whether a pad's actuator lists `trigger-rumble`. */
 export function xboxStage(
   chosen: Controller | undefined,
-  screen: Pick<Screen, 'all' | 'recognise'>,
+  screen: Pick<Screen, 'all' | 'recognise'> & Partial<Pick<Screen, 'knownBy'>>,
   listsTriggers: (info: DeviceInfo) => boolean
 ): boolean {
   if (!chosen || screen.all || chosen.info.keyboard) return false;
-  const { info } = chosen;
-  return presentsAsXbox(info, screen.recognise(info), listsTriggers(info));
+  const info = screen.knownBy ? screen.knownBy(chosen.info) : chosen.info;
+  return presentsAsXbox(info, screen.recognise(chosen.info), listsTriggers(chosen.info));
 }
 
 /** Whether Xbox's motor test can show for a pad, as Vibrate opens it: wherever the source reading

@@ -68,13 +68,17 @@ export function sourceChoice(info: DeviceInfo, controllers: Controllers): boolea
  * Gamepad API does, so the two readings link, as for a DualSense Chrome on a Mac lists by its name
  * alone. None for a pad only the generic decoder would read.
  */
-export function decodersOf(info: DeviceInfo, screen: Pick<Screen, 'recognise'>): PadModel[] {
-  const { vendor, product } = info;
+export function decodersOf(
+  info: DeviceInfo,
+  screen: Pick<Screen, 'recognise'> & Partial<Pick<Screen, 'knownBy'>>
+): PadModel[] {
+  const resolved = screen.knownBy ? screen.knownBy(info) : info;
+  const { vendor, product } = resolved;
   if (vendor !== undefined && product !== undefined) {
     const own = decoderFor(vendor, product);
     return own ? [own] : [];
   }
-  const name = info.name?.trim().toLowerCase();
+  const name = resolved.name?.trim().toLowerCase();
   if (!name) return [];
   const known = screen.recognise(info);
   const ids = (known.model ?? known.presenting)?.ids ?? [];
@@ -93,7 +97,7 @@ export function decodersOf(info: DeviceInfo, screen: Pick<Screen, 'recognise'>):
 export function webHidDecodes(
   info: DeviceInfo,
   controllers: Controllers,
-  screen: Pick<Screen, 'recognise'>
+  screen: Pick<Screen, 'recognise'> & Partial<Pick<Screen, 'knownBy'>>
 ): boolean {
   if (controllers.sources.webhid !== 'live' || info.source !== 'gamepad') return false;
   if (info.recording !== undefined) return false;
@@ -102,16 +106,21 @@ export function webHidDecodes(
 
 /**
  * Whether a pad read through the Gamepad API could be measured through WebHID: one padbench can
- * decode (see webHidDecodes), or an XInput pad, whose report rate the device Windows makes for it
- * counts, where WebHID runs. Its links choose WebHID on it, whether or not it is approved yet.
+ * decode (see webHidDecodes), one already linked to a live WebHID twin, or an XInput pad, whose
+ * report rate the device Windows makes for it counts, where WebHID runs. Its links choose WebHID
+ * on it, whether or not it is approved yet.
  */
 export function webHidOffered(
   info: DeviceInfo,
   controllers: Controllers,
-  screen: Pick<Screen, 'recognise'>
+  screen: Pick<Screen, 'recognise'> & Partial<Pick<Screen, 'knownBy'>>
 ): boolean {
-  if (!isXInput(info)) return webHidDecodes(info, controllers, screen);
-  return controllers.sources.webhid === 'live' && info.recording === undefined;
+  if (controllers.sources.webhid !== 'live' || info.source !== 'gamepad') return false;
+  if (info.recording !== undefined) return false;
+  const device = controllers.devices?.find((c) => c.info.id === info.id);
+  if (device && controllers.linkOf(device) !== undefined) return true;
+  if (isXInput(info)) return true;
+  return decodersOf(info, screen).length > 0;
 }
 
 /** Where WebHID would read a pad the Gamepad API reads for a game, which needs its controls
@@ -127,7 +136,7 @@ export type WebHidReach = 'here' | 'elsewhere';
 export function webHidReach(
   info: DeviceInfo,
   controllers: Controllers,
-  screen: Pick<Screen, 'recognise'>
+  screen: Pick<Screen, 'recognise'> & Partial<Pick<Screen, 'knownBy'>>
 ): WebHidReach | undefined {
   if (hasWebHid()) return webHidOffered(info, controllers, screen) ? 'here' : undefined;
   const decoded = sourceChoice(info, controllers) && decodersOf(info, screen).length > 0;

@@ -127,6 +127,7 @@
       --cut-notch: var(--accent);
       position: relative;
       display: grid;
+      grid-template-rows: auto 1fr;
       align-content: start;
       gap: 4px;
       min-inline-size: 0;
@@ -242,6 +243,7 @@
         'left right'
         'figures figures';
       justify-items: center;
+      align-self: center;
       gap: 4px 8px;
     }
 
@@ -263,6 +265,10 @@
       grid-area: figures;
       justify-self: stretch;
       table-layout: fixed;
+    }
+
+    .stacked .figures tbody th {
+      padding-inline: 4px;
     }
 
     .stacked .figures :global(td) {

@@ -94,7 +94,7 @@
   // Exit Focus mode automatically when all controllers disconnect or when navigating away from /
   // to a taller dedicated tool page such as /polling-rate-test.
   $effect(() => {
-    if ((!connected || view !== 'home') && screen.focusMode) screen.focusMode = false;
+    if ((!connected || view !== 'home') && screen.focusMode) screen.setFocusMode(false);
   });
 
   // The controls a pad's source could only number are named as recognising the pad finds them.
@@ -198,7 +198,7 @@
               aria-label={m.focus_enter()}
               title={m.focus_enter()}
               data-focus-toggle
-              onclick={() => (screen.focusMode = true)}
+              onclick={() => screen.setFocusMode(true)}
             >
               <Icon name="fullscreen" />
             </button>
@@ -413,17 +413,27 @@
       position: relative;
       display: grid;
       grid-template-columns: minmax(0, 1fr) var(--panel-width);
-      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-rows: auto auto;
       grid-template-areas:
         'bar bar'
         'stage panel';
       inline-size: 100%;
       max-inline-size: calc(84rem - 40px);
       margin-inline: auto;
-      block-size: max(36rem, calc(100dvh - 84px));
+      block-size: auto;
+      min-block-size: 32rem;
       border: 1px solid var(--border-subtle);
       background: var(--surface);
-      overflow: hidden;
+    }
+
+    :global(:root:not([data-app]):not([data-phone]))
+      .screen.connected:not(.locked):not(.tool-route)
+      .workbench
+      :global(.panel) {
+      position: sticky;
+      inset-block-start: 16px;
+      align-self: start;
+      max-block-size: calc(100dvh - 32px);
     }
 
     /* Let trackpad/wheel scrolling inside the framed web workbench chain smoothly out to the

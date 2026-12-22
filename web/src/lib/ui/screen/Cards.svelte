@@ -61,6 +61,7 @@
   export interface PanelCard {
     key: 'light' | 'triggers' | 'motors';
     wide: boolean;
+    source?: 'gamepad' | 'webhid';
     card: Snippet;
   }
 
@@ -125,6 +126,9 @@
    * while there is one, since a derived value is worked out only when read. */
   let {
     controller: given,
+    pageView = false,
+    hideUnavailable = false,
+    hasMotionHardware = false,
     about = false,
     paused = false,
     lined = false,
@@ -141,6 +145,15 @@
     span = $bindable(0)
   }: {
     controller?: Controller;
+    /** Whether the website's natural-height page view is active: shows all available feature cards
+     * in a clean responsive grid with no viewport-height cramming. */
+    pageView?: boolean;
+    /** Hide unavailable WebHID-only cards (Polling rate, Motion) on phones and tablets where no
+     * browser supports WebHID. */
+    hideUnavailable?: boolean;
+    /** Whether the pad has motion hardware (Sony / Nintendo) even when the current source cannot
+     * read it, so Motion stays visible in page view with a Use WebHID action. */
+    hasMotionHardware?: boolean;
     about?: boolean;
     /** Whether the landing's demo is paused, which its pictures follow. */
     paused?: boolean;
@@ -201,11 +214,20 @@
   /** Whether the pad has Motion's place, where the first panel's card stands beside the drawing
    * rather than in Polling rate's. */
   const motionPlace = $derived(info.motion !== undefined);
-  /** Whether Polling rate and Motion show: where the source counts the pad's rate, and reads its
-   * motion sensors, as WebHID and the app's engine do, for the pads they can, and the Gamepad API
-   * never; and not while a panel's card has their room, which it has unless they stand together. */
-  const rated = $derived(info.capabilities.reportRate !== 'none' && (!panelled || together));
-  const moved = $derived(motionPlace && (!panelled || together));
+  /** Whether Polling rate and Motion show: in page view, Polling rate shows for every
+   * non-keyboard pad (disabled with Use WebHID on Gamepad API) and Motion shows whenever the pad
+   * reports motion or has motion hardware; elsewhere, only when the active source reports them and
+   * no panel card is taking their room. */
+  const rated = $derived(
+    pageView
+      ? !info.keyboard && (!hideUnavailable || info.capabilities.reportRate !== 'none')
+      : info.capabilities.reportRate !== 'none' && (!panelled || together)
+  );
+  const moved = $derived(
+    pageView
+      ? info.motion !== undefined || (!hideUnavailable && hasMotionHardware)
+      : motionPlace && (!panelled || together)
+  );
   /** Whether the pad gets the Opposite directions card: drawn as a leverless board, or the
    * keyboard, whose directions are buttons pressed apart, with a d-pad's four. */
   const opposite = $derived(
@@ -343,8 +365,75 @@
   ] as const;
 </script>
 
-{#if given}<div
+{#if given && pageView}
+  {#if parts}
+    {@const cardSource = info.source === 'webhid' ? 'webhid' : 'gamepad'}
+    {@const motorPanel = panels.find((p) => p.key === 'motors')}
+    {@const lightPanel = panels.find((p) => p.key === 'light')}
+    {@const triggerPanel = panels.find((p) => p.key === 'triggers')}
+    {@const extraPanels = [lightPanel, triggerPanel].filter((p): p is PanelCard => p !== undefined)}
+    {@const hasTopLeft = hasSticks || opposite}
+    {@const hasTopRow = hasTopLeft || motorPanel !== undefined}
+    {@const hasBottomRow = rated || moved}
+    {@const singleTop = hasTopLeft !== (motorPanel !== undefined)}
+    {@const quad = hasTopLeft && motorPanel !== undefined && rated && moved}
+    <div class="pv-buttons" data-card-source={cardSource}>
+      <parts.ButtonsCard
+        {controller}
+        labels={drawn.labels}
+        name={nameOf(controller, controllers)}
+      />
+    </div>
+    {#if hasTopRow || hasBottomRow}
+      <div
+        class="pv-diag"
+        class:quad
+        class:single-top={singleTop}
+        class:single-row={!(hasTopRow && hasBottomRow)}
+      >
+        {#if hasSticks}
+          <div class="pv-cell pv-top-left" data-card-source={cardSource}>
+            <parts.SticksCard {controller} stacked />
+          </div>
+        {:else if opposite}
+          <div class="pv-cell pv-top-left" data-card-source={cardSource}>
+            <parts.SocdCard {controller} />
+          </div>
+        {/if}
+        {#if motorPanel}
+          <div
+            class="pv-cell pv-top-right"
+            data-panel="motors"
+            data-card-source={motorPanel.source}
+          >
+            {@render motorPanel.card()}
+          </div>
+        {/if}
+        {#if rated}
+          <div class="pv-cell pv-rate" class:span-full={!moved} data-card-source="webhid">
+            <parts.RateCard {controller} />
+          </div>
+        {/if}
+        {#if moved}
+          <div class="pv-cell pv-motion" class:span-full={!rated} data-card-source="webhid">
+            <parts.MotionCard {controller} labels={drawn.labels} />
+          </div>
+        {/if}
+      </div>
+    {/if}
+    {#if extraPanels.length > 0}
+      <div class="pv-extras" class:pair={extraPanels.length === 2}>
+        {#each extraPanels as panel (panel.key)}
+          <div class="pv-cell" data-panel={panel.key} data-card-source={panel.source}>
+            {@render panel.card()}
+          </div>
+        {/each}
+      </div>
+    {/if}
+  {/if}
+{:else if given}<div
     class="cards placed"
+    data-reading={info.source}
     class:lined
     class:beside
     class:paired
@@ -361,30 +450,13 @@
     bind:offsetHeight={ownHeight}
   >
     {#if parts}
-      <!-- The panels' cards, first, right under the drawing, or beside it in Motion's place and
-           Polling rate's; each pad's its own, so one closing puts back what it set or stops what
-           it played. -->
-      {#if panelled}
-        <div class="panels">
-          {#each panels as panel, i (panel.key)}
-            <div
-              class="panel"
-              class:first={i === 0}
-              class:second={i > 0}
-              data-panel={panel.key}
-              bind:offsetHeight={panelHeights[i]}
-            >
-              {@render panel.card()}
-            </div>
-          {/each}
-        </div>
-      {/if}
-      <!-- Beside the drawing, Sticks over Buttons, in a stack of their own, as tall as they are;
-           elsewhere its cards are the stage's own. -->
+      <!-- On phone portrait: Buttons, Sticks/SOCD, then Vibrate below them; on phone landscape
+           (sideways), .panels overlays Sticks and Buttons via explicit grid placement. -->
       <div class="top" class:gone={aside} bind:clientHeight={stackHeight}>
         {#each side as card (card)}
+          {@const cardSource = info.source === 'webhid' ? 'webhid' : 'gamepad'}
           {#if card === 'buttons'}
-            <div class="buttons" class:alone={side.length === 1}>
+            <div class="buttons" class:alone={side.length === 1} data-card-source={cardSource}>
               <parts.ButtonsCard
                 {controller}
                 labels={drawn.labels}
@@ -392,13 +464,13 @@
               />
             </div>
           {:else if card === 'socd'}
-            <div class="socd">
+            <div class="socd" data-card-source={cardSource}>
               <parts.SocdCard {controller} />
             </div>
           {:else}
             <!-- As wide as its circles and figures, never squeezed, so its width is what they
                  need. -->
-            <div class="sticks" bind:offsetWidth={sticksWidth}>
+            <div class="sticks" data-card-source={cardSource} bind:offsetWidth={sticksWidth}>
               <parts.SticksCard
                 {controller}
                 stacked={paired || beside || lined || squeezed || sideways}
@@ -407,13 +479,29 @@
           {/if}
         {/each}
       </div>
+      {#if panelled}
+        <div class="panels">
+          {#each panels as panel, i (panel.key)}
+            <div
+              class="panel"
+              class:first={i === 0}
+              class:second={i > 0}
+              data-panel={panel.key}
+              data-card-source={panel.source}
+              bind:offsetHeight={panelHeights[i]}
+            >
+              {@render panel.card()}
+            </div>
+          {/each}
+        </div>
+      {/if}
       {#if rated}
-        <div class="rate" bind:offsetHeight={rateHeight}>
+        <div class="rate" data-card-source="webhid" bind:offsetHeight={rateHeight}>
           <parts.RateCard {controller} />
         </div>
       {/if}
       {#if moved}
-        <div class="motion" bind:offsetHeight={motionHeight}>
+        <div class="motion" data-card-source="webhid" bind:offsetHeight={motionHeight}>
           <parts.MotionCard {controller} labels={drawn.labels} />
         </div>
       {/if}
@@ -1225,6 +1313,122 @@
     .placed.sideways > .top > * {
       align-self: stretch;
       min-block-size: 0;
+    }
+
+    /* Website page view areas (direct grid children of .pv-shell via display: contents). */
+    .pv-buttons {
+      grid-area: buttons;
+      display: grid;
+      min-inline-size: 0;
+      align-self: stretch;
+    }
+
+    /* Keep standard pads' buttons (17–19 controls) on a single row whenever width allows,
+       stretching tiles evenly across the card while wrapping cleanly on narrow screens or pads
+       with extra controls. */
+    .pv-buttons :global(.buttons-card .tiles) {
+      grid-template-columns: repeat(auto-fill, minmax(2.25rem, 1fr));
+      gap: 3px;
+    }
+
+    .pv-buttons :global(.buttons-card .tiles:has(> :nth-child(10))) {
+      grid-template-columns: repeat(auto-fit, minmax(1.6875rem, 1fr));
+    }
+
+    .pv-buttons :global(.buttons-card .tile) {
+      block-size: 2.125rem;
+      font-size: 11.5px;
+    }
+
+    .pv-buttons :global(.buttons-card .tile svg) {
+      inline-size: 14px;
+      block-size: 14px;
+    }
+
+    .pv-buttons :global(.buttons-card .tile .pull) {
+      font-size: 8.5px;
+    }
+
+    .pv-diag {
+      --circle: 5.5rem;
+      grid-area: diag;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: minmax(0, auto);
+      gap: 12px;
+      align-items: stretch;
+      min-inline-size: 0;
+    }
+
+    .pv-diag.quad {
+      grid-auto-rows: 1fr;
+    }
+
+    .pv-diag.single-row {
+      align-content: start;
+    }
+
+    .pv-diag.single-top > .pv-top-left,
+    .pv-diag.single-top > .pv-top-right,
+    .pv-diag > .span-full {
+      grid-column: 1 / -1;
+    }
+
+    .pv-extras {
+      grid-area: extras;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+      align-items: stretch;
+      min-inline-size: 0;
+    }
+
+    .pv-extras.pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pv-cell {
+      display: grid;
+      min-inline-size: 0;
+      align-self: stretch;
+    }
+
+    .pv-buttons > :global(*),
+    .pv-cell > :global(*) {
+      inline-size: 100%;
+      block-size: 100%;
+    }
+
+    /* Per-card source cue: clean card surface everywhere to avoid white-in-tinted box clutter;
+       Gamepad API uses neutral border + accent notch, WebHID uses violet border + notch + title. */
+    :is(.pv-buttons, .pv-cell)[data-card-source='gamepad'] :global(.cut) {
+      --cut-fill: var(--surface);
+      --cut-line: var(--border-subtle);
+      --cut-notch: var(--accent);
+    }
+
+    :is(.pv-buttons, .pv-cell)[data-card-source='webhid'] :global(.cut) {
+      --cut-fill: var(--surface);
+      --cut-line: var(--extra-line);
+      --cut-notch: var(--extra);
+    }
+
+    :is(.pv-buttons, .pv-cell)[data-card-source='webhid'] :global(.cut > .head h3) {
+      color: var(--extra-text);
+    }
+
+    @container stage (max-width: 37.99rem) {
+      .pv-diag,
+      .pv-diag.quad {
+        grid-template-columns: minmax(0, 1fr);
+        grid-auto-rows: auto;
+      }
+    }
+
+    @container stage (max-width: 43.99rem) {
+      .pv-extras.pair {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
   }
 </style>

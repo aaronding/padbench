@@ -190,7 +190,7 @@
     </p>
     <UsbReach device={info.id} {reach} />
   {:else if players === 'none' && home === 'none'}
-    <PanelSource sets="light" />
+    <PanelSource sets="light" {info} />
   {:else}
     <div class="parts" class:alone={!ring}>
       <div class="part" role="group" aria-labelledby="{id}-players">

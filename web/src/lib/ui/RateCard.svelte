@@ -26,17 +26,22 @@
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
+  import { getWebHid } from '$lib/input/webhid';
   import { EXPLAINED, rateExplained } from '$lib/help/explain';
   import type { IntervalSummary } from '$lib/model/intervals';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import Explain from './Explain.svelte';
   import Icon from './Icon.svelte';
+  import { chooseWebHid, webHidOffered } from './pad-source';
+  import { getScreen } from './screen/screen-state.svelte';
 
   let { controller }: { controller: Controller } = $props();
 
   const controllers = getControllers();
   const engine = getEngine();
+  const screen = getScreen();
+  const webhid = getWebHid();
   const id = $props.id();
 
   const whole = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
@@ -85,6 +90,7 @@
   const tallest = $derived(spread ? Math.max(1, ...spread.bins) : 1);
 
   const kind = $derived(controller.info.capabilities.reportRate);
+  const offered = $derived(kind === 'none' && webHidOffered(controller.info, controllers, screen));
   const rate = $derived(controller.rate);
   /** Whether every report's time is known, so the intervals between them are: not while an engine
    * pad's stream is thinned, before the engine answers the card or once the Raw tab's box thins
@@ -105,88 +111,108 @@
     </a>
   </div>
   <div class="body">
-    <div class="now">
-      <div class="reading">
-        {#if !rate}
-          <!-- As the rate and the highest stand once counted, so the card keeps its height. -->
-          <div class="line">
-            <span class="big">…</span>
-            <span class="aside">{m.tile_rate_counting()}</span>
-          </div>
-        {:else}
-          <!-- Now, and at its end the highest it kept since it connected, never below now, and
-               under them what is counted where it is not every report. -->
-          <div class="line">
-            <span class="big num" data-timing-rate>
-              {m.tile_rate_hz({ hz: whole.format(rate.hz) })}
-            </span>
-            <span class="aside num"
-              >{m.tile_rate_highest({
-                hz: whole.format(Math.max(controller.rateHighest ?? 0, rate.hz))
-              })}</span
-            >
-            {#if rate.kind === 'state_changes'}
-              <span class="aside counted">{m.tile_rate_rotate()}</span>
-            {:else if rate.kind === 'capped'}
-              <span class="aside counted">{m.tile_rate_capped()}</span>
-            {/if}
-          </div>
+    {#if kind === 'none'}
+      <div class="unavailable" data-rate-unavailable>
+        <div class="line">
+          <span class="big">—</span>
+          <span class="aside">{m.device_rate_none()}</span>
+        </div>
+        {#if offered}
+          <button
+            type="button"
+            class="use-webhid"
+            onclick={() => chooseWebHid({ webhid, screen, controllers }, controller.info)}
+          >
+            {m.tile_use_webhid()}
+          </button>
         {/if}
       </div>
-      {#if timed && spread}
-        <dl class="figures num" data-timing-spread>
-          <dt>{m.timing_median()}</dt>
-          <dd>{figure(spread.median)}</dd>
-          <!-- Jitter alone needs explaining, over the rows beside it, which keep their height. -->
-          <dt>
-            {m.timing_jitter()}<span class="named"><Explain explanation={EXPLAINED.jitter} /></span>
-          </dt>
-          <dd data-jitter>{figure(spread.jitter)}</dd>
-          <dt>{m.timing_longest()}</dt>
-          <dd data-longest>{figure(spread.longest)}</dd>
-        </dl>
-      {/if}
-    </div>
-    {#if timed}
-      {#if spread}
-        <div class="chart">
-          <figure class="histogram">
-            <svg
-              viewBox="0 0 {spread.bins.length} 40"
-              preserveAspectRatio="none"
-              role="img"
-              aria-label={m.timing_histogram_label({
-                count: whole.format(spread.count),
-                median: msOf(spread.median)
-              })}
-            >
-              {#each spread.bins as count, i (i)}
-                {#if count > 0}
-                  <rect
-                    x={i + 0.1}
-                    y={40 - Math.max(1, (count / tallest) * 40)}
-                    width="0.8"
-                    height={Math.max(1, (count / tallest) * 40)}
-                  />
-                {/if}
-              {/each}
-            </svg>
-            <figcaption>
-              <span class="num">{msOf(0)}</span>
-              <span>{m.timing_histogram({ count: whole.format(spread.count) })}</span>
-              <span class="num">{msOf(spread.binUs * spread.bins.length)}</span>
-            </figcaption>
-          </figure>
-          <!-- How many ran past the chart, on a line kept while none do, so the card keeps its
-               height as they come and go. -->
-          <p class="note beyond">
-            {#if spread.beyond > 0}
-              {m.timing_beyond({ count: whole.format(spread.beyond) })}
-            {/if}
-          </p>
+    {:else}
+      <div class="now">
+        <div class="reading">
+          {#if !rate}
+            <!-- As the rate and the highest stand once counted, so the card keeps its height. -->
+            <div class="line">
+              <span class="big">…</span>
+              <span class="aside">{m.tile_rate_counting()}</span>
+            </div>
+          {:else}
+            <!-- Now, and at its end the highest it kept since it connected, never below now, and
+               under them what is counted where it is not every report. -->
+            <div class="line">
+              <span class="big num" data-timing-rate>
+                {m.tile_rate_hz({ hz: whole.format(rate.hz) })}
+              </span>
+              <span class="aside num"
+                >{m.tile_rate_highest({
+                  hz: whole.format(Math.max(controller.rateHighest ?? 0, rate.hz))
+                })}</span
+              >
+              {#if rate.kind === 'state_changes'}
+                <span class="aside counted">{m.tile_rate_rotate()}</span>
+              {:else if rate.kind === 'capped'}
+                <span class="aside counted">{m.tile_rate_capped()}</span>
+              {/if}
+            </div>
+          {/if}
         </div>
-      {:else}
-        <p class="note">{m.timing_spread_waiting()}</p>
+        {#if timed && spread}
+          <dl class="figures num" data-timing-spread>
+            <dt>{m.timing_median()}</dt>
+            <dd>{figure(spread.median)}</dd>
+            <!-- Jitter alone needs explaining, over the rows beside it, which keep their height. -->
+            <dt>
+              {m.timing_jitter()}<span class="named"
+                ><Explain explanation={EXPLAINED.jitter} /></span
+              >
+            </dt>
+            <dd data-jitter>{figure(spread.jitter)}</dd>
+            <dt>{m.timing_longest()}</dt>
+            <dd data-longest>{figure(spread.longest)}</dd>
+          </dl>
+        {/if}
+      </div>
+      {#if timed}
+        {#if spread}
+          <div class="chart">
+            <figure class="histogram">
+              <svg
+                viewBox="0 0 {spread.bins.length} 40"
+                preserveAspectRatio="none"
+                role="img"
+                aria-label={m.timing_histogram_label({
+                  count: whole.format(spread.count),
+                  median: msOf(spread.median)
+                })}
+              >
+                {#each spread.bins as count, i (i)}
+                  {#if count > 0}
+                    <rect
+                      x={i + 0.1}
+                      y={40 - Math.max(1, (count / tallest) * 40)}
+                      width="0.8"
+                      height={Math.max(1, (count / tallest) * 40)}
+                    />
+                  {/if}
+                {/each}
+              </svg>
+              <figcaption>
+                <span class="num">{msOf(0)}</span>
+                <span>{m.timing_histogram({ count: whole.format(spread.count) })}</span>
+                <span class="num">{msOf(spread.binUs * spread.bins.length)}</span>
+              </figcaption>
+            </figure>
+            <!-- How many ran past the chart, on a line kept while none do, so the card keeps its
+               height as they come and go. -->
+            <p class="note beyond">
+              {#if spread.beyond > 0}
+                {m.timing_beyond({ count: whole.format(spread.beyond) })}
+              {/if}
+            </p>
+          </div>
+        {:else}
+          <p class="note">{m.timing_spread_waiting()}</p>
+        {/if}
       {/if}
     {/if}
   </div>
@@ -206,6 +232,26 @@
       min-inline-size: 0;
       padding-block: 8px 10px;
       padding-inline: 12px;
+    }
+
+    .unavailable {
+      display: grid;
+      justify-items: start;
+      gap: 8px;
+    }
+
+    .use-webhid {
+      min-block-size: 30px;
+      padding-inline: 10px;
+      border-color: var(--extra-line);
+      background: var(--extra-soft);
+      color: var(--extra-text);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .use-webhid:hover {
+      background: color-mix(in oklab, var(--extra-soft), var(--extra) 18%);
     }
 
     /* What WebHID and the app add, which most testers cannot show: in the violet that marks

@@ -54,6 +54,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
+  import type { DeviceInfo } from '$lib/input/contract';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getGamepad } from '$lib/input/gamepad';
   import { awaitsReports } from '$lib/input/setups.svelte';
@@ -69,15 +70,16 @@
   import { PADS } from '../pad/pads';
   import { DRAWINGS } from '../pad/skins';
   import { getPadWrites, type Side } from '../pad-writes.svelte';
+  import { onPhoneOrTablet } from '../pad-source';
   import Cards, { type PanelCard } from './Cards.svelte';
   import type { Arrangement, FitMemory, Room } from './fit';
   import Notices from './Notices.svelte';
   import Landing from './Landing.svelte';
   import { nintendoStage } from './nintendo';
-  import { motorsShow, panelsShow, playstationStage } from './playstation';
+  import { motorsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import { inApp } from './window';
-  import type { Motor, TriggerMotor } from '../vibrate';
+  import { webHidRumbles, type Motor, type TriggerMotor } from '../vibrate';
   import { xboxMotorsShow, xboxStage } from './xbox';
   import { laterParts, loadLater } from '../later.svelte';
 
@@ -119,6 +121,12 @@
    * where they stand beside the drawing, each a column of its own. */
   const phone = $derived(screen.phone && !screen.sideways);
   const sideways = $derived(screen.sideways);
+  /** Outside phones, use the unified scrollable card layout across the website, Focus mode, and
+   * the desktop app so every feature card stays directly visible. */
+  const pageView = $derived(!screen.phone);
+  /** Whether the page runs on a phone or tablet, where no browser has WebHID, so unavailable
+   * WebHID-only cards stay hidden instead of showing dead "Not measurable here" placeholders. */
+  const mobile = $derived(screen.phone || onPhoneOrTablet());
 
   /** Whether the stage keeps to the window, as it does off a phone wherever the window is tall
    * enough. */
@@ -215,19 +223,29 @@
       : undefined
   );
 
-  /** Whether the light card and the trigger test's can show for the chosen pad: not while the
-   * Gamepad API reads it, where Light and Triggers choose WebHID on it instead. */
-  const panels = $derived(chosen !== undefined && panelsShow(chosen.info));
-  /** Whether the light card shows, as Light sets it. */
-  const lit = $derived(panels && screen.lightOpen);
   /** Whether the source reading the chosen pad can rumble its trigger motors, on Xbox's
    * stage. */
   const triggerMotors = $derived(
     xbox && chosen !== undefined && writes.support(chosen.info, 'triggerRumble') !== 'none'
   );
+  const playsMotors = (info: DeviceInfo) =>
+    writes.support(info, 'rumble') !== 'none' || writes.support(info, 'triggerRumble') !== 'none';
+
+  /** Controller target for MotorTest: uses the chosen reading when it can rumble, or falls back
+   * to its linked Gamepad API twin (e.g. Xbox / XInput in WebHID mode) so both Polling rate and
+   * Vibrate stay enabled at the same time. */
+  const rumbleTarget = $derived.by(() => {
+    if (!chosen) return undefined;
+    if (playsMotors(chosen.info)) return chosen;
+    const twin = controllers.linkOf(chosen);
+    if (twin && playsMotors(twin.info)) return twin;
+    return chosen;
+  });
+
   /** Whether the motor test can show for the chosen pad: on PlayStation and Nintendo stages as
    * their panels do (and through the Gamepad API where the browser rumbles it), and on Xbox and
-   * every other pad wherever its source plays any of its motors. */
+   * every other pad wherever its source (or its linked Gamepad API twin) plays any of its
+   * motors. */
   const motorPanels = $derived(
     chosen !== undefined &&
       !chosen.info.keyboard &&
@@ -235,37 +253,82 @@
         ? motorsShow(chosen.info, writes.support(chosen.info, 'rumble') !== 'none')
         : xboxMotorsShow(
             chosen.info,
-            writes.support(chosen.info, 'rumble') !== 'none' || triggerMotors
+            (rumbleTarget !== undefined && playsMotors(rumbleTarget.info)) || triggerMotors
           ))
   );
-  /** Whether Vibrate shows the motor test panel. */
-  const motorTest = $derived(motorPanels && screen.motorsOpen);
-  /** Whether Triggers shows the trigger test on a DualSense's stage, unless the motor test shows,
-   * the two showing in turn. */
-  const triggerTest = $derived(
-    playstation === 'dualsense' && panels && screen.triggersOpen && !motorTest
+  /** Whether Vibrate shows as a card:
+   * - Locked landscape phone (`sideways`): toggled by the compact Vibrate icon in PadTools so
+   *   the drawing keeps the 100dvh screen.
+   * - Portrait phone or tablet (`mobile`): shown directly when the browser actually supports
+   *   rumble (hidden on iOS where Safari has no rumble).
+   * - Desktop / Focus mode / desktop app: always shown for any rumble-capable pad (directly,
+   *   via its linked twin, or via WebHID). */
+  const motorTest = $derived(
+    sideways
+      ? motorPanels && screen.motorsOpen
+      : mobile
+        ? motorPanels
+        : chosen !== undefined &&
+          !chosen.info.keyboard &&
+          !chosen.info.recording &&
+          (motorPanels ||
+            webHidRumbles(chosen.info, controllers, screen) ||
+            playstation !== undefined ||
+            nintendo !== undefined ||
+            xbox)
   );
-  /** The panels' cards that show, which stand among the cards (Cards.svelte): the trigger test's
-   * or the motor test's first, then the light test's, on Nintendo's stage too; Xbox's stage has no
-   * light test, since Windows runs the guide light. */
+  /** Whether Triggers shows on a DualSense's stage: directly visible on desktop / Focus mode /
+   * desktop app; hidden on phones and tablets where WebHID is unavailable. */
+  const triggerTest = $derived(
+    pageView &&
+      !mobile &&
+      playstation === 'dualsense' &&
+      chosen !== undefined &&
+      chosen.info.recording === undefined
+  );
+  /** Whether Light shows on PlayStation / Nintendo stages: directly visible on desktop / Focus
+   * mode / desktop app; hidden on phones and tablets where WebHID is unavailable. */
+  const lightTest = $derived(
+    pageView &&
+      !mobile &&
+      (playstation !== undefined || nintendo !== undefined) &&
+      chosen !== undefined &&
+      chosen.info.recording === undefined
+  );
+  /** The panels' cards that show, which stand among the cards (Cards.svelte): in page view, every
+   * applicable card shows together; elsewhere, the trigger test's or the motor test's first, then
+   * the light test's. */
   const panelCards = $derived.by((): PanelCard[] => {
     const shown: PanelCard[] = [];
-    if (motorTest) shown.push({ key: 'motors', wide: false, card: motorCard });
-    else if (triggerTest) shown.push({ key: 'triggers', wide: true, card: triggerCard });
-    if (lit && (playstation !== undefined || nintendo !== undefined)) {
-      shown.push({ key: 'light', wide: false, card: lightCard });
+    if (motorTest) {
+      const motorSource =
+        rumbleTarget && playsMotors(rumbleTarget.info)
+          ? rumbleTarget.info.source === 'webhid'
+            ? 'webhid'
+            : 'gamepad'
+          : 'webhid';
+      shown.push({ key: 'motors', wide: false, source: motorSource, card: motorCard });
+    }
+    if (triggerTest && (pageView || !motorTest)) {
+      shown.push({ key: 'triggers', wide: true, source: 'webhid', card: triggerCard });
+    }
+    if (lightTest) {
+      shown.push({ key: 'light', wide: false, source: 'webhid', card: lightCard });
     }
     return shown;
   });
   const panelled = $derived(panelCards.length > 0);
   /** The motors the vibration test is playing on a pad, or `still` between its steps, which its
    * drawing shows in its grips while the test plays (see vibrate.ts), or the one the motor test
-   * plays, an Xbox pad's trigger motors among them. */
+   * plays (including via a linked Gamepad API twin), an Xbox pad's trigger motors among them. */
   function motorsOf(c: Controller): Motor | TriggerMotor | 'still' | undefined {
     const playing = screen.vibrating;
     if (playing?.device === c.info.id) return playing.on ? playing.motor : 'still';
     const motor = writes.playing;
-    if (motor?.device !== c.info.id) return undefined;
+    if (!motor) return undefined;
+    if (motor.device !== c.info.id && motor.device !== controllers.linkOf(c)?.info.id) {
+      return undefined;
+    }
     return motor.part === 'trigger' ? `${motor.side}-trigger` : motor.side;
   }
 
@@ -366,10 +429,10 @@
      on its stage. Each is keyed by the pad rather than its reading, so a reading of the pad that
      went silent a moment and came back as another keeps it open (see Controllers.disconnected). -->
 {#snippet motorCard()}
-  {#if parts && chosen}
+  {#if parts && chosen && rumbleTarget}
     {#key chosen.pad}
       <parts.MotorTest
-        controller={chosen}
+        controller={rumbleTarget}
         triggers={xbox ? triggerLabels(chosen, screen.drawn(chosen.info)) : undefined}
         {nintendo}
       />
@@ -404,9 +467,10 @@
   class="stage"
   class:all={screen.all}
   class:placed={parts !== undefined && chosen !== undefined && !screen.all}
-  class:lined
-  class:beside
-  class:paired
+  class:page-view={pageView}
+  class:lined={!pageView && lined}
+  class:beside={!pageView && beside}
+  class:paired={!pageView && paired}
   class:landing
   class:ps={playstation !== undefined}
   class:ns={nintendo !== undefined}
@@ -416,8 +480,8 @@
   class:sideways
   id="stage"
   style:--side="{SIDE_REM}rem"
-  style:--column={span > 0 && arrangement === 'column' ? `${span}px` : undefined}
-  style={fitStyle}
+  style:--column={!pageView && span > 0 && arrangement === 'column' ? `${span}px` : undefined}
+  style={pageView ? undefined : fitStyle}
   bind:clientWidth={stageWidth}
   bind:clientHeight={stageHeight}
   aria-labelledby={CONTROLLERS_HEADING}
@@ -451,74 +515,82 @@
     </div>
   {:else if parts && chosen}
     {@const drawn = screen.drawn(chosen.info)}
-    <!-- The pad's name, which opens its Controller tab, with its tools at the heading's end. -->
-    <div class="head" bind:borderBoxSize={headBox}>
-      <parts.PadName controller={chosen} />
-      <parts.PadTools />
-    </div>
-    <div class="drawing">
-      {#if decoded(chosen)}
-        <div
-          class="frame"
-          class:metered={metered(chosen)}
-          style:--aspect={aspect(chosen)}
-          style:--inset={marginOf(drawn.layout, drawn.skin)}
-        >
-          <parts.LivePad
-            controller={chosen}
-            layout={drawn.layout}
-            labels={drawn.labels}
-            printed={drawn.printed}
-            skin={drawn.skin}
-            lights={lightsOf(chosen)}
-            lens={writes.counting === chosen.info.id}
-            motors={motorsOf(chosen)}
-            asked={screen.located?.id === chosen.info.id ? screen.located.control : undefined}
-          />
-          <parts.PressTimes controller={chosen} />
-          <!-- On Nintendo's stage its triggers only click, and have none. -->
-          {#if metered(chosen)}
-            <parts.TriggerMeters
+    <div class="pv-shell">
+      <!-- The pad's name, with its tools at the heading's end. -->
+      <div class="head" bind:borderBoxSize={headBox}>
+        <parts.PadName controller={chosen} />
+        <parts.PadTools />
+      </div>
+      <div class="drawing">
+        {#if decoded(chosen)}
+          <div
+            class="frame"
+            class:metered={metered(chosen)}
+            style:--aspect={aspect(chosen)}
+            style:--inset={marginOf(drawn.layout, drawn.skin)}
+          >
+            <parts.LivePad
               controller={chosen}
-              effects={playstation ? writes.of(chosen.info.id) : {}}
+              layout={drawn.layout}
+              labels={drawn.labels}
+              printed={drawn.printed}
+              skin={drawn.skin}
+              lights={lightsOf(chosen)}
+              lens={writes.counting === chosen.info.id}
+              motors={motorsOf(chosen)}
+              asked={screen.located?.id === chosen.info.id ? screen.located.control : undefined}
             />
-          {/if}
-          <parts.PadStatus
-            controller={chosen}
-            board={!isPad(drawn.layout)}
-            at={drawn.skin && DRAWINGS[drawn.skin].status}
-          />
-          <!-- On a leverless board, whether its directions are round buttons or keys. -->
-          <parts.LeverlessDirections info={chosen.info} layout={drawn.layout} />
-        </div>
-      {:else}
-        <!-- A pad that sends nothing until it is set up says so while it waits; once it reports,
-             what it reports declares its controls, or where padbench decodes none of it, it says
-             what any pad padbench cannot decode says. -->
-        {@const setup = writes.setup(chosen.info.id)}
-        {#if setup && awaitsReports(setup)}
-          <parts.PadSetup device={chosen.info.id} {setup} />
+            <parts.PressTimes controller={chosen} />
+            <!-- On Nintendo's stage its triggers only click, and have none. -->
+            {#if metered(chosen)}
+              <parts.TriggerMeters
+                controller={chosen}
+                effects={playstation ? writes.of(chosen.info.id) : {}}
+              />
+            {/if}
+            <parts.PadStatus
+              controller={chosen}
+              board={!isPad(drawn.layout)}
+              at={drawn.skin && DRAWINGS[drawn.skin].status}
+            />
+            <!-- On a leverless board, whether its directions are round buttons or keys. -->
+            <parts.LeverlessDirections info={chosen.info} layout={drawn.layout} />
+          </div>
         {:else}
-          <p class="message">{m.not_decoded()}</p>
+          <!-- A pad that sends nothing until it is set up says so while it waits; once it reports,
+               what it reports declares its controls, or where padbench decodes none of it, it says
+               what any pad padbench cannot decode says. -->
+          {@const setup = writes.setup(chosen.info.id)}
+          {#if setup && awaitsReports(setup)}
+            <parts.PadSetup device={chosen.info.id} {setup} />
+          {:else}
+            <p class="message">{m.not_decoded()}</p>
+          {/if}
         {/if}
-      {/if}
-    </div>
-    <div class="cards placed" bind:borderBoxSize={cardsBox}>
-      <Cards
-        controller={chosen}
-        {lined}
-        {beside}
-        {paired}
-        {squeezed}
-        {sideways}
-        panels={panelCards}
-        {together}
-        room={fitRoom}
-        bind:column
-        bind:top
-        bind:rest
-        bind:span
-      />
+      </div>
+      <div class="cards placed" bind:borderBoxSize={cardsBox}>
+        <Cards
+          controller={chosen}
+          {pageView}
+          hideUnavailable={mobile}
+          hasMotionHardware={playstation !== undefined ||
+            nintendo !== undefined ||
+            drawn.skin === 'steam-controller' ||
+            controllers.linkOf(chosen)?.info.motion !== undefined}
+          lined={!pageView && lined}
+          beside={!pageView && beside}
+          paired={!pageView && paired}
+          squeezed={!pageView && squeezed}
+          {sideways}
+          panels={panelCards}
+          together={pageView || together}
+          room={fitRoom}
+          bind:column
+          bind:top
+          bind:rest
+          bind:span
+        />
+      </div>
     </div>
   {:else}
     <!-- The empty pad, its outline only, where one will be drawn: the pad with Xbox labels, in its
@@ -599,6 +671,13 @@
       );
       background-size: 18px 18px;
       container-type: inline-size;
+      container-name: stage;
+    }
+
+    /* Transparent outside website page view so head, drawing and cards stay direct grid children
+       of .stage in the desktop app, Focus mode and phone layouts. */
+    .pv-shell {
+      display: contents;
     }
 
     .stage.all {
@@ -1008,14 +1087,14 @@
     /* The PlayStation stage: the drawing, with its trigger meters beside it, its row at least
        12rem, so its meters keep a readable height: where the stage has less, it scrolls (see the
        last resort below). Its panels' cards stand among the cards (Cards.svelte). */
-    .stage.ps:not(.all) {
+    .stage.ps:not(.all, .page-view) {
       grid-template-rows: auto minmax(12rem, 1fr) auto;
     }
 
     /* Nintendo's stage, and Xbox's: the drawing, with Xbox's trigger meters beside it, tall enough
        to keep the connection and battery readable between its shoulders, so on a short window the
        stage scrolls, as the PlayStation stage does. */
-    .stage:is(.ns, .xs):not(.all) {
+    .stage:is(.ns, .xs):not(.all, .page-view) {
       grid-template-rows: auto minmax(17rem, 1fr) auto;
     }
 
@@ -1026,7 +1105,7 @@
        stage scroll; and the drawing is never wider than the cards under it (--under, which the
        stage works out), so it never stands over them as a head too large for its body. Beside the
        drawing, the cards are the stage's own grid items (below). */
-    :global(:where(:root:not([data-phone]))) .stage.placed:not(.all) {
+    :global(:where(:root:not([data-phone]))) .stage.placed:not(.all, .page-view) {
       --column: 36rem;
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas:
@@ -1035,23 +1114,122 @@
         'cards';
     }
 
-    :global(:where(:root:not([data-phone]))) .stage.placed:not(.all, .beside) .cards.placed {
+    :global(:where(:root:not([data-phone])))
+      .stage.placed:not(.all, .beside, .page-view)
+      .cards.placed {
       display: block;
       grid-area: cards;
       min-inline-size: 0;
       zoom: var(--scale, 1);
     }
 
-    :global(:where(:root:not([data-phone]))) .stage.placed:not(.all, .beside) .drawing {
+    :global(:where(:root:not([data-phone]))) .stage.placed:not(.all, .beside, .page-view) .drawing {
       justify-self: center;
       inline-size: min(100%, var(--under, 100%));
+    }
+
+    /* Website page view: Pad drawing + Buttons on the left, diagnostic cards (Sticks, Vibrate,
+       Polling rate, Motion) on the right when wide, and hardware extras (Light, Triggers) across
+       the bottom. Collapses cleanly to stacked when Raw opens or the stage narrows. */
+    :global(:where(:root:not([data-phone]))) .stage.page-view:not(.all, .landing) {
+      overflow: visible;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
+      grid-template-areas: 'draw';
+      align-content: start;
+      padding-block: 16px 24px;
+    }
+
+    :global(:root[data-app]) .stage.page-view:not(.all, .landing),
+    :global(.screen.locked) .stage.page-view:not(.all, .landing) {
+      align-content: safe center;
+      padding-inline: max(24px, (100% - 100rem) / 2);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    :global(:where(:root:not([data-phone]))) .stage.page-view:not(.all, .landing) > .pv-shell {
+      grid-area: draw;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto minmax(19rem, 1fr) auto auto;
+      grid-template-areas:
+        'head head'
+        'draw diag'
+        'buttons diag'
+        'extras extras';
+      align-content: start;
+      gap: 14px;
+      min-inline-size: 0;
+    }
+
+    :global(:where(:root:not([data-phone]))) .stage.page-view:not(.all, .landing) .drawing {
+      container-type: size;
+      inline-size: 100%;
+      block-size: 100%;
+      justify-self: stretch;
+      align-self: stretch;
+      padding-block: 4px;
+    }
+
+    :global(:where(:root:not([data-phone]))) .stage.page-view:not(.all, .landing) .frame {
+      inline-size: min(100cqi, calc(100cqb * var(--aspect)), 38rem);
+    }
+
+    :global(:where(:root:not([data-phone]))) .stage.page-view:not(.all, .landing) .frame.metered {
+      inline-size: min(
+        100cqi,
+        (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
+        calc(100cqb * var(--aspect)),
+        38rem
+      );
+    }
+
+    :global(:where(:root:not([data-phone]))) .stage.page-view:not(.all, .landing) .cards.placed {
+      display: contents;
+      zoom: 1;
+    }
+
+    @container stage (max-width: 71.99rem) {
+      :global(:where(:root:not([data-phone]))) .stage.page-view:not(.all, .landing) > .pv-shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto auto auto;
+        grid-template-areas:
+          'head'
+          'draw'
+          'buttons'
+          'diag'
+          'extras';
+      }
+
+      :global(:where(:root:not([data-phone]))) .stage.page-view:not(.all, .landing) .drawing {
+        container-type: inline-size;
+        max-inline-size: 38rem;
+        block-size: auto;
+        justify-self: center;
+        align-self: center;
+        padding-block: 0;
+      }
+
+      :global(:where(:root:not([data-phone]))) .stage.page-view:not(.all, .landing) .frame {
+        inline-size: min(100cqi, calc(20rem * var(--aspect)), 36rem);
+      }
+
+      :global(:where(:root:not([data-phone]))) .stage.page-view:not(.all, .landing) .frame.metered {
+        inline-size: min(
+          100cqi,
+          (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
+          calc(20rem * var(--aspect)),
+          36rem
+        );
+      }
     }
 
     @media (min-height: 28em) {
       /* Size containment is for the locked 100dvh viewport (live tester or desktop app). On the
          scrollable website landing, `.stage.landing` sits in an `auto`-height grid row and must
          keep `container-type: inline-size` so its height grows to fit the workbench bento. */
-      :global(:where(:root:not([data-phone]))) .stage:not(.landing),
+      :global(:where(:root:not([data-phone]))) .stage:not(.landing, .page-view),
       :global(:root[data-app]) .stage.landing {
         container-type: size;
       }
@@ -1066,9 +1244,9 @@
          scrolls when the cards need more room than the window leaves, even with the drawing at
          its least and the cards scaled down as far as they go. The landing's prompt, over the
          empty pad, takes what the cards leave. */
-      :global(:where(:root:not([data-phone]))) .stage:not(.all, .landing),
-      :global(:where(:root:not([data-phone]))) .stage.ps:not(.all, .landing),
-      :global(:where(:root:not([data-phone]))) .stage:is(.ns, .xs):not(.all, .landing) {
+      :global(:where(:root:not([data-phone]))) .stage:not(.all, .landing, .page-view),
+      :global(:where(:root:not([data-phone]))) .stage.ps:not(.all, .landing, .page-view),
+      :global(:where(:root:not([data-phone]))) .stage:is(.ns, .xs):not(.all, .landing, .page-view) {
         --least: 12rem;
         --draw: max(var(--least), min(22rem, 33%));
         grid-template-rows: auto calc(var(--drawn, var(--draw)) + var(--before, 0px)) auto;
@@ -1077,7 +1255,7 @@
         overscroll-behavior: contain;
       }
 
-      :global(:where(:root:not([data-phone]))) .stage:is(.ns, .xs):not(.all, .landing) {
+      :global(:where(:root:not([data-phone]))) .stage:is(.ns, .xs):not(.all, .landing, .page-view) {
         --least: 17rem;
       }
 
@@ -1094,15 +1272,15 @@
         overscroll-behavior: contain;
       }
 
-      :global(:where(:root:not([data-phone]))) .drawing {
+      :global(:where(:root:not([data-phone]))) .stage:not(.page-view) .drawing {
         container-type: size;
       }
 
-      :global(:where(:root:not([data-phone]))) .frame {
+      :global(:where(:root:not([data-phone]))) .stage:not(.page-view) .frame {
         inline-size: min(100cqi, calc(100cqb * var(--aspect)), 62.5rem);
       }
 
-      :global(:where(:root:not([data-phone]))) .frame.metered {
+      :global(:where(:root:not([data-phone]))) .stage:not(.page-view) .frame.metered {
         inline-size: min(
           100cqi,
           (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
@@ -1173,7 +1351,9 @@
       }
 
       /* The drawing right over the cards, what is left to spare over it. */
-      :global(:where(:root:not([data-phone]))) .stage.placed:not(.all, .beside) .drawing {
+      :global(:where(:root:not([data-phone])))
+        .stage.placed:not(.all, .beside, .page-view)
+        .drawing {
         align-self: end;
         block-size: var(--drawn, 100%);
       }

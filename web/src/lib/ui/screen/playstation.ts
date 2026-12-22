@@ -13,10 +13,11 @@ import type { Screen } from './screen-state.svelte';
  * drawn, so not in All. */
 export function playstationStage(
   chosen: Controller | undefined,
-  screen: Pick<Screen, 'all' | 'recognise'>
+  screen: Pick<Screen, 'all' | 'recognise'> & Partial<Pick<Screen, 'knownBy'>>
 ): SonySkin | undefined {
   if (!chosen || screen.all || chosen.info.keyboard) return undefined;
-  return presentsAs(chosen.info, screen.recognise(chosen.info));
+  const info = screen.knownBy ? screen.knownBy(chosen.info) : chosen.info;
+  return presentsAs(info, screen.recognise(chosen.info));
 }
 
 /** Whether the PlayStation stage's light panel and trigger test can show for a pad, as Light and

@@ -26,36 +26,22 @@
   show only for a device with a drawing.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
   import type { DeviceInfo } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
-  import { getEngine } from '$lib/input/engine';
-  import { getGamepad } from '$lib/input/gamepad';
-  import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
-  import { openDialog } from '../dialogs/dialogs';
-  import {
-    chooseGamepad,
-    chooseWebHid,
-    hasWebHid,
-    onPhoneOrTablet,
-    sourceChoice
-  } from '../pad-source';
+  import { onPhoneOrTablet, sourceChoice } from '../pad-source';
   import { getPadWrites } from '../pad-writes.svelte';
-  import { rumbleSupport, vibrationTest, webHidRumbles, type Motor } from '../vibrate';
   import LayoutPicker from './LayoutPicker.svelte';
   import { nintendoStage } from './nintendo';
-  import { motorsShow, panelsShow, playstationStage } from './playstation';
+  import { motorsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import SourceSwitch from './SourceSwitch.svelte';
-  import { xboxMotorsShow, xboxStage } from './xbox';
+  import { xboxMotorsShow } from './xbox';
 
   const controllers = getControllers();
-  const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
   const screen = getScreen();
   const writes = getPadWrites();
-  const id = $props.id();
 
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
   /** The chosen controller's drawing, when it has one: a device read through WebHID with no
@@ -73,36 +59,15 @@
       !onPhoneOrTablet() &&
       sourceChoice(chosen.info, controllers)
   );
-  /** The PlayStation stage the chosen pad gets, whose panels Light and Triggers open, or
-   * Nintendo's, whose panels Light and Vibrate open, or Xbox's, whose motor test Vibrate opens. */
+  /** The PlayStation or Nintendo stage the chosen pad gets. */
   const playstation = $derived(drawing && playstationStage(chosen, screen));
   const nintendo = $derived(drawing && nintendoStage(chosen, screen));
-  const xbox = $derived(
-    !!drawing &&
-      xboxStage(
-        chosen,
-        screen,
-        (info) => info.source === 'gamepad' && rumblers.gamepad.listsTriggerRumble(info.id)
-      )
-  );
-  /** Whether those panels can show for the chosen pad: not through the Gamepad API, where Light
-   * and Triggers choose WebHID on it instead. */
-  const panels = $derived(chosen !== undefined && panelsShow(chosen.info));
-
-  /** Whether the browser has WebHID, known once the page runs. */
-  let hid = $state(true);
-  onMount(() => {
-    hid = hasWebHid();
-  });
 
   /** Whether the source reading a pad plays any of its motors, its grips' or an Xbox pad's
    * triggers'. */
   const plays = (info: DeviceInfo) =>
     writes.support(info, 'rumble') !== 'none' || writes.support(info, 'triggerRumble') !== 'none';
 
-  /** Whether the motor test can show for the chosen pad where it is: on PlayStation and Nintendo
-   * stages as their panels do (and through the Gamepad API where the browser rumbles it), and on
-   * Xbox and every other pad wherever its source plays any of its motors. */
   const motorPanels = $derived(
     chosen !== undefined &&
       !chosen.info.keyboard &&
@@ -111,97 +76,15 @@
         : xboxMotorsShow(chosen.info, plays(chosen.info)))
   );
 
-  /** On Xbox's stage, where WebHID reads the pad through the device Windows makes for it, which
-   * padbench writes nothing to: its Gamepad API reading, where the browser rumbles that, which
-   * Vibrate chooses, opening the test there, as Light chooses WebHID on the PlayStation stage. */
-  const gamepadTwin = $derived.by(() => {
-    if (!xbox || !chosen || chosen.info.source !== 'webhid' || motorPanels) return undefined;
-    const twin = controllers.linkOf(chosen);
-    return twin?.info.source === 'gamepad' && plays(twin.info) ? twin : undefined;
-  });
-
-  /** Whether Vibrate opens the motor test panel: on any non-recording, non-keyboard pad that can
-   * rumble (or where WebHID / Xbox's Gamepad twin can rumble it). */
-  const motorTest = $derived.by(() => {
-    if (!chosen || chosen.info.recording || chosen.info.keyboard) return false;
-    if (motorPanels) return true;
-    if (xbox) return gamepadTwin !== undefined;
-    return (playstation || nintendo) && hid && webHidRumbles(chosen.info, controllers, screen);
-  });
-
-  /** Opens or closes a panel's card; the trigger test's and the motor test's show in turn, so
-   * opening one closes the other. */
-  function show(panel: 'lightOpen' | 'triggersOpen' | 'motorsOpen', open: boolean): void {
-    screen[panel] = open;
-    if (open && panel === 'triggersOpen') screen.motorsOpen = false;
-    if (open && panel === 'motorsOpen') screen.triggersOpen = false;
-  }
-
-  /** Light, Triggers, or Vibrate where it opens the motor test: opens or closes its panel; or
-   * where the panel cannot show through the Gamepad API, chooses WebHID on the pad from the click,
-   * as its segment does, and opens the panel once it has, which a cancelled picker leaves as it
-   * was; where the browser has no WebHID, the dialog that says where it runs opens instead. On
-   * Xbox's stage through WebHID, Vibrate chooses the pad's Gamepad API reading, and opens the
-   * motor test there. */
-  function toggle(panel: 'lightOpen' | 'triggersOpen' | 'motorsOpen'): void {
-    if (!chosen) return;
-    if (panel === 'motorsOpen' ? motorPanels : panels) {
-      show(panel, !screen[panel]);
-    } else if (panel === 'motorsOpen' && gamepadTwin) {
-      chooseGamepad({ webhid: rumblers.webhid, screen, controllers }, chosen.info);
-      show(panel, true);
-    } else if (!hid) {
-      openDialog('webhid');
-    } else {
-      void chooseWebHid({ webhid: rumblers.webhid, screen, controllers }, chosen.info).then(
-        (chose) => {
-          if (chose) show(panel, true);
-        }
-      );
-    }
-  }
-
-  /** Whether the chosen controller's source can rumble it, and whether that needs the Bluetooth
-   * Sony warning first (see vibrate.ts). */
-  const support = $derived.by(() => {
-    void screen.rumbles;
-    return chosen ? rumbleSupport(chosen.info, rumblers) : 'none';
-  });
-
-  /** Whether a tool that writes to the pad shows: Vibrate, or Light, with Triggers after it. */
-  const writing = $derived(
-    (!!drawing && !drawing.info.keyboard && (motorTest || support !== 'none')) ||
-      (!!(playstation || nintendo) && !chosen?.info.recording)
-  );
-
-  /** Whether the latest rumble did not take on the chosen controller, here or after the
-   * Bluetooth Sony warning, which the bar says beside Vibrate. A pad the browser refused to rumble
-   * loses Vibrate with it, so this says why it went. */
-  const failed = $derived(chosen !== undefined && screen.vibrateFailed === chosen.info.id);
-  /** The motor the vibration test is at on the chosen controller, which the bar says beside
-   * Vibrate while it plays. */
-  const playing = $derived(
-    chosen !== undefined && screen.vibrating?.device === chosen.info.id
-      ? screen.vibrating.motor
-      : undefined
-  );
-  const MOTOR_NAMES: Record<Motor, () => string> = {
-    left: m.vibrate_left,
-    right: m.vibrate_right,
-    both: m.vibrate_both
-  };
-
-  /** Plays the vibration test, which a press while it plays leaves as it is. */
-  function vibrate(): void {
-    if (support === 'none' || !chosen || playing) return;
-    const { info } = chosen;
-    // Writing to a Bluetooth Sony pad in its reduced mode switches it: the warning asks first.
-    if (support === 'after_switch') return openDialog('switch', info.id);
-    void vibrationTest(info, rumblers, screen, controllers);
-  }
+  /** On a phone held sideways (locked 100dvh landscape where there is no scroll room for a third
+   * card), Vibrate stays as a compact toolbar toggle when the browser supports rumble. Everywhere
+   * else (desktop, Focus mode, desktop app, tablet, and portrait phone), Vibrate shows directly
+   * as a card on the stage; phones and tablets never show Light or Triggers buttons since no
+   * mobile browser supports WebHID. */
+  const writing = $derived(screen.sideways && motorPanels && !!drawing && !drawing.info.keyboard);
 </script>
 
-{#if chosen && (drawing || choice)}
+{#if chosen && (choice || (drawing && (!drawing.drawn.skin || writing)))}
   <div class="pad-tools cut">
     {#if choice}
       <SourceSwitch info={chosen.info} />
@@ -213,71 +96,19 @@
     {#if drawing && !drawing.drawn.skin && writing}
       <span class="divider" aria-hidden="true"></span>
     {/if}
-    {#if drawing && !drawing.info.keyboard}
-      {#if motorTest}
-        <!-- On the PlayStation, Nintendo and Xbox stages, Vibrate opens the motor test, which
-             plays each motor as the vibration test would, at any strength, on a Switch Pro
-             Controller at any frequency, and on an Xbox pad its trigger motors too. -->
-        <button
-          type="button"
-          class="tool"
-          aria-pressed={motorPanels && screen.motorsOpen}
-          aria-haspopup={motorPanels || hid ? undefined : 'dialog'}
-          title={m.vibrate()}
-          data-tool="vibrate"
-          onclick={() => toggle('motorsOpen')}
-        >
-          <Icon name="vibrate" /><span class="label bold-width" data-text={m.vibrate()}
-            >{m.vibrate()}</span
-          >
-        </button>
-      {:else if support !== 'none'}
-        <button
-          type="button"
-          class="tool"
-          aria-describedby={failed && !playing ? `${id}-said` : undefined}
-          title={m.vibrate()}
-          data-vibrate={support}
-          onclick={vibrate}
-        >
-          <Icon name="vibrate" /><span class="label">{m.vibrate()}</span>
-        </button>
-      {/if}
-      <!-- Said aloud as it changes, and shown, since a tooltip shows on neither a tap nor a
-           key press: the motor playing, or a rumble the pad did not take. -->
-      <span class="said" class:failed={failed && !playing} id="{id}-said" role="status"
-        >{playing ? MOTOR_NAMES[playing]() : failed ? m.vibrate_failed() : ''}</span
-      >
-    {/if}
-    {#if (playstation || nintendo) && !chosen.info.recording}
+    {#if writing}
       <button
         type="button"
         class="tool"
-        aria-pressed={panels && screen.lightOpen}
-        aria-haspopup={panels || hid ? undefined : 'dialog'}
-        title={m.toolbar_light()}
-        data-tool="light"
-        onclick={() => toggle('lightOpen')}
+        aria-pressed={screen.motorsOpen}
+        title={m.vibrate()}
+        data-tool="vibrate"
+        onclick={() => (screen.motorsOpen = !screen.motorsOpen)}
       >
-        <Icon name="light" /><span class="label bold-width" data-text={m.toolbar_light()}
-          >{m.toolbar_light()}</span
+        <Icon name="vibrate" /><span class="label bold-width" data-text={m.vibrate()}
+          >{m.vibrate()}</span
         >
       </button>
-      {#if playstation === 'dualsense'}
-        <button
-          type="button"
-          class="tool"
-          aria-pressed={panels && screen.triggersOpen}
-          aria-haspopup={panels || hid ? undefined : 'dialog'}
-          title={m.toolbar_triggers()}
-          data-tool="triggers"
-          onclick={() => toggle('triggersOpen')}
-        >
-          <Icon name="trigger" /><span class="label bold-width" data-text={m.toolbar_triggers()}
-            >{m.toolbar_triggers()}</span
-          >
-        </button>
-      {/if}
     {/if}
   </div>
 {/if}
@@ -367,39 +198,13 @@
       }
     }
 
-    /* The motor the vibration test plays, or a rumble that did not take, said in words beside
-       Vibrate, until the test ends or the next rumble takes. */
-    .said {
-      flex: 0 1 auto;
-      min-inline-size: 0;
-      max-inline-size: 16rem;
-      font-size: 12px;
-    }
-
-    .failed {
-      color: var(--warn);
-    }
-
-    /* With nothing to say, it takes no room and adds no gap, but stays for screen readers, so
-       what it says next is heard. */
-    .said:empty {
-      position: absolute;
-      inset-block-start: 0;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-
     .pad-tools :global(.tool .icon) {
       inline-size: 15px;
       block-size: 15px;
     }
 
-    /* Light and Triggers, while their panels show: bordered and filled, not only coloured, as an
-       icon button that is on, its border as heavy, cut edges and all, and its padding a pixel
-       less, so nothing moves; and bold, laid out at its bold width from the start. */
+    /* Vibrate while its card shows in landscape phone mode: bordered and filled, not only coloured,
+       as an icon button that is on; and bold, laid out at its bold width from the start. */
     .tool[aria-pressed='true'] {
       --bw: 2px;
       border: 2px solid var(--accent);

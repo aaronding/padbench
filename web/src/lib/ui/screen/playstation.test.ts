@@ -37,6 +37,21 @@ describe('the PlayStation stage', () => {
   it('is not in All', () => {
     expect(playstationStage(dualsense, { all: true, recognise })).toBeUndefined();
   });
+
+  it('uses knownBy when an id-less Gamepad API reading is linked to a WebHID twin with copied ids', () => {
+    const idLess = pad(0, 0, {
+      vendor: undefined,
+      product: undefined,
+      name: 'Wireless Controller'
+    });
+    const twin = { ...idLess.info, source: 'webhid' as const, vendor: 0x054c, product: 0x09cc };
+    const screen = {
+      all: false,
+      recognise: (): Recognition => ({ presentsAs: 'Sony DualShock 4', candidates: [] }),
+      knownBy: () => twin
+    };
+    expect(playstationStage(idLess, screen)).toBe('dualshock-4');
+  });
 });
 
 describe('the PlayStation stage’s panels', () => {

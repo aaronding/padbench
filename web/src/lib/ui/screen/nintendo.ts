@@ -42,8 +42,9 @@ export function presentsAsSwitch(
  * not in All. */
 export function nintendoStage(
   chosen: Controller | undefined,
-  screen: Pick<Screen, 'all' | 'recognise'>
+  screen: Pick<Screen, 'all' | 'recognise'> & Partial<Pick<Screen, 'knownBy'>>
 ): NintendoPad | undefined {
   if (!chosen || screen.all || chosen.info.keyboard) return undefined;
-  return presentsAsSwitch(chosen.info, screen.recognise(chosen.info));
+  const info = screen.knownBy ? screen.knownBy(chosen.info) : chosen.info;
+  return presentsAsSwitch(info, screen.recognise(chosen.info));
 }

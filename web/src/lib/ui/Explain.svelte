@@ -67,6 +67,22 @@
       color: var(--accent-text);
     }
 
+    /* On pointer devices with hover, keep "?" hidden until the user hovers its card/row/control
+       (or focuses/opens it) so the workbench stays visually calm. Touch devices keep it visible. */
+    @media (hover: hover) {
+      .explain {
+        opacity: 0;
+        transition:
+          opacity 140ms ease,
+          color 140ms ease;
+      }
+
+      .explain:is(:hover, :focus-visible, [aria-expanded='true']),
+      :global(:is(.cut, .choice, dt, dd, li):hover) .explain {
+        opacity: 1;
+      }
+    }
+
     svg {
       inline-size: 13px;
       block-size: 13px;

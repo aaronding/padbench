@@ -225,7 +225,7 @@
     <Explain explanation={EXPLAINED.triggers} />
   </div>
   {#if support === 'none'}
-    <PanelSource sets="triggers" />
+    <PanelSource sets="triggers" {info} />
   {:else}
     <!-- Each trigger's part in the order the pad has them, a line between the two. -->
     <div class="parts">

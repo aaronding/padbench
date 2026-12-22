@@ -904,4 +904,22 @@ describe('Screen, the Raw panel', () => {
     odd.restore(memory({ [PANEL_KEY]: JSON.stringify({ width: 'wide' }) }));
     expect(odd.panelWidth).toBeUndefined();
   });
+
+  it('auto-opens Raw when entering Focus mode on desktop and restores it on exit', () => {
+    const screen = new Screen();
+    expect(screen.panelOpen).toBe(false);
+    screen.setFocusMode(true, true);
+    expect(screen.focusMode).toBe(true);
+    expect(screen.panelOpen).toBe(true);
+    // Exiting restores the prior hidden state.
+    screen.setFocusMode(false, true);
+    expect(screen.focusMode).toBe(false);
+    expect(screen.panelOpen).toBe(false);
+    // If Raw was already open before Focus mode, exiting keeps it open.
+    screen.panelOpen = true;
+    screen.setFocusMode(true, true);
+    screen.panelOpen = false;
+    screen.setFocusMode(false, true);
+    expect(screen.panelOpen).toBe(true);
+  });
 });

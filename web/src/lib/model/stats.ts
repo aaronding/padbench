@@ -235,6 +235,17 @@ export class PadStats {
     }
   }
 
+  /** Forgets seen presses, chatter, and timed presses, for the Buttons card's Reset. */
+  resetButtons(): void {
+    this.presses.clear();
+    this.bounces.clear();
+    this.chatter = [];
+    this.bounceCount = 0;
+    this.timed.clear();
+    this.#released.clear();
+    this.#pressedAt.clear();
+  }
+
   /** Forgets the sticks' and axes' traces, for the Sticks card's Reset. */
   resetTraces(): void {
     this.left.reset();
