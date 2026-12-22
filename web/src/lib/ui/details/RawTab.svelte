@@ -1,21 +1,28 @@
 <!--
-  The Raw panel (docs/plan.md, Details panel), for every pad: what the source reported and what it
-  measures; source actions (WebHID Forget / Use WebHID, Bluetooth Sony full-report switch,
-  unreported controls note), calibration, colours, player lights, and WhichPad; for the keyboard,
-  its test area and key mapping; Copy details and Check every control (SendDetails.svelte); SOCD
-  results once known; Record and Open recording; live raw buttons and axes with bounces; axes,
-  motion, reading comparison, and raw HID reports with guided capture.
+  The Raw panel (docs/plan.md, Details panel), for every pad: what the source reported (with Copy
+  details in its header and recorded details when playing back a recording), Help improve
+  (SendDetails.svelte) for unmapped or guessed pads (or a finished check), SOCD results once known,
+  live raw buttons and axes with bounces, axes, motion, reading comparison, raw HID reports (with
+  guided capture in debug mode), and Record / Open recording at the bottom behind debug mode. For
+  the keyboard, its test area and key mapping sit at the top.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import type { Bus, Rgb, SourceKind } from '$lib/input/contract';
+  import {
+    NUMBERED_AXIS,
+    NUMBERED_BUTTON,
+    type Bus,
+    type Rgb,
+    type SourceKind
+  } from '$lib/input/contract';
+  import { hasNumbered } from '$lib/input/control-map';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getRecorded } from '$lib/input/recorded.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
   import { getWebHid } from '$lib/input/webhid';
-  import { changesExplained, EXPLAINED, rateExplained } from '$lib/help/explain';
+  import { EXPLAINED } from '$lib/help/explain';
   import { stickCalibration, type StickCalibration } from '$lib/model/axes';
   import type { LabelSet } from '$lib/model/controls';
   import { deviceLabel } from '$lib/model/labels';
@@ -24,7 +31,6 @@
   import { getLocale } from '$lib/paraglide/runtime';
   import Axes from '../Axes.svelte';
   import { openDialog } from '../dialogs/dialogs';
-  import { measuresOf } from '../dialogs/test-details';
   import Explain from '../Explain.svelte';
   import ExtrasReadout from '../ExtrasReadout.svelte';
   import { CONTROLLERS_HEADING, focusHeading, headingId } from '../headings';
@@ -38,9 +44,9 @@
   import RawReports from '../RawReports.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
   import SocdResults from '../SocdResults.svelte';
-  import WhichPad from '../WhichPad.svelte';
   import BounceList from './BounceList.svelte';
   import CompareReadings from './CompareReadings.svelte';
+  import { detailsText, toClipboard } from './copy-details';
   import HidCollections from './HidCollections.svelte';
   import RawLive from './RawLive.svelte';
   import SendDetails from './SendDetails.svelte';
@@ -63,6 +69,34 @@
   let file: HTMLInputElement;
   const info = $derived(controller.info);
   const known = $derived(screen.recognise(info));
+
+  const DPAD = /^dpad_/;
+
+  /** Whether this pad's controls are unmapped or only guessed, so Help improve offers Check every
+   * control to map them. Standard Gamepad API pads that merely expose extra numbered buttons past
+   * the standard 17 (e.g. a DualShock 4 touchpad button) are already mapped. */
+  const unmapped = $derived(
+    !info.recording &&
+      (info.named === 'guess' ||
+        (!info.named &&
+          (info.hid !== undefined
+            ? hasNumbered(info)
+            : info.source === 'gamepad' &&
+              ((info.buttons.some((b) => NUMBERED_BUTTON.test(b.id)) &&
+                info.buttons.every((b) => NUMBERED_BUTTON.test(b.id) || DPAD.test(b.id))) ||
+                (info.buttons.length === 0 && info.axes.some((a) => NUMBERED_AXIS.test(a.id)))))))
+  );
+  const hasCheck = $derived.by(() => {
+    void controller.version;
+    return controller.check !== undefined;
+  });
+
+  let copied = $state(false);
+  async function copy(): Promise<void> {
+    if (!(await toClipboard(detailsText(controller, controllers, screen, writes)))) return;
+    copied = true;
+    setTimeout(() => (copied = false), 2000);
+  }
 
   const busText: Record<Bus, () => string> = {
     usb: m.bus_usb,
@@ -156,7 +190,7 @@
     recorder.recording?.device === info.id && recorder.recording.stopped === undefined
   );
   const waiting = $derived(recorder.recording?.device === info.id && !recording);
-  /** What the line over Record says: what it does, or why it cannot now. */
+  /** What the status line under Record says while recording or when another pad records. */
   const recordText = $derived(
     recording
       ? m.debug_recording()
@@ -164,7 +198,7 @@
         ? m.debug_recording_stopped()
         : recorder.recording
           ? m.debug_recording_other()
-          : m.debug_record_about()
+          : ''
   );
 
   /** Stops this pad's recording, and saves it from the click, as a download must be. */
@@ -174,14 +208,6 @@
   }
   const twin = $derived(controllers.twinOf(controller));
   const areaElsewhere = $derived(areaInDialog(controller, controllers));
-
-  const measures = $derived(measuresOf(info));
-  /** The "?" beside each of them, in their order, button changes then the polling rate, each
-   * chosen by the source's value. */
-  const explained = $derived([
-    changesExplained(info.capabilities.buttonChanges.kind),
-    rateExplained(info.capabilities.reportRate, 'raw')
-  ]);
 
   /** Asks the engine for a pad's full stream or its thinned one. The box changes at once; the
    * pad's next device line, the engine's answer, sets it again, as does every attach, which puts
@@ -197,10 +223,13 @@
     <KeyboardMode area={!areaElsewhere} />
   {/if}
 
-  <SendDetails {controller} />
-
   <section class="reported">
-    <h3>{m.device_details()}</h3>
+    <div class="head">
+      <h3>{m.device_details()}</h3>
+      <button type="button" class="link copy" onclick={copy}>
+        {copied ? m.debug_copied() : m.debug_copy()}
+      </button>
+    </div>
     <dl>
       {#if info.recording !== undefined}
         <dt>{m.device_source()}</dt>
@@ -314,12 +343,17 @@
         {m.details_full_stream()}
       </label>
     {/if}
-    {#if !info.keyboard}
-      {#key info.id}
-        <WhichPad {controller} />
-      {/key}
+    {#if info.recording && recorded.details}
+      <details class="sent">
+        <summary>{m.send_recorded_details()}</summary>
+        <pre data-recorded-details>{recorded.details}</pre>
+      </details>
     {/if}
   </section>
+
+  {#if !info.recording && (unmapped || hasCheck)}
+    <SendDetails {controller} />
+  {/if}
 
   {#if opposite.known}
     <section aria-labelledby="{id}-socd-title" data-socd-results>
@@ -332,40 +366,6 @@
       </p>
     </section>
   {/if}
-
-  <section>
-    <h3>{m.debug_measures()}</h3>
-    <ul class="measures">
-      {#each measures as line, i (i)}
-        <li>{line}<Explain explanation={explained[i]} /></li>
-      {/each}
-    </ul>
-    {#if !info.recording}
-      <!-- One button, Record or Stop and save, so focus stays on it as it turns from one to the
-           other. -->
-      <div class="record" data-record>
-        <p id="{id}-record" role="status">{recordText}</p>
-        <button
-          type="button"
-          aria-describedby="{id}-record"
-          disabled={!recording && !recorder.canRecord(info.id)}
-          onclick={() => (recording ? stopAndSave() : recorder.start(info.id))}
-        >
-          {recording ? m.recording_stop() : m.debug_record()}
-        </button>
-      </div>
-    {/if}
-    <div>
-      <button type="button" onclick={() => file.click()}>{m.open_recording()}</button>
-      <input
-        type="file"
-        accept={RECORDING_TYPES}
-        hidden
-        bind:this={file}
-        onchange={() => playChosen(file, recorded)}
-      />
-    </div>
-  </section>
 
   <section>
     <h3>{m.debug_raw()}</h3>
@@ -383,6 +383,34 @@
 
   {#if info.hid}
     <RawReports {controller} />
+  {/if}
+
+  {#if controllers.details || recording || waiting}
+    <div class="record" data-record>
+      <div class="record-actions">
+        {#if !info.recording}
+          <!-- One button, Record or Stop and save, so focus stays on it as it turns from one to
+               the other. -->
+          <button
+            type="button"
+            aria-describedby={recordText ? `${id}-record` : undefined}
+            disabled={!recording && !recorder.canRecord(info.id)}
+            onclick={() => (recording ? stopAndSave() : recorder.start(info.id))}
+          >
+            {recording ? m.recording_stop() : m.debug_record()}
+          </button>
+        {/if}
+        <button type="button" onclick={() => file.click()}>{m.open_recording()}</button>
+        <input
+          type="file"
+          accept={RECORDING_TYPES}
+          hidden
+          bind:this={file}
+          onchange={() => playChosen(file, recorded)}
+        />
+      </div>
+      <p class="record-status" id="{id}-record" role="status">{recordText}</p>
+    </div>
   {/if}
 </div>
 
@@ -405,6 +433,13 @@
       font-size: 13px;
     }
 
+    .head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     h3 {
       margin: 0;
       font-size: 11px;
@@ -415,9 +450,28 @@
       color: var(--text-muted);
     }
 
+    .copy {
+      margin-inline-start: 0;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .sent summary {
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .sent pre {
+      margin: 6px 0 0;
+      font-size: 12px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
     dl {
       display: grid;
       grid-template-columns: max-content 1fr;
+      align-items: baseline;
       gap: 0.2rem 0.75rem;
       margin: 0;
     }
@@ -450,6 +504,7 @@
 
     .link {
       --cut-control: 0px;
+      min-block-size: 0;
       margin-inline-start: 0.6em;
       padding: 0;
       border: 0;
@@ -466,13 +521,6 @@
       text-decoration-thickness: 2px;
     }
 
-    .measures {
-      display: grid;
-      gap: 2px;
-      margin: 0;
-      padding-inline-start: 1.2em;
-    }
-
     .stream {
       display: flex;
       gap: 0.4rem;
@@ -485,10 +533,20 @@
       gap: 6px;
     }
 
+    .record-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
     .record p,
     [data-socd-results] p {
       margin: 0;
       color: var(--text-muted);
+    }
+
+    .record-status:empty {
+      position: absolute;
     }
   }
 </style>

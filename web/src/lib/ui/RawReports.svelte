@@ -18,12 +18,14 @@
 </script>
 
 <script lang="ts">
-  import type { Controller } from '$lib/input/controllers.svelte';
+  import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
   import ReportCapture from './ReportCapture.svelte';
 
   let { controller }: { controller: Controller } = $props();
+
+  const controllers = getControllers();
 
   /** A byte stays marked this long after it changes, in milliseconds. */
   const MARKED_MS = 500;
@@ -158,8 +160,9 @@
       </table>
     {/each}
   {/if}
-  <!-- Nobody holds a pad played from a recording to follow the capture's steps. -->
-  {#if reported && !controller.info.recording}
+  <!-- Nobody holds a pad played from a recording to follow the capture's steps; gated behind
+       debugging details so regular users only see the live hex tables. -->
+  {#if controllers.details && reported && !controller.info.recording}
     <ReportCapture {controller} />
   {/if}
 </details>
