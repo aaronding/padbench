@@ -1,6 +1,6 @@
 <!--
   Minimal editorial footer shown at the bottom of scrollable website pages (never inside the
-  desktop app). Shows "© 2026 PadBench" on the left and Help, About, Privacy, Feedback on the right,
+  desktop app). Shows "© 2026 PadBench" on the left and About, Privacy, Feedback on the right,
   plus the compact Language picker on mobile / narrow screens where it moves out of the top bar.
   When a source fails or debugging details are turned on, shows the source attention chip and the
   debug chip (with Open recording and Off) inline so desktop web keeps every diagnostic control.
@@ -18,7 +18,6 @@
   import LanguagePicker from '../LanguagePicker.svelte';
   import { playChosen, RECORDING_TYPES } from '../recording';
   import { getScreen } from '../screen/screen-state.svelte';
-  import { intoHelp } from '../screen/window';
 
   const controllers = getControllers();
   const recorded = getRecorded();
@@ -109,9 +108,6 @@
     </div>
     <div class="foot-end">
       <nav class="foot-links" aria-label={m.footer_col_site()}>
-        <a href={href('/help')} target="_blank" rel="noopener" onclick={intoHelp}
-          >{m.help_title()}</a
-        >
         <a href={href('/about')} onclick={(e) => routed(e, 'about')}>{m.about()}</a>
         <a href={href('/privacy')} onclick={(e) => routed(e, 'privacy')}>{m.privacy_title()}</a>
         <button type="button" aria-haspopup="dialog" onclick={() => openDialog('feedback')}>

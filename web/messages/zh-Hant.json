@@ -27,6 +27,7 @@
   "tests_racing": "競速",
   "tests_check": "檢查",
   "tests_socd": "相反方向（SOCD）",
+  "tests_connect": "連接控制器後即可遊玩。",
   "layout_pad": "控制器",
   "layout_fight_pad": "格鬥控制器",
   "layout_arcade": "格鬥搖桿",

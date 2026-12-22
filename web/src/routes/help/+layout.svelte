@@ -243,7 +243,6 @@
         <span class="foot-copy">© 2026 <strong>{m.site_name()}</strong></span>
         <div class="foot-end">
           <nav class="foot-links" aria-label={m.footer_col_site()}>
-            <a href={helpHref('')}>{m.help_title()}</a>
             <a href={about} onclick={(event) => over(event, 'about')}>{m.about()}</a>
             <a href={privacy} onclick={(event) => over(event, 'privacy')}>{m.privacy_title()}</a>
             <button
@@ -349,19 +348,13 @@
       grid-template-rows: 1fr auto;
     }
 
-    /* Website top bar matches TopBar.svelte: sticky full-width bar, 84rem inner row, steady nav,
+    /* Website top bar matches TopBar.svelte: full-width bar, 84rem inner row, steady nav,
        single light/dark toggle, and language picker. */
     .top {
       position: relative;
       background: var(--bar);
       border-block-end: 1px solid var(--border-subtle);
       user-select: none;
-    }
-
-    :global(:root:not([data-app])) .top {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 15;
     }
 
     .row {
@@ -515,8 +508,8 @@
        so the rule never meets the top bar. */
     :global(:root:not([data-app])) .nav :global(.help-nav) {
       position: sticky;
-      inset-block-start: calc(52px + var(--top));
-      max-block-size: calc(100dvh - 52px - 2 * var(--top));
+      inset-block-start: var(--top);
+      max-block-size: calc(100dvh - 2 * var(--top));
       margin-block: var(--top);
       padding-block: 0;
       overflow-y: auto;

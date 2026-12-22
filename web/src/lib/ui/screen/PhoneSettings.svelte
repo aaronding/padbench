@@ -15,11 +15,14 @@
   import type { Pathname } from '$app/types';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { unreviewed } from '$lib/languages';
+  import { takesSocdCheck } from '$lib/model/socd';
   import { m } from '$lib/paraglide/messages.js';
   import { localizeHref } from '$lib/paraglide/runtime';
+  import Icon from '../Icon.svelte';
   import { openDialog } from '../dialogs/dialogs';
   import LanguagePicker from '../LanguagePicker.svelte';
   import ModePicker from '../ModePicker.svelte';
+  import { GAMES } from './TestsMenu.svelte';
   import { getScreen } from './screen-state.svelte';
   import { openHelp } from './window';
 
@@ -36,6 +39,17 @@
 
   const controllers = getControllers();
   const screen = getScreen();
+  const id = $props.id();
+  let gamesOpen = $state(false);
+  const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
+  const gamePad = $derived(
+    chosen && !screen.all && (chosen.info.buttons.length > 0 || chosen.info.axes.length > 0)
+      ? chosen.info
+      : undefined
+  );
+  const gamesAvailable = $derived(
+    gamePad !== undefined && (GAMES.some(([, takes]) => takes(gamePad)) || takesSocdCheck(gamePad))
+  );
   /** A device whose main pointer is a finger: every row is a finger's height. A narrow window on a
    * computer keeps them an ordinary menu's. */
   const touch = new MediaQuery('pointer: coarse');
@@ -49,6 +63,12 @@
     ['/', m.nav_tester],
     ['/polling-rate-test', m.nav_polling]
   ] as const;
+
+  function openGame(name: (typeof GAMES)[number][0] | 'socd'): void {
+    if (!gamePad) return;
+    done();
+    openDialog(name, gamePad.id);
+  }
 </script>
 
 <div class="phone-settings" class:touch={touch.current}>
@@ -87,6 +107,51 @@
         >
       </li>
     {/each}
+    <li>
+      <button
+        type="button"
+        class="games-toggle"
+        aria-expanded={gamesOpen}
+        aria-controls="{id}-games"
+        onclick={() => (gamesOpen = !gamesOpen)}
+      >
+        <Icon name="games" />
+        <span>{m.toolbar_games()}</span>
+        <span class="caret" aria-hidden="true">{gamesOpen ? '▴' : '▾'}</span>
+      </button>
+      {#if gamesOpen}
+        <ul class="sublinks" id="{id}-games">
+          {#if gamesAvailable && gamePad}
+            {#each GAMES as [name, takes, icon, text] (name)}
+              {#if takes(gamePad)}
+                <li>
+                  <button type="button" aria-haspopup="dialog" onclick={() => openGame(name)}>
+                    <Icon name={icon} />{text()}
+                  </button>
+                </li>
+              {/if}
+            {/each}
+            {#if takesSocdCheck(gamePad)}
+              <li class="check" role="group" aria-labelledby="{id}-check">
+                <span class="heading" id="{id}-check">{m.tests_check()}</span>
+                <button type="button" aria-haspopup="dialog" onclick={() => openGame('socd')}>
+                  <Icon name="opposite" />{m.tests_socd()}
+                </button>
+              </li>
+            {/if}
+          {:else}
+            <li class="hint">{m.tests_connect()}</li>
+            {#each GAMES as [name, , icon, text] (name)}
+              <li>
+                <button type="button" disabled>
+                  <Icon name={icon} />{text()}
+                </button>
+              </li>
+            {/each}
+          {/if}
+        </ul>
+      {/if}
+    </li>
     <li>
       <button
         type="button"
@@ -182,6 +247,7 @@
       --cut-control: 0px;
       display: flex;
       align-items: center;
+      gap: 8px;
       inline-size: 100%;
       padding-block: 8px;
       padding-inline: 10px;
@@ -191,8 +257,55 @@
       text-align: start;
     }
 
-    .links button:hover {
+    .links button:hover:not(:disabled) {
       background: var(--accent-soft);
+    }
+
+    .links button:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
+
+    .games-toggle .caret {
+      margin-inline-start: auto;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .sublinks {
+      display: grid;
+      gap: 2px;
+      margin: 0;
+      padding-block: 2px 4px;
+      padding-inline: 12px 0;
+      list-style: none;
+      border-inline-start: 1px solid var(--border-subtle);
+      margin-inline-start: 14px;
+    }
+
+    .sublinks .hint {
+      padding-block: 4px;
+      padding-inline: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .sublinks .check {
+      display: grid;
+      gap: 2px;
+      padding-block-start: 4px;
+      border-block-start: 1px solid var(--border-subtle);
+      margin-block-start: 2px;
+    }
+
+    .sublinks .heading {
+      padding-inline: 10px;
+      font-size: 11px;
+      font-weight: 650;
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
     }
 
     /* A finger's size: every row 48 pixels high, with 16-pixel text, which also keeps iOS from

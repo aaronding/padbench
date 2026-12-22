@@ -27,6 +27,7 @@
   "tests_racing": "レース",
   "tests_check": "チェック",
   "tests_socd": "反対方向の同時入力（SOCD）",
+  "tests_connect": "コントローラーを接続するとプレイできます。",
   "layout_pad": "パッド",
   "layout_fight_pad": "ファイトパッド",
   "layout_arcade": "アーケードスティック",

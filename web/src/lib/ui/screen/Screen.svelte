@@ -2,7 +2,7 @@
   The tester's screen (docs/plan.md, The screen):
   - Inside the desktop app (`:root[data-app]`) or in Focus mode (`.focus`), a locked 100dvh app
     window (`TopBar`, `Stage`, docked `DetailsPanel`, compact `StatusBar`) with no page scroll.
-  - On the website (`/` and `/polling-rate-test`), a scrollable website layout: sticky `TopBar`,
+  - On the website (`/` and `/polling-rate-test`), a scrollable website layout: `TopBar`,
     above-the-fold workbench (or framed live tester when a pad connects on `/`), below-the-fold
     SEO technical reference & FAQ, and 1-line `WebFooter`.
   - On phones (`:root[data-phone]`), preserves the portrait-scroll and landscape-fit layouts with
@@ -249,7 +249,7 @@
 
 <style>
   @layer components {
-    /* Default website layout (disconnected home & tool pages): natural scrollable page with sticky
+    /* Default website layout (disconnected home & tool pages): natural scrollable page with
        top bar, workbench row, and below-the-fold editorial content. The 30px status bar is
        app-only (:root[data-app]). */
     .screen {

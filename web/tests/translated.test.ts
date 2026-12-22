@@ -202,7 +202,7 @@ for (const [language, named] of Object.entries(LANGUAGES) as [Language, string][
         } else {
           await page.getByRole('tab', { name: words.tab_raw }).click();
           await checked(page, 'the raw tab');
-          await page.locator('#stage').getByRole('button', { name: words.toolbar_games }).click();
+          await page.getByRole('button', { name: words.toolbar_games, exact: true }).click();
           await checked(page, 'the games menu');
         }
       });
@@ -244,7 +244,18 @@ const dialogsIn = (language: Language): [string, (page: Page) => Promise<void>][
           async (page: Page) => {
             await page.goto(`/${language}`);
             await connect(page);
-            await page.locator('#stage').getByRole('button', { name: words.toolbar_games }).click();
+            const trigger = page.getByRole('button', { name: words.toolbar_games, exact: true });
+            if (await trigger.isVisible()) {
+              await trigger.click();
+            } else {
+              await page.getByRole('button', { name: words.menu, exact: true }).click();
+              const settingsTab = page.getByRole('tab', { name: words.settings, exact: true });
+              if (await settingsTab.isVisible()) await settingsTab.click();
+              await page
+                .locator('.phone-settings .links')
+                .getByRole('button', { name: words.toolbar_games, exact: true })
+                .click();
+            }
             await page.getByRole('button', { name: words[game] }).click();
           }
         ] as [string, (page: Page) => Promise<void>]

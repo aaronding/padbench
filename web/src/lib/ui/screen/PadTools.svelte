@@ -4,9 +4,8 @@
   the choice (SourceSwitch.svelte), even one with no drawing, so a pad WebHID cannot decode can go
   back, but never on a phone or tablet, whose browsers have no WebHID; Layout, which opens how it is drawn, its layout and, for a layout that does not print its
   own letters, the label set (LayoutPicker.svelte), but not for a pad drawn as itself, a DualSense,
-  a DualShock 4 or a Switch Pro Controller; Games, which opens the tests the pad can take
-  (TestsMenu.svelte), for a pad with a d-pad or a stick; then the tools that write to the pad,
-  after a line where Layout or Games stands before them: Vibrate, only where it can run, which plays
+  a DualShock 4 or a Switch Pro Controller; then the tools that write to the pad,
+  after a line where Layout stands before them: Vibrate, only where it can run, which plays
   the vibration test, each motor on its own and then both, with the motor playing, or a step the pad
   did not take, said in words beside it; and on the PlayStation stage, Light, and on a pad
   presenting as a DualSense, Triggers, toggles that open the stage's light card and the trigger
@@ -30,12 +29,8 @@
   import { onMount } from 'svelte';
   import type { DeviceInfo } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
-  import { takesDodgeTest } from '$lib/input/dodge-test.svelte';
   import { getEngine } from '$lib/input/engine';
   import { getGamepad } from '$lib/input/gamepad';
-  import { takesFightingTest } from '$lib/input/fighting-test.svelte';
-  import { takesRacingTest } from '$lib/input/racing-test.svelte';
-  import { takesShooterTest } from '$lib/input/shooter-test.svelte';
   import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
   import Icon from '../Icon.svelte';
@@ -54,7 +49,6 @@
   import { motorsShow, panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
   import SourceSwitch from './SourceSwitch.svelte';
-  import TestsMenu from './TestsMenu.svelte';
   import { xboxMotorsShow, xboxStage } from './xbox';
 
   const controllers = getControllers();
@@ -94,15 +88,6 @@
   /** Whether those panels can show for the chosen pad: not through the Gamepad API, where Light
    * and Triggers choose WebHID on it instead. */
   const panels = $derived(chosen !== undefined && panelsShow(chosen.info));
-
-  /** Whether Games shows: on a pad that takes any of its games. */
-  const games = $derived(
-    !!drawing &&
-      (takesFightingTest(drawing.info) ||
-        takesDodgeTest(drawing.info) ||
-        takesShooterTest(drawing.info) ||
-        takesRacingTest(drawing.info))
-  );
 
   /** Whether the browser has WebHID, known once the page runs. */
   let hid = $state(true);
@@ -226,10 +211,7 @@
       {@const { info, drawn } = drawing}
       <LayoutPicker {info} {drawn} />
     {/if}
-    {#if drawing && games}
-      <TestsMenu info={drawing.info} />
-    {/if}
-    {#if drawing && (!drawing.drawn.skin || games) && writing}
+    {#if drawing && !drawing.drawn.skin && writing}
       <span class="divider" aria-hidden="true"></span>
     {/if}
     {#if drawing && !drawing.info.keyboard}

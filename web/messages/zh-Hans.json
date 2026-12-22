@@ -27,6 +27,7 @@
   "tests_racing": "竞速",
   "tests_check": "检查",
   "tests_socd": "相反方向（SOCD）",
+  "tests_connect": "连接手柄后即可游玩。",
   "layout_pad": "手柄",
   "layout_fight_pad": "格斗手柄",
   "layout_arcade": "街机摇杆",

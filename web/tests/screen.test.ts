@@ -791,11 +791,11 @@ test('a phone held upright scrolls as a page, the drawing, Buttons and Sticks on
   expect(rows).toBe(2);
 });
 
-/** Opens the pad tools' Games and gives where its list stands, its left and right edges. */
-async function testsMenu(page: Page): Promise<[number, number]> {
-  await page.locator('#stage').getByRole('button', { name: 'Games', exact: true }).click();
+/** Opens the pad tools' Layout menu and gives where its list stands, its left and right edges. */
+async function layoutMenu(page: Page): Promise<[number, number]> {
+  await page.locator('#stage').getByRole('button', { name: 'Layout', exact: true }).click();
   const list = page
-    .locator('.menu-wrap', { has: page.locator('[data-tests-menu]') })
+    .locator('.menu-wrap', { has: page.locator('[data-layout-picker]') })
     .locator('.menu');
   await expect(list).toBeVisible();
   const box = (await list.boundingBox())!;
@@ -807,13 +807,13 @@ test("on a phone, the pad tools' menus stay on the screen, however large its tex
 }) => {
   await phoneBrowser(page);
   await fakeGamepads(page);
-  // An iPhone SE, its text set larger, which the page follows: Games ends further from the
+  // An iPhone SE, its text set larger, which the page follows: Layout ends further from the
   // screen's end than its list is wide, so the list, opening towards the start, moves along.
   await page.setViewportSize({ width: 375, height: 553 });
   await page.goto('/');
   await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
-  await connect(page, [DUALSENSE]);
-  const [left, right] = await testsMenu(page);
+  await connect(page, [UNKNOWN]);
+  const [left, right] = await layoutMenu(page);
   expect(left).toBeGreaterThanOrEqual(8 - 0.5);
   expect(right).toBeLessThanOrEqual(375 - 8 + 0.5);
 });
@@ -941,15 +941,6 @@ test.describe('on a phone held sideways', () => {
       expect(after[side]).toBeCloseTo(before[side], 0);
     }
     expect(motors.x).toBeGreaterThanOrEqual(after.x + after.width);
-
-    // With larger text the tools stand under the name, at the stage's start, and Games' list,
-    // opening towards the start, moves along to stay on the screen.
-    await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
-    const [left, right] = await testsMenu(page);
-    expect(left).toBeGreaterThanOrEqual(8 - 0.5);
-    expect(right).toBeLessThanOrEqual(734 - 8 + 0.5);
-    await page.keyboard.press('Escape');
-    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
 
     // The name opens the menu at Controller, over the drawing, scrolling inside where it is taller
     // than the screen leaves, so the page stays one screen.
@@ -1660,21 +1651,19 @@ test('the tools that read a pad stand apart from those that write to it, where b
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE, UNKNOWN]);
-  // A DualSense's Games, then a line, then Light and Triggers.
+  // A DualSense has no Layout (drawn as itself), so its pad tools hold Light and Triggers with no
+  // divider before them; Games lives in the top bar.
   const tools = page.locator('#stage .pad-tools');
   const line = tools.locator('.divider');
-  await expect(line).toHaveCount(1);
-  const [games, between, light] = await Promise.all([
-    tools.getByRole('button', { name: 'Games', exact: true }).boundingBox(),
-    line.boundingBox(),
-    tools.getByRole('button', { name: 'Light', exact: true }).boundingBox()
-  ]);
-  expect(between!.x).toBeGreaterThanOrEqual(games!.x + games!.width);
-  expect(between!.x + between!.width).toBeLessThanOrEqual(light!.x);
-  // A pad nothing here writes to has Layout and Games alone, with no line after them.
+  await expect(line).toHaveCount(0);
+  await expect(tools.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('banner').getByRole('button', { name: 'Games', exact: true })
+  ).toBeVisible();
+  // A pad nothing here writes to has Layout alone, with no line after it.
   await tabs(page).nth(1).click();
   await expect(chosen(page)).toHaveText('USB Gamepad');
-  await expect(tools.getByRole('button', { name: 'Games', exact: true })).toBeVisible();
+  await expect(tools.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
   await expect(line).toHaveCount(0);
 });
 
@@ -1704,7 +1693,7 @@ test("a pad drawn as a leverless board has the Opposite directions card in Stick
     );
   };
   expect(await inPlace(sticks)).toBe(true);
-  await page.locator('#stage').getByRole('button', { name: 'Games', exact: true }).click();
+  await page.getByRole('button', { name: 'Games', exact: true }).click();
   await expect(
     page
       .getByRole('group', { name: 'Check', exact: true })

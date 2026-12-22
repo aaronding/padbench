@@ -1,13 +1,14 @@
 <!--
   The top bar (docs/plan.md, Top bar):
   - On the website (outside Focus mode and phones), stays 100% consistent before and after a
-    controller connects: brand link, top-level navigation (Tester, Polling rate, Help on desktop;
-    single-row active-page dropdown on mobile), "+ Add a controller" where WebHID is available,
-    single-icon theme toggle, and language picker. When a controller connects on /, its Pad 1–4
-    tabs, Details toggle, and Focus button live in the framed workbench's own top bar
+    controller connects: brand link, top-level navigation (Tester, Polling rate, Games, Help on
+    desktop; single-row active-page dropdown on mobile), "+ Add a controller" where WebHID is
+    available, single-icon theme toggle, and language picker. When a controller connects on /, its
+    Pad 1–4 tabs, Details toggle, and Focus button live in the framed workbench's own top bar
     (Screen.svelte) so the website header never shifts.
   - Inside the desktop app (`:root[data-app]`), Focus mode, or on a phone, holds ControllerTabs,
-    Details panel button / Exit focus / PhoneMenu, and WindowControls.
+    Games (in the app and Focus mode), Details panel button / Exit focus / PhoneMenu, and
+    WindowControls.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -28,6 +29,7 @@
   import ControllerTabs from './ControllerTabs.svelte';
   import Menu from './Menu.svelte';
   import PhoneMenu from './PhoneMenu.svelte';
+  import TestsMenu from './TestsMenu.svelte';
   import { getScreen, type TesterView } from './screen-state.svelte';
   import WindowControls from './WindowControls.svelte';
   import { inApp, intoHelp, menuOnTitleBar, pressOnTitleBar, windowControl } from './window';
@@ -47,6 +49,12 @@
   const shown = $derived(screen.shownOf(controllers).length);
   const connected = $derived(shown > 0);
   const tabbed = $derived(shown > 1);
+  const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
+  const gamePad = $derived(
+    chosen && !screen.all && (chosen.info.buttons.length > 0 || chosen.info.axes.length > 0)
+      ? chosen.info
+      : undefined
+  );
   /** Whether the bar acts as the full-screen app/focus/phone bar (holding controller tabs directly)
    * rather than the steady website header. */
   const appBar = $derived(app || screen.focusMode || screen.phone);
@@ -117,6 +125,9 @@
             {item.label()}
           </a>
         {/each}
+        {#if !app}
+          <TestsMenu info={gamePad} nav />
+        {/if}
         <a
           class="nav-link"
           href={resolve(localizeHref('/help') as Pathname)}
@@ -160,6 +171,10 @@
         <KeyboardToggle />
       {/if}
       <span class="spacer"></span>
+    {/if}
+
+    {#if appBar && !screen.phone}
+      <TestsMenu info={gamePad} />
     {/if}
 
     {#if !app}
@@ -246,12 +261,6 @@
       user-select: none;
     }
 
-    :global(:root:not([data-app]):not([data-phone])) .top:not(.focus) {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 15;
-    }
-
     .bar-inner {
       display: flex;
       align-items: center;
@@ -302,6 +311,7 @@
     .nav-link {
       display: inline-flex;
       align-items: center;
+      gap: 6px;
       min-block-size: 32px;
       padding-inline: 10px;
       color: var(--text-muted);
@@ -312,6 +322,56 @@
       transition:
         color 120ms,
         background-color 120ms;
+    }
+
+    .site-nav :global(.nav-link.games-trigger) {
+      --cut-control: 0px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 32px;
+      padding-inline: 10px;
+      border: 0;
+      background: none;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 550;
+      white-space: nowrap;
+      transition:
+        color 120ms,
+        background-color 120ms;
+    }
+
+    .site-nav :global(.nav-link.games-trigger:hover),
+    .site-nav :global(.nav-link.games-trigger[aria-expanded='true']) {
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+
+    .top :global(.top-games) {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 32px;
+      padding-inline: 10px;
+      border-color: var(--border-subtle);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 550;
+      white-space: nowrap;
+    }
+
+    .top :global(.top-games:hover),
+    .top :global(.top-games[aria-expanded='true']) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .top :global(.games-trigger .icon) {
+      inline-size: 15px;
+      block-size: 15px;
     }
 
     .nav-link:hover {
