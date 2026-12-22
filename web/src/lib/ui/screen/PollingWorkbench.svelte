@@ -236,11 +236,17 @@
       const conn = connectionLabel(controller);
       lines.push(`Connection: ${conn === src ? src : `${conn} · ${src}`}`);
     }
-    if (hasData && stats.tier !== null && stats.hz !== null) {
-      lines.push(`Tier: ${capped ? '≥250' : stats.tier} Hz (Measured: ${stats.hz.toFixed(1)} Hz)`);
-      const lossPart = fullReports ? ` | Packet loss: ${formatLoss(stats.loss)}` : '';
+    if (hasData && stats.hz !== null) {
+      if (stats.tier !== null) {
+        lines.push(
+          `Tier: ${capped ? '≥250' : stats.tier} Hz (Measured: ${stats.hz.toFixed(1)} Hz)`
+        );
+      } else {
+        lines.push(`Measured: ${stats.hz.toFixed(1)} Hz`);
+      }
+      const lossPart = lossKnown ? ` | Packet loss: ${formatLoss(stats.loss)}` : '';
       lines.push(
-        `Jitter: ${formatMs(stats.sd)} ms${lossPart} | Worst spike: ${formatMs(stats.max)} ms`
+        `Jitter: ${formatMs(stats.jitter)} ms${lossPart} | Worst spike: ${formatMs(stats.max)} ms`
       );
       lines.push(
         `Intervals (${stats.n}): Min ${formatMs(stats.p01)} ms · Median ${formatMs(stats.med)} ms · 99% ${formatMs(stats.p99)} ms`
@@ -344,9 +350,9 @@
     const rtI = find('right_trigger');
     let prev: { mask: number; axes: number[] } | null = null;
 
-    const readNorm = (idx: number, oneSided = false) => {
+    const readNorm = (axes: readonly number[], idx: number, oneSided = false) => {
       if (idx < 0) return 0;
-      const v = normalizeAxis(axisInfos[idx], dev.axes[idx] ?? 0);
+      const v = normalizeAxis(axisInfos[idx], axes[idx] ?? 0);
       return oneSided ? Math.min(1, Math.max(0, v)) : Math.min(1, Math.max(-1, v));
     };
 
@@ -357,19 +363,19 @@
       }
     };
     document.addEventListener('visibilitychange', onVis);
-    dev.onReport = (tMicros, reportId, data) => {
+    dev.onReport = (tMicros, reportId, data, pressed = dev.pressed, axes = dev.axes) => {
       const ms = tMicros / 1000;
       let mask = 0;
-      for (let i = 0; i < dev.pressed.length; i++) {
-        if (dev.pressed[i]) mask |= 1 << (i % 8);
+      for (let i = 0; i < pressed.length; i++) {
+        if (pressed[i]) mask |= 1 << (i % 8);
       }
       const axes6: [number, number, number, number, number, number] = [
-        readNorm(lxI),
-        readNorm(lyI),
-        readNorm(rxI),
-        readNorm(ryI),
-        readNorm(ltI, true),
-        readNorm(rtI, true)
+        readNorm(axes, lxI),
+        readNorm(axes, lyI),
+        readNorm(axes, rxI),
+        readNorm(axes, ryI),
+        readNorm(axes, ltI, true),
+        readNorm(axes, rtI, true)
       ];
       const { hex, active } = samplePayload(mask, axes6, prev, data);
       prev = { mask, axes: axes6 };
@@ -400,6 +406,7 @@
     let prevPayload: { mask: number; axes: number[] } | null = null;
 
     let frameId = 0;
+    let lastChangeAt = 0;
     const sampleGamepad = () => {
       const idx = gamepad.indexOf(dev.info.id);
       const gp = idx !== undefined ? navigator.getGamepads?.()[idx] : null;
@@ -470,13 +477,24 @@
         return;
       }
       if (sampleGamepad()) {
+        lastChangeAt = performance.now();
         // Back off 1.5 ms after each change so we catch every ~4 ms poll without spinning CPU.
         timer = setTimeout(() => {
           if (!stopped && running) channel.port2.postMessage(0);
         }, 1.5);
         return;
       }
-      channel.port2.postMessage(0);
+      // Avoid 100% CPU spin when the controller sits still or the browser freezes timestamps:
+      // keep tight 1 ms checks right after recent movement, then drop to low-CPU rAF when idle.
+      if (performance.now() - lastChangeAt < 30) {
+        timer = setTimeout(() => {
+          if (!stopped && running) channel.port2.postMessage(0);
+        }, 1);
+      } else {
+        frameId = requestAnimationFrame(() => {
+          if (!stopped && running) channel.port2.postMessage(0);
+        });
+      }
     };
 
     channel.port1.onmessage = tick;
@@ -523,21 +541,23 @@
       }
       const next = session.stats();
       stats = next;
-      const valid = next.hz !== null && next.tier !== null && next.step !== null;
+      const valid = next.hz !== null;
       if (valid) {
-        const rawSlots = liveStream.slots(next.step!, MATRIX_SLOTS);
-        // In Gamepad API mode, pauses between stick movements are not packet loss.
-        matrixSlots = fullReports
-          ? rawSlots
-          : rawSlots.map((s) =>
-              s.kind === 'missed' ? { kind: 'stalled', hex: '··', active: false, dtMs: null } : s
-            );
+        const slotStep = next.step ?? Math.max(1, next.med);
+        const rawSlots = liveStream.slots(slotStep, MATRIX_SLOTS);
+        // In Gamepad API mode or on sparse change-only pads, pauses between input are not drops.
+        matrixSlots =
+          fullReports && next.periodic
+            ? rawSlots
+            : rawSlots.map((s) =>
+                s.kind === 'missed' ? { kind: 'stalled', hex: '··', active: false, dtMs: null } : s
+              );
         histCounts = session.histogram(HIST_BINS);
         histWin = histogramWindow(next);
         liveHz = liveStream.perSec(performance.now());
         // Latch peak packet loss after initial warmup (50+ intervals) so warnings stay visible
         // in past tense instead of disappearing when newer reports dilute the rolling average.
-        if (fullReports && next.n >= 50 && next.loss > peakLoss) {
+        if (fullReports && next.periodic && next.n >= 50 && next.loss > peakLoss) {
           peakLoss = next.loss;
         }
       } else {
@@ -562,25 +582,26 @@
   });
 
   // Derived view values
-  const hasData = $derived(stats.hz !== null && stats.tier !== null && stats.step !== null);
+  const hasData = $derived(stats.hz !== null);
+  const lossKnown = $derived(hasData && fullReports && stats.periodic);
   const isStreaming = $derived(liveHz !== null && liveHz > 0);
   const progressPct = $derived(Math.min(100, (stats.activeMs / ROUND_DURATION_MS) * 100));
   const activeSecText = $derived(Math.min(10, stats.activeMs / 1000).toFixed(1));
   const liveSecText = $derived((stats.activeMs / 1000).toFixed(1));
   const capped = $derived(isGamepadApi && hasData && (stats.tier ?? 0) >= 250);
-  const hasLoss = $derived(fullReports && hasData && stats.loss > 0.01);
-  const hadLoss = $derived(fullReports && hasData && !hasLoss && peakLoss > 0.01);
+  const hasLoss = $derived(lossKnown && stats.loss > 0.01);
+  const hadLoss = $derived(lossKnown && !hasLoss && peakLoss > 0.01);
   const anyLossWarning = $derived(hasLoss || hadLoss);
   const spikeWarn = $derived(
     hasData && stats.step !== null && stats.max > Math.max(stats.step * 2.5, 4)
   );
 
-  const activeTier = $derived(hasData ? (capped ? 250 : stats.tier) : null);
+  const activeTier = $derived(hasData && stats.tier !== null ? (capped ? 250 : stats.tier) : null);
   const activeTierMeta = $derived(
     activeTier !== null ? (TIER_META.find((t) => t.hz === activeTier) ?? null) : null
   );
   const gaugeNeedle = $derived.by(() => {
-    if (!hasData || !stats.hz) return null;
+    if (!hasData || stats.tier === null || !stats.hz) return null;
     const hz = capped ? Math.min(stats.hz, 250) : stats.hz;
     const t = Math.max(0, Math.min(1, Math.log2(Math.max(hz, 125) / 125) / 6));
     const deg = -180 + t * 180;
@@ -623,10 +644,12 @@
     if (fullReports) {
       if (hasLoss) return m.polling_ui_verdict_loss({ loss: formatLoss(stats.loss) });
       if (hadLoss) return m.polling_ui_verdict_loss_seen({ loss: formatLoss(peakLoss) });
-      return m.polling_ui_verdict_live_hid({ tier: String(stats.tier) });
+      if (stats.tier !== null) return m.polling_ui_verdict_live_hid({ tier: String(stats.tier) });
+      return m.polling_ui_verdict_wait_hid();
     }
     if (!done) return m.polling_ui_verdict_measuring();
-    return m.polling_ui_verdict_steady({ tier: String(stats.tier) });
+    if (stats.tier !== null) return m.polling_ui_verdict_steady({ tier: String(stats.tier) });
+    return m.polling_ui_verdict_wait_api();
   });
 
   const hoveredCellTip = $derived.by(() => {
@@ -742,28 +765,29 @@
     <h1 id="polling-h1">{m.polling_h1()}</h1>
   </div>
 
+  <!-- Shared controller tab bar controlling all three cards below -->
+  <div class="sub-bar">
+    <div class="sub-left">
+      {#if devices.length > 1}
+        <ControllerTabs showAll={false} />
+      {:else}
+        <span class="pad-label" class:connected={controller !== undefined}>{padTitle}</span>
+      {/if}
+    </div>
+    <button
+      type="button"
+      class="reset-btn"
+      class:highlight={done && !fullReports}
+      disabled={!controller && !hasData}
+      onclick={resetRound}
+    >
+      {done && !fullReports ? m.polling_ui_new_round() : m.drift_ui_reset()}
+    </button>
+  </div>
+
   <!-- TOP ROW: Input + 256-Report Matrix (left) | Theme-Following Result Instrument (right) -->
   <div class="top-grid" data-empty-pad={controller ? undefined : ''}>
     <article class="card cut main-card">
-      <div class="sub-bar">
-        <div class="sub-left">
-          {#if devices.length > 1}
-            <ControllerTabs showAll={false} />
-          {:else}
-            <span class="pad-label" class:connected={controller !== undefined}>{padTitle}</span>
-          {/if}
-        </div>
-        <button
-          type="button"
-          class="reset-btn"
-          class:highlight={done && !fullReports}
-          disabled={!controller && !hasData}
-          onclick={resetRound}
-        >
-          {done && !fullReports ? m.polling_ui_new_round() : m.drift_ui_reset()}
-        </button>
-      </div>
-
       <div class="split-body">
         <!-- Row 1 Left: Source switcher -->
         <div class="pane-head pad-head">
@@ -814,7 +838,7 @@
                 <span class="reports-chip">
                   <span>{m.polling_ui_hud_reports()}</span>
                   <span class="rc-num">{whole.format(stats.reports)}</span>
-                  {#if fullReports && hasData}
+                  {#if lossKnown}
                     <span class:warn-text={stats.totalMissing > 0}>
                       {m.polling_ui_hud_missed()}
                     </span>
@@ -906,13 +930,13 @@
           <div class="stream-note">
             <span
               class="verdict-icon"
-              class:warn={fullReports && hasData && matrixCounts.missed > 0}
+              class:warn={lossKnown && matrixCounts.missed > 0}
               aria-hidden="true">i</span
             >
             <span>
               {#if !hasData}
                 {m.polling_ui_matrix_title()}
-              {:else if fullReports}
+              {:else if lossKnown}
                 {m.polling_ui_missed_in_256({
                   missed: String(matrixCounts.missed),
                   total: String(matrixCounts.total)
@@ -1020,7 +1044,13 @@
 
           <text x={GAUGE_CX} y="128" text-anchor="middle" class="g-hero" class:idle={!hasData}>
             <tspan class="g-val"
-              >{hasData && stats.tier !== null ? (capped ? '≥250' : stats.tier) : '—'}</tspan
+              >{hasData && stats.hz !== null
+                ? stats.tier !== null
+                  ? capped
+                    ? '≥250'
+                    : stats.tier
+                  : Math.round(stats.hz)
+                : '—'}</tspan
             >
             <tspan class="g-unit" dx="3">Hz</tspan>
           </text>
@@ -1043,7 +1073,11 @@
               class="g-ms-txt"
               class:on={hasData}
             >
-              {activeTierMeta ? `${activeTierMeta.ms} ms` : '— ms'}
+              {activeTierMeta
+                ? `${activeTierMeta.ms} ms`
+                : hasData
+                  ? `${formatMs(stats.med)} ms`
+                  : '— ms'}
             </text>
           </g>
         </svg>
@@ -1056,16 +1090,16 @@
         </div>
         <div>
           <dt>{m.polling_ui_jitter()}</dt>
-          <dd class:dim={!hasData}>{hasData ? `${formatMs(stats.sd)} ms` : '—'}</dd>
+          <dd class:dim={!hasData}>{hasData ? `${formatMs(stats.jitter)} ms` : '—'}</dd>
         </div>
         <div>
           <dt>{m.polling_ui_loss()}</dt>
           <dd
-            class:dim={!hasData || !fullReports}
-            class:ok-val={hasData && fullReports && !anyLossWarning}
+            class:dim={!lossKnown}
+            class:ok-val={lossKnown && !anyLossWarning}
             class:warn-val={anyLossWarning}
           >
-            {hasData && fullReports ? formatLoss(stats.loss) : '—'}
+            {lossKnown ? formatLoss(stats.loss) : '—'}
           </dd>
         </div>
         <div>
@@ -1342,7 +1376,11 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px 12px;
-      min-block-size: 32px;
+      min-block-size: 46px;
+      padding: 8px 16px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      min-inline-size: 0;
     }
 
     .sub-left {
@@ -1431,6 +1469,7 @@
     }
 
     .live-dot {
+      position: relative;
       inline-size: 7px;
       block-size: 7px;
       border-radius: 50%;
@@ -1440,19 +1479,30 @@
 
     .live-dot.on {
       background: var(--accent);
-      box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent);
+    }
+
+    .live-dot.on::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0;
       animation: live-ping 1.6s ease-out infinite;
     }
 
     @keyframes live-ping {
       0% {
-        box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 55%, transparent);
+        transform: scale(1);
+        opacity: 0.55;
       }
       70% {
-        box-shadow: 0 0 0 6px transparent;
+        transform: scale(2.6);
+        opacity: 0;
       }
       100% {
-        box-shadow: 0 0 0 0 transparent;
+        transform: scale(2.6);
+        opacity: 0;
       }
     }
 
@@ -1542,7 +1592,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .live-dot.on,
+      .live-dot.on::after,
       .stream-track.streaming .stream-pulse {
         animation: none;
       }
@@ -1583,12 +1633,12 @@
     /* Aligned 2-col x 3-row grid inside top-left card so pad & 16x16 matrix match heights */
     .split-body {
       display: grid;
+      flex: 1;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       grid-template-rows: auto auto auto;
       gap: 10px 24px;
       align-items: stretch;
-      border-block-start: 1px solid var(--border-subtle);
-      padding-block-start: 12px;
+      align-content: space-between;
     }
 
     .pad-head {

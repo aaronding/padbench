@@ -241,9 +241,17 @@ export class Controller {
   /** The time between reports, from a source that passes on every report's time: WebHID, and
    * the engine while it sends the full stream. Not reactive; the Polling rate card reads it. */
   readonly intervals = new ReportIntervals();
-  /** While /polling-rate-test watches this pad, receives every report timestamp (and HID report id
-   * + raw payload where WebHID gives them). Not reactive. */
-  onReport: ((t: Micros, reportId?: number, data?: DataView) => void) | undefined;
+  /** While /polling-rate-test watches this pad, receives every report timestamp (and HID report id,
+   * raw payload, and exact per-report pressed/axes snapshot). Not reactive. */
+  onReport:
+    | ((
+        t: Micros,
+        reportId?: number,
+        data?: DataView,
+        pressed?: readonly boolean[],
+        axes?: readonly number[]
+      ) => void)
+    | undefined;
   /** The last few seconds of the motion sensors, in their units, for the Motion card's traces.
    * Not reactive; the traces read it on their own frame. */
   readonly motionHistory = new MotionHistory();
@@ -1059,19 +1067,48 @@ export class Controllers implements InputSink {
   }
 
   /** Times the reports a batch carries, where the source passes on every one: WebHID sends each
-   * report raw, and the engine, while its stream is full, a row for each. */
-  #time(controller: Controller, batch: InputBatch): void {
+   * report raw, and the engine, while its stream is full, a row for each. When `onReport` is
+   * subscribed, replays the batch's button and axis changes chronologically against each report's
+   * timestamp so multi-report batches never leak later input onto earlier cells. */
+  #time(
+    controller: Controller,
+    batch: InputBatch,
+    snap?: { pressed: boolean[]; axes: number[] }
+  ): void {
     const { source, stream, capabilities } = controller.info;
     if (capabilities.reportRate !== 'reports') return;
+    const onReport = controller.onReport;
+    const buttons = batch.buttons;
+    const axesRows = batch.axes;
+    let bi = 0;
+    let ai = 0;
+    const advanceTo = (t: Micros): void => {
+      if (!snap) return;
+      while (bi < buttons.length && buttons[bi][0] <= t) {
+        snap.pressed[buttons[bi][1]] = buttons[bi][2] === 1;
+        bi++;
+      }
+      while (ai < axesRows.length && axesRows[ai][0] <= t) {
+        const row = axesRows[ai];
+        for (let k = 1; k < row.length; k++) snap.axes[k - 1] = row[k];
+        ai++;
+      }
+    };
     if (source === 'webhid') {
       for (const report of batch.reports ?? []) {
         controller.intervals.add(report.t);
-        controller.onReport?.(report.t, report.id, report.data);
+        if (onReport) {
+          advanceTo(report.t);
+          onReport(report.t, report.id, report.data, snap?.pressed, snap?.axes);
+        }
       }
     } else if (source === 'engine' && stream === 'full') {
-      for (const row of batch.axes) {
+      for (const row of axesRows) {
         controller.intervals.add(row[0]);
-        controller.onReport?.(row[0]);
+        if (onReport) {
+          advanceTo(row[0]);
+          onReport(row[0], undefined, undefined, snap?.pressed, snap?.axes);
+        }
       }
     }
   }
@@ -1127,6 +1164,9 @@ export class Controllers implements InputSink {
     controller.shooter = shooterTest?.device === watched ? shooterTest.readings : undefined;
     controller.racing = racingTest?.device === watched ? racingTest.readings : undefined;
     const before = controller.lastInput;
+    const snap = controller.onReport
+      ? { pressed: [...controller.pressed], axes: [...controller.axes] }
+      : undefined;
     let pressedAt: Micros | undefined;
     const { buttons } = batch;
     for (const [i, [t, index, value]] of buttons.entries()) {
@@ -1168,7 +1208,7 @@ export class Controllers implements InputSink {
       this.lastInput = { device: batch.device, t: controller.lastInput };
     }
     controller.takeExtras(batch);
-    this.#time(controller, batch);
+    this.#time(controller, batch, snap);
     // The fighting-game test finds commands and keeps the history only on the pad it watches, and
     // reads them for the way its fighter faces.
     const test = this.fightingTest;

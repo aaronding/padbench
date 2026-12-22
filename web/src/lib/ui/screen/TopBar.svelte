@@ -1,11 +1,11 @@
 <!--
   The top bar (docs/plan.md, Top bar):
   - On the website (outside Focus mode and phones), stays 100% consistent before and after a
-    controller connects: brand link, top-level navigation (Tester, Polling rate, Stick drift,
-    PlayStation, Nintendo, Help on desktop; single-row active-page dropdown on mobile), "+ Add a
-    controller" where WebHID is available, single-icon theme menu, and language picker. When a
-    controller connects on /, its Pad 1–4 tabs, Details toggle, and Focus button live in the framed
-    workbench's own top bar (Screen.svelte) so the website header never shifts.
+    controller connects: brand link, top-level navigation (Tester, Polling rate, Help on desktop;
+    single-row active-page dropdown on mobile), "+ Add a controller" where WebHID is available,
+    single-icon theme toggle, and language picker. When a controller connects on /, its Pad 1–4
+    tabs, Details toggle, and Focus button live in the framed workbench's own top bar
+    (Screen.svelte) so the website header never shifts.
   - Inside the desktop app (`:root[data-app]`), Focus mode, or on a phone, holds ControllerTabs,
     Details panel button / Exit focus / PhoneMenu, and WindowControls.
 -->
@@ -22,6 +22,7 @@
   import AddController from './AddController.svelte';
   import { openDialog } from '../dialogs/dialogs';
   import Icon from '../Icon.svelte';
+  import KeyboardToggle from '../KeyboardToggle.svelte';
   import LanguagePicker from '../LanguagePicker.svelte';
   import ModePicker from '../ModePicker.svelte';
   import ControllerTabs from './ControllerTabs.svelte';
@@ -63,10 +64,7 @@
     label: () => string;
   }[] = [
     { view: 'home', href: '/', label: m.nav_tester },
-    { view: 'polling', href: '/polling-rate-test', label: m.nav_polling },
-    { view: 'drift', href: '/stick-drift-test', label: m.nav_drift },
-    { view: 'playstation', href: '/playstation-controller-tester', label: m.nav_playstation },
-    { view: 'nintendo', href: '/nintendo-controller-tester', label: m.nav_nintendo }
+    { view: 'polling', href: '/polling-rate-test', label: m.nav_polling }
   ];
 
   const currentToolLabel = $derived(
@@ -158,6 +156,9 @@
     {#if appBar}
       <ControllerTabs />
     {:else}
+      {#if controllers.details && !connected}
+        <KeyboardToggle />
+      {/if}
       <span class="spacer"></span>
     {/if}
 
@@ -218,6 +219,7 @@
               class="unreviewed-chip"
               aria-haspopup="dialog"
               title={m.translation_unreviewed_about({ feedback: m.feedback() })}
+              data-unreviewed
               onclick={() => openDialog('feedback')}
             >
               {m.translation_unreviewed()}
@@ -435,6 +437,15 @@
     }
 
     @media (max-width: 44.99em) {
+      :global(:root:not([data-app]):not([data-phone])) .top:not(.focus) .bar-inner {
+        padding-inline: 10px;
+        gap: 6px;
+      }
+
+      .divider {
+        margin-inline: 0;
+      }
+
       .lang-slot {
         display: none;
       }

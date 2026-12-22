@@ -39,22 +39,21 @@ export function openDialogOf(page: Page): DialogName | undefined {
   return page.state.dialog ?? routed;
 }
 
-/** Opens a dialog. A routed one is a navigation to its address, marked as opened from the tester
- * so closing it goes back rather than forward. A shallow one can be about a `device`, as the
- * Bluetooth Sony warning and the games are. */
-export function openDialog(name: DialogName, device?: DeviceId): void {
-  if ((ROUTED as readonly string[]).includes(name)) {
+/** Opens a dialog. A routed one navigates to its address from the home tester, marked so closing
+ * it goes back rather than forward; with `shallow: true` (as on dedicated tool pages like
+ * /polling-rate-test), it opens as a modal on a shallow history entry without changing the URL. */
+export function openDialog(
+  name: DialogName,
+  device?: DeviceId,
+  options?: { shallow?: boolean }
+): void {
+  if (!options?.shallow && (ROUTED as readonly string[]).includes(name)) {
     void goto(resolve(localizeHref(`/${name}`) as Pathname), {
       state: { fromTester: true },
       noScroll: true
     });
   } else {
-    pushState(
-      '',
-      device === undefined
-        ? { dialog: name as ShallowDialog }
-        : { dialog: name as ShallowDialog, device }
-    );
+    pushState('', device === undefined ? { dialog: name } : { dialog: name, device });
   }
 }
 

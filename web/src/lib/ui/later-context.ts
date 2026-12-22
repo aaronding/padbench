@@ -1,5 +1,5 @@
-// Provides the tester's lazily loaded parts to child routes (such as /stick-drift-test and
-// /polling-rate-test) through Svelte context so those routes never import later.svelte.ts directly
+// Provides the tester's lazily loaded parts to child routes (such as /polling-rate-test)
+// through Svelte context so those routes never import later.svelte.ts directly
 // and split its dynamic import() edge out of the tester layout chunk.
 
 import { getContext, setContext } from 'svelte';

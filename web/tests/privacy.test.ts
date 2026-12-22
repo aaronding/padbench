@@ -155,14 +155,13 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   await page.keyboard.press('Escape');
   await expect(fightingTest).toBeHidden();
   const bar = page.getByRole('contentinfo');
-  for (const mode of ['Dark', 'Light', 'Auto'])
-    await bar.getByRole('button', { name: mode }).click();
-  await bar.getByRole('button', { name: 'High contrast' }).click();
-  await bar.getByRole('button', { name: 'High contrast' }).click();
+  const toggle = page.locator('header.top button.mode-toggle');
+  await toggle.click();
+  await toggle.click();
   await bar.getByRole('link', { name: 'About' }).click();
   await expect(page.getByRole('dialog', { name: 'About PadBench' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await bar.getByRole('link', { name: 'Private by default' }).click();
+  await bar.getByRole('link', { name: 'Privacy' }).click();
   await expect(page.getByRole('dialog', { name: 'Privacy' })).toBeVisible();
   await page.keyboard.press('Escape');
   await bar.getByRole('button', { name: 'Feedback' }).click();

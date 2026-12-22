@@ -637,7 +637,9 @@ test("the tester's status bar, and the menu on a phone, open Help in a new tab",
   context
 }) => {
   const status = page.locator('footer.status');
-  const link = status.getByRole('link', { name: HELP.help_title, exact: true });
+  const link = page
+    .getByRole('contentinfo')
+    .getByRole('link', { name: HELP.help_title, exact: true });
   await page.goto('/');
   await expect(status).toHaveAttribute('data-gamepad', 'live');
   await expect(link).toHaveAttribute('target', '_blank');

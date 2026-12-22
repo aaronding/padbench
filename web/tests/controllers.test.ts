@@ -1075,7 +1075,7 @@ test('A B X Y Y B A on the pad shows the debugging details, and again hides them
   // The Raw tab is there for every pad; the debugging details are the status bar's chip, with
   // Open recording, there only once the sequence shows it.
   await expect(page.getByRole('tab', { name: 'Raw' })).toBeVisible();
-  const debug = status(page).getByText('Debugging details on');
+  const debug = page.getByRole('contentinfo').getByText('Debugging details on');
   await expect(debug).toHaveCount(0);
 
   // Standard buttons 0 to 3 are A, B, X and Y; each press and release waits for the page to see it.
@@ -1091,7 +1091,9 @@ test('A B X Y Y B A on the pad shows the debugging details, and again hides them
   await sequence();
   await expect(debug).toBeVisible();
   await expect(page.getByText('Debugging details shown.')).toBeAttached();
-  await expect(status(page).getByRole('button', { name: 'Open recording' })).toBeVisible();
+  await expect(
+    page.getByRole('contentinfo').getByRole('button', { name: 'Open recording' })
+  ).toBeVisible();
 
   // Remembered in this browser: a reload keeps them shown.
   await page.reload();
@@ -1101,12 +1103,15 @@ test('A B X Y Y B A on the pad shows the debugging details, and again hides them
   await sequence();
   await expect(debug).toHaveCount(0);
 
-  // The status bar's button hides them too.
+  // The footer's button hides them too.
   await sequence();
   await expect(debug).toBeVisible();
-  await status(page).getByRole('button', { name: 'Turn off the debugging details' }).click();
+  await page
+    .getByRole('contentinfo')
+    .getByRole('button', { name: 'Turn off the debugging details' })
+    .click();
   await expect(debug).toHaveCount(0);
-  await expect(status(page)).not.toContainText('Debugging details on');
+  await expect(page.getByRole('contentinfo')).not.toContainText('Debugging details on');
 });
 
 test('the controller drawing follows a press, a stick and a trigger', async ({ page }) => {

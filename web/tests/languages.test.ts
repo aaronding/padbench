@@ -42,14 +42,14 @@ test.describe('in a browser that lists Simplified Chinese first', () => {
 
   test('the picker saves the language it goes to, which then wins', async ({ page }) => {
     await page.goto('/zh-Hans/about');
-    await page.locator('footer.status select[data-language]').selectOption('en');
+    await page.locator('header.top select[data-language]').selectOption('en');
     await expect(page).toHaveURL(/\/about$/);
     await expect(language(page)).toHaveAttribute('lang', 'en');
     expect(await page.evaluate(() => localStorage.getItem('PARAGLIDE_LOCALE'))).toBe('en');
     // Back on an English address, the saved choice wins from the browser's list.
     await page.goto('/');
     await expect(language(page)).toHaveAttribute('lang', 'en');
-    await page.locator('footer.status select[data-language]').selectOption('zh-Hans');
+    await page.locator('header.top select[data-language]').selectOption('zh-Hans');
     await expect(page).toHaveURL(/\/zh-Hans$/);
     await expect(language(page)).toHaveAttribute('lang', 'zh-Hans');
   });
@@ -81,7 +81,7 @@ test.describe('in a browser that lists Japanese first', () => {
 
   test('the status bar says AI translated it, and the mark opens Feedback', async ({ page }) => {
     await page.goto('/ja');
-    const mark = page.locator('footer.status [data-unreviewed]');
+    const mark = page.locator('header.top [data-unreviewed]');
     await expect(mark).toHaveText('AI 翻訳');
     await expect(mark).toHaveAttribute('title', /この日本語訳は AI が作成したものです/);
     await mark.click();
@@ -131,7 +131,7 @@ test.describe('in a browser in English', () => {
   }) => {
     for (const address of ['/', '/about', '/zh-Hans', '/zh-Hans/about', '/zh-Hant/about']) {
       await page.goto(address);
-      await expect(page.locator('footer.status')).toBeVisible();
+      await expect(page.locator('header.top')).toBeVisible();
       await expect(page.locator('[data-unreviewed]')).toHaveCount(0);
     }
   });

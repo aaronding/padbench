@@ -1,12 +1,10 @@
 <!--
   The tester's screen (docs/plan.md, The screen):
-  - Inside the desktop app (`:root[data-app]`), when a controller is connected on the home tester,
-    or in Focus mode (`.focus`), a locked 100dvh app window (`TopBar`, `Stage`, docked
-    `DetailsPanel`, compact `StatusBar`) with no page scroll.
-  - On the website when disconnected on `/` or on dedicated tool routes (`/stick-drift-test`,
-    `/polling-rate-test`), a scrollable website layout: sticky adaptive `TopBar`, above-the-fold
-    workbench, below-the-fold SEO technical reference & FAQ, and multi-column Website Footer
-    (`StatusBar`).
+  - Inside the desktop app (`:root[data-app]`) or in Focus mode (`.focus`), a locked 100dvh app
+    window (`TopBar`, `Stage`, docked `DetailsPanel`, compact `StatusBar`) with no page scroll.
+  - On the website (`/` and `/polling-rate-test`), a scrollable website layout: sticky `TopBar`,
+    above-the-fold workbench (or framed live tester when a pad connects on `/`), below-the-fold
+    SEO technical reference & FAQ, and 1-line `WebFooter`.
   - On phones (`:root[data-phone]`), preserves the portrait-scroll and landscape-fit layouts with
     `PhoneMenu` holding details and navigation.
 -->
@@ -39,6 +37,7 @@
   import PanelEdge from './PanelEdge.svelte';
   import { Screen, setScreen, type TesterView } from './screen-state.svelte';
   import Stage from './Stage.svelte';
+  import { inApp } from './window';
   import Dialogs from '../dialogs/Dialogs.svelte';
   import { setLaterAccess } from '../later-context';
   import { laterFailed, laterParts, loadLater, loadLaterAfterPaint } from '../later.svelte';
@@ -62,7 +61,10 @@
     screen.view = view;
   });
 
+  let app = $state(false);
+
   onMount(() => {
+    app = inApp();
     screen.restore();
     keyboardMode.restore();
     names.restore();
@@ -163,6 +165,9 @@
   <TopBar />
   {#if view === 'home'}
     <div class="workbench-shell">
+      {#if connected && !app}
+        <h1 class="visually-hidden">{m.site_home_h1()}</h1>
+      {/if}
       <div class="workbench">
         <!-- Workbench control bar on the website when connected (keeps the main site header steady):
              holds Pad 1–4 tabs, Details panel toggle, and Focus mode button. -->
@@ -287,8 +292,10 @@
       pointer-events: auto;
     }
 
-    /* Inside the desktop app, hide below-the-fold website SEO content before first paint. */
-    :global(:root[data-app]) .below {
+    /* Inside the desktop app, and on a phone while a pad is connected, hide below-the-fold SEO
+       content so the app window and mobile live tester keep their clean single-focus layout. */
+    :global(:root[data-app]) .below,
+    :global(:root[data-phone]) .screen.connected .below {
       display: none;
     }
 
@@ -391,19 +398,21 @@
       inline-size: 100%;
       max-inline-size: calc(84rem - 40px);
       margin-inline: auto;
-      block-size: clamp(36rem, calc(100dvh - 96px), 54rem);
+      block-size: max(36rem, calc(100dvh - 84px));
       border: 1px solid var(--border-subtle);
       background: var(--surface);
       overflow: hidden;
     }
 
-    :global(:root:not([data-app]):not([data-phone]))
-      .screen.connected:not(.locked):not(.tool-route).panel-start
-      .workbench {
-      grid-template-columns: var(--panel-width) minmax(0, 1fr);
-      grid-template-areas:
-        'bar bar'
-        'panel stage';
+    @media (min-width: 45em) {
+      :global(:root:not([data-app]):not([data-phone]))
+        .screen.connected:not(.locked):not(.tool-route).panel-start
+        .workbench {
+        grid-template-columns: var(--panel-width) minmax(0, 1fr);
+        grid-template-areas:
+          'bar bar'
+          'panel stage';
+      }
     }
 
     :global(:root:not([data-app]):not([data-phone]))
@@ -418,11 +427,19 @@
     @media (max-width: 44.99em) {
       :global(:root:not([data-app]):not([data-phone]))
         .screen.connected:not(.locked):not(.tool-route)
+        .workbench-shell {
+        padding: 0;
+      }
+
+      :global(:root:not([data-app]):not([data-phone]))
+        .screen.connected:not(.locked):not(.tool-route)
         .workbench {
         grid-template-columns: minmax(0, 1fr);
         grid-template-areas:
           'bar'
           'stage';
+        max-inline-size: none;
+        border: 0;
       }
     }
 
@@ -544,7 +561,7 @@
       :global(:where(:root[data-phone])) .screen.locked,
       :global(:where(:root[data-phone])) .screen.panel-closed {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto auto;
+        grid-template-rows: auto minmax(0, 1fr) auto;
         grid-template-areas:
           'top'
           'stage'
@@ -553,18 +570,22 @@
         overflow: visible;
       }
 
-      :global(:where(:root[data-phone])) .screen.locked {
-        grid-template-rows: auto auto;
+      :global(:where(:root[data-phone])) .screen.locked,
+      :global(:where(:root[data-phone])) .screen.connected {
+        grid-template-rows: auto minmax(0, 1fr);
         grid-template-areas:
           'top'
           'stage';
       }
     }
 
-    /* A phone held sideways: connected tester fills one screen; disconnected landing scrolls. */
+    /* A phone held sideways: connected home tester fills one screen; disconnected landing and
+       dedicated tool routes (/polling-rate-test) stay scrollable so taller workbenches never clip. */
     @media (orientation: landscape) {
       :global(:where(:root[data-phone])) .screen.locked,
-      :global(:where(:root[data-phone])) .screen.locked.panel-closed {
+      :global(:where(:root[data-phone])) .screen.locked.panel-closed,
+      :global(:where(:root[data-phone])) .screen.connected:not(.tool-route),
+      :global(:where(:root[data-phone])) .screen.connected:not(.tool-route).panel-closed {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr);
         grid-template-areas:
@@ -575,7 +596,8 @@
         margin-block-end: calc(100lvh - 100dvh);
       }
 
-      :global(:where(:root[data-phone])) .screen:not(.locked) {
+      :global(:where(:root[data-phone])) .screen:not(.locked):not(.connected),
+      :global(:where(:root[data-phone])) .screen.tool-route {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto auto auto;
         grid-template-areas:

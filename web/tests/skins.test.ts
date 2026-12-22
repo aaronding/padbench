@@ -98,9 +98,9 @@ for (const skin of ['default', 'contrast'] as const) {
 test('High contrast turns on from the bottom bar, and is there before the next first paint', async ({
   page
 }) => {
-  await page.goto('/');
-  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
-  const toggle = page.getByRole('contentinfo').getByRole('button', { name: 'High contrast' });
+  await page.goto('/help');
+  await expect(page.locator('#svelte-announcer')).toBeAttached();
+  const toggle = page.getByRole('banner').getByRole('button', { name: 'High contrast' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.click();
   await expect(page.locator('html')).toHaveAttribute('data-skin', 'contrast');
@@ -158,15 +158,9 @@ test('controls have cut corners, a segment row is cut as one, and tabs stay squa
   expect(
     await corners(page.getByRole('button', { name: 'Add a controller through WebHID…' }))
   ).toEqual(['6px', '6px']);
-  expect(await corners(bar.getByRole('button', { name: 'High contrast' }))).toEqual(['3px', '3px']);
-  // The mode: slim segments, cut as one group at its outer corners, as every row of segments is.
-  const mode = bar.getByRole('group', { name: 'Mode' }).getByRole('button');
-  expect(await corners(mode.first())).toEqual(['4px', '0px']);
-  expect(await corners(mode.nth(1))).toEqual(['0px', '0px']);
-  expect(await corners(mode.last())).toEqual(['0px', '4px']);
-  // Lines of text stay square: the bar's links, and once a pad shows, the details' tabs.
+  // Lines of text stay square: the footer's links, and once a pad shows, the details' tabs.
   expect(await corners(bar.getByRole('button', { name: 'Feedback' }))).toEqual(['0px', '0px']);
-  await expect(bar).toHaveAttribute('data-gamepad', 'live');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as { connectPad(): void }).connectPad());
   expect(await corners(page.getByRole('tab', { name: 'Controller' }))).toEqual(['0px', '0px']);
   // A row of segments, as the pad's source is, is cut as one, at its outer corners. The label sets'

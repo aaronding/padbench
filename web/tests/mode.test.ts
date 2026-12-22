@@ -6,21 +6,19 @@ const background = (page: import('@playwright/test').Page) =>
 // The mode follows the system until one is chosen in the bottom bar, and a chosen one is on the
 // page before its first paint, from static/mode.js.
 
-/** The mode's buttons, in the bottom bar. */
-function modes(page: import('@playwright/test').Page) {
-  return page.getByRole('contentinfo').getByRole('group', { name: 'Mode' });
+/** The single-button light/dark mode toggle in the website top bar. */
+function modeToggle(page: import('@playwright/test').Page) {
+  return page.locator('header.top button.mode-toggle');
 }
 test('the mode follows the system on Auto', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
-  await expect(modes(page).getByRole('button', { name: 'Auto' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await expect(modeToggle(page)).toHaveAccessibleName('Light');
   expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBeUndefined();
   const dark = await background(page);
   await page.emulateMedia({ colorScheme: 'light' });
   expect(await background(page)).not.toBe(dark);
+  await expect(modeToggle(page)).toHaveAccessibleName('Dark');
 });
 
 test('a chosen mode is kept, and applied before the page runs', async ({ page }) => {
@@ -29,11 +27,8 @@ test('a chosen mode is kept, and applied before the page runs', async ({ page })
   // The buttons do nothing until the page has run, as the status bar says.
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   const light = await background(page);
-  await modes(page).getByRole('button', { name: 'Dark' }).click();
-  await expect(modes(page).getByRole('button', { name: 'Dark' })).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
+  await modeToggle(page).click();
+  await expect(modeToggle(page)).toHaveAccessibleName('Light');
   const dark = await background(page);
   expect(dark).not.toBe(light);
 
@@ -46,9 +41,9 @@ test('a chosen mode is kept, and applied before the page runs', async ({ page })
 
   await page.reload();
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
-  await modes(page).getByRole('button', { name: 'Auto' }).click();
+  await modeToggle(page).click();
   await page.reload();
-  expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBeUndefined();
+  expect(await page.evaluate(() => document.documentElement.dataset.mode)).toBe('light');
   expect(await background(page)).toBe(light);
 });
 
@@ -58,6 +53,7 @@ test("the mode and High contrast chosen in one page reach padbench's others open
 }) => {
   // The tester and Help side by side, as Help opens on the website, in a tab of its own, and in
   // the app, in a window of its own.
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
   const help = await context.newPage();
   await help.goto('/help');
@@ -66,18 +62,15 @@ test("the mode and High contrast chosen in one page reach padbench's others open
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(help.locator('#svelte-announcer')).toBeAttached();
   const helpBar = help.getByRole('banner');
-  await modes(page).getByRole('button', { name: 'Dark' }).click();
+  await modeToggle(page).click();
   await expect(help.locator('html')).toHaveAttribute('data-mode', 'dark');
   await expect(
     helpBar.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Dark' })
   ).toHaveAttribute('aria-pressed', 'true');
   await helpBar.getByRole('button', { name: 'High contrast' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-skin', 'contrast');
-  await expect(
-    page.getByRole('contentinfo').getByRole('button', { name: 'High contrast' })
-  ).toHaveAttribute('aria-pressed', 'true');
   // Back to Auto and the Default skin, each page follows the system again.
-  await modes(page).getByRole('button', { name: 'Auto' }).click();
+  await helpBar.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Auto' }).click();
   await helpBar.getByRole('button', { name: 'High contrast' }).click();
   await expect(help.locator('html')).not.toHaveAttribute('data-mode');
   await expect(page.locator('html')).not.toHaveAttribute('data-skin');
@@ -137,18 +130,16 @@ test("the landing's demo takes on a mode chosen while it plays", async ({ page }
   // A browser works out a colour a keyframe names once (docs/plan.md, Mode and skins): named any
   // other way than through a registered colour, a press under way as the mode changes shows
   // colours out of any gamut from then on, and the presses after it show the other mode's.
-  for (const [from, to] of [
-    ['Light', 'Dark'],
-    ['Dark', 'Light']
+  for (const [startScheme, to] of [
+    ['light', 'Dark'],
+    ['dark', 'Light']
   ] as const) {
+    await page.emulateMedia({ colorScheme: startScheme });
     await page.goto('/');
-    await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
-    await modes(page).getByRole('button', { name: from }).click();
-    await page.reload();
     await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
     // Into the demo's first round, the face buttons pressing, before the d-pad's.
     await page.waitForTimeout(700);
-    await modes(page).getByRole('button', { name: to }).click();
+    await modeToggle(page).click();
     expect(await page.evaluate(wrongColours, to === 'Dark')).toEqual([]);
   }
 });

@@ -1,6 +1,6 @@
 // Shared FAQ item shape and schema.org FAQPage builder. Each page's FAQ list lives in its own
-// module (home-faqs.ts, drift-faqs.ts, polling-faqs.ts) so the home page's first paint never
-// bundles strings belonging to the dedicated tool pages.
+// module (home-faqs.ts, polling-faqs.ts) so the home page's first paint never
+// bundles strings belonging to the dedicated tool page.
 
 export interface FaqItem {
   readonly id: string;

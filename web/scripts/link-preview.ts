@@ -46,7 +46,7 @@ const style = `
     zoom: 2;
   }
 
-  #link-preview .title {
+  #link-preview #landing-title {
     margin: 0;
     font-size: 62px;
     text-align: start;
@@ -113,7 +113,7 @@ async function draw(locale: string): Promise<void> {
   await page.goto(new URL(home, server.resolvedUrls!.local[0]).href);
   // The headline, as the landing sets it, kept before the pad comes and the landing goes.
   const headline = await page.locator('#landing-title').evaluate((title) => title.outerHTML);
-  await page.locator('footer.status[data-gamepad="live"]').waitFor();
+  await page.locator('footer.status[data-gamepad="live"]').waitFor({ state: 'attached' });
   await page.evaluate(() => (window as unknown as { connectPad(): void }).connectPad());
   await page.locator('.pad-drawing [data-control="south"].pressed').waitFor();
 

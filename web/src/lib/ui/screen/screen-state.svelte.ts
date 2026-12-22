@@ -35,8 +35,8 @@ export interface Drawn extends Labelling {
   skin?: Skin;
 }
 
-/** The tester page shown: the full tester home, or a focused tool route. */
-export type TesterView = 'home' | 'drift' | 'polling' | 'playstation' | 'nintendo';
+/** The tester page shown: the full tester home, or the dedicated polling rate route. */
+export type TesterView = 'home' | 'polling';
 
 /** The details panel's tabs, in order. */
 export const TABS = ['controller', 'raw'] as const;
