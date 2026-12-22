@@ -1,15 +1,14 @@
 <!--
-  A pad's details, to send (docs/plan.md, Sending a pad's details), under what the pad is in its
-  Controller tab: Copy details, and Check every control, which opens the check's guide
-  (CheckDialog.svelte). Once a check is over, what it found stays here, with its recording to share
-  or save, the pad's details inside it, as after its guide was closed. A pad played back from a
-  recording takes no check, and shows instead the details its recording was saved with.
+  Help improve (docs/plan.md, Sending a pad's details), shown in the Raw panel for unmapped or
+  guessed pads (or once a check has finished): Check every control opens the check's guide
+  (CheckDialog.svelte), which maps the controls and sends the result and details to padbench.com
+  automatically. Once a check is over, what it found stays here, with its upload status and its
+  recording to share or save.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { getNamedControls } from '$lib/input/control-map';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
-  import { getRecorded } from '$lib/input/recorded.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
   import { sendCheck } from '$lib/input/seen-checks';
   import { m } from '$lib/paraglide/messages.js';
@@ -19,7 +18,7 @@
   import { getPadWrites } from '../pad-writes.svelte';
   import { saveFile, shareFile, shareable } from '../recording';
   import { getScreen } from '../screen/screen-state.svelte';
-  import { detailsText, toClipboard } from './copy-details';
+  import { detailsText } from './copy-details';
 
   let { controller }: { controller: Controller } = $props();
 
@@ -27,7 +26,6 @@
   const screen = getScreen();
   const writes = getPadWrites();
   const recorder = getRecorder();
-  const recorded = getRecorded();
   const names = getPadNames();
   const named = getNamedControls();
   const id = $props.id();
@@ -61,13 +59,6 @@
     return now && !now.over ? undefined : m.check_busy_self();
   });
 
-  let copied = $state(false);
-  async function copy(): Promise<void> {
-    if (!(await toClipboard(detailsText(controller, controllers, screen, writes)))) return;
-    copied = true;
-    setTimeout(() => (copied = false), 2000);
-  }
-
   /** The recording as the share sheet takes it, where the browser shares files at all. */
   const toShare = $derived(now?.file && shareable(now.file));
 
@@ -77,62 +68,49 @@
 
 <section aria-labelledby="{id}-title" data-send>
   <h3 id="{id}-title">{m.send_title()}</h3>
-  {#if info.recording}
-    {#if recorded.details}
-      <details class="sent">
-        <summary>{m.send_recorded_details()}</summary>
-        <pre data-recorded-details>{recorded.details}</pre>
-      </details>
-    {/if}
-    <div class="row">
-      <button type="button" onclick={copy}>{copied ? m.debug_copied() : m.debug_copy()}</button>
+  <p class="about">{controllers.report ? m.send_about_sent() : m.send_about()}</p>
+  <div class="row">
+    <button
+      type="button"
+      aria-describedby={busy ? `${id}-busy` : undefined}
+      disabled={!recorder.canRecord(info.id)}
+      onclick={() => openDialog('check', info.id)}
+    >
+      {m.check_start()}
+    </button>
+  </div>
+  {#if busy}
+    <p class="note" id="{id}-busy">{busy}</p>
+  {/if}
+  {#if now?.over}
+    <div class="over" data-check-over>
+      <p>
+        {m.check_over({ done: String(now.done), total: String(now.total) })}
+        {#if skippedNames}{m.check_over_skipped({ controls: skippedNames })}{/if}
+        {#if absentNames}{m.check_over_absent({ controls: absentNames })}{/if}
+      </p>
+      {#if now.named}
+        <p>{m.check_map_named()}</p>
+      {/if}
+      {#if now.upload === 'sending'}
+        <p class="note" data-check-upload="sending">{m.check_uploading()}</p>
+      {:else if now.upload === 'sent'}
+        <p data-check-upload="sent">{m.check_uploaded()}</p>
+      {:else if now.upload === 'failed'}
+        <p class="note" data-check-upload="failed">{m.check_upload_failed()}</p>
+      {/if}
+      {#if now.file}
+        {@const file = now.file}
+        <div class="row">
+          {#if toShare}
+            <button type="button" onclick={() => shareFile(toShare)}>{m.check_share()}</button>
+          {/if}
+          <button type="button" onclick={() => saveFile(file)}>{m.check_save()}</button>
+        </div>
+      {:else}
+        <p class="note">{m.check_saved_elsewhere()}</p>
+      {/if}
     </div>
-  {:else}
-    <p class="about">{controllers.report ? m.send_about_sent() : m.send_about()}</p>
-    <div class="row">
-      <button type="button" onclick={copy}>{copied ? m.debug_copied() : m.debug_copy()}</button>
-      <button
-        type="button"
-        aria-describedby={busy ? `${id}-busy` : undefined}
-        disabled={!recorder.canRecord(info.id)}
-        onclick={() => openDialog('check', info.id)}
-      >
-        {m.check_start()}
-      </button>
-    </div>
-    {#if busy}
-      <p class="note" id="{id}-busy">{busy}</p>
-    {/if}
-    {#if now?.over}
-      <div class="over" data-check-over>
-        <p>
-          {m.check_over({ done: String(now.done), total: String(now.total) })}
-          {#if skippedNames}{m.check_over_skipped({ controls: skippedNames })}{/if}
-          {#if absentNames}{m.check_over_absent({ controls: absentNames })}{/if}
-        </p>
-        {#if now.named}
-          <p>{m.check_map_named()}</p>
-        {/if}
-        {#if now.upload === 'sending'}
-          <p class="note" data-check-upload="sending">{m.check_uploading()}</p>
-        {:else if now.upload === 'sent'}
-          <p data-check-upload="sent">{m.check_uploaded()}</p>
-        {:else if now.upload === 'failed'}
-          <p class="note" data-check-upload="failed">{m.check_upload_failed()}</p>
-        {/if}
-        {#if now.file}
-          {@const file = now.file}
-          <div class="row">
-            {#if toShare}
-              <button type="button" onclick={() => shareFile(toShare)}>{m.check_share()}</button>
-            {/if}
-            <button type="button" onclick={() => saveFile(file)}>{m.check_save()}</button>
-          </div>
-        {:else}
-          <p class="note">{m.check_saved_elsewhere()}</p>
-        {/if}
-      </div>
-    {/if}
   {/if}
 </section>
 
@@ -168,18 +146,6 @@
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-    }
-
-    .sent summary {
-      cursor: pointer;
-      font-size: 13px;
-    }
-
-    .sent pre {
-      margin: 6px 0 0;
-      font-size: 12px;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
     }
   }
 </style>

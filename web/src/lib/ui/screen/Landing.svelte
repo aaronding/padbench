@@ -49,6 +49,10 @@
   type PreviewKind = 'xbox' | 'playstation' | 'nintendo';
   const ORDER: readonly PreviewKind[] = ['xbox', 'playstation', 'nintendo'];
   let preview = $state<PreviewKind>('xbox');
+  let leaving = $state<PreviewKind | undefined>();
+  let slideDir = $state<1 | -1>(1);
+  let slideSeq = $state(0);
+  let slideTimer: ReturnType<typeof setTimeout> | undefined;
   let autoCycle = $state(true);
   let hovering = $state(false);
   let flashed = $state<string | undefined>();
@@ -58,6 +62,23 @@
     if (preview !== 'xbox' && !parts) void loadLater();
   });
 
+  function transitionPreview(next: PreviewKind, dir: 1 | -1): void {
+    if (next === preview) return;
+    clearTimeout(slideTimer);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      leaving = undefined;
+      preview = next;
+      return;
+    }
+    leaving = preview;
+    slideDir = dir;
+    slideSeq++;
+    preview = next;
+    slideTimer = setTimeout(() => {
+      leaving = undefined;
+    }, 360);
+  }
+
   // Auto-carousel across Xbox, PS5 and Switch every 4s unless reduced motion is set, the user is
   // hovering/focused inside the workbench, or the user manually selected a controller or button.
   onMount(() => {
@@ -65,14 +86,20 @@
     const timer = setInterval(() => {
       if (!autoCycle || hovering) return;
       const next = ORDER[(ORDER.indexOf(preview) + 1) % ORDER.length];
-      preview = next;
+      transitionPreview(next, 1);
     }, 4000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(slideTimer);
+      clearTimeout(flashTimer);
+    };
   });
 
   function choosePreview(kind: PreviewKind): void {
     autoCycle = false;
-    preview = kind;
+    if (kind === preview) return;
+    const dir = ORDER.indexOf(kind) > ORDER.indexOf(preview) ? 1 : -1;
+    transitionPreview(kind, dir);
   }
 
   const PREVIEWS: readonly { id: PreviewKind; label: () => string }[] = [
@@ -120,7 +147,9 @@
     clearTimeout(flashTimer);
     if (padBox) {
       for (const el of padBox.querySelectorAll('.pressed')) el.classList.remove('pressed');
-      const target = padBox.querySelector(`[data-control="${CSS.escape(control)}"]`);
+      const target = padBox.querySelector(
+        `.preview-pad[data-active] [data-control="${CSS.escape(control)}"]`
+      );
       target?.classList.add('pressed');
       flashTimer = setTimeout(() => {
         target?.classList.remove('pressed');
@@ -133,6 +162,26 @@
   const resting = $derived(paused || ended);
   const browserFirst = m.landing_title().startsWith(m.landing_title_browser());
 </script>
+
+{#snippet renderPreview(kind: PreviewKind)}
+  {#if kind === 'xbox'}
+    {#if parts}
+      <PadFrame layout="pad" skin="xbox-series"><parts.XboxPad skin="xbox-series" /></PadFrame>
+    {:else}
+      <PadFrame layout="pad"><Pad pad={PADS.xbox} labels="xbox" /></PadFrame>
+    {/if}
+  {:else if kind === 'playstation'}
+    {#if parts}
+      <PadFrame layout="pad" skin="dualsense"><parts.SonyPad skin="dualsense" /></PadFrame>
+    {:else}
+      <PadFrame layout="pad"><Pad pad={PADS.playstation} labels="playstation" /></PadFrame>
+    {/if}
+  {:else if parts}
+    <PadFrame layout="pad" skin="switch-pro"><parts.NintendoPad skin="switch-pro" /></PadFrame>
+  {:else}
+    <PadFrame layout="pad"><Pad pad={PADS.nintendo} labels="nintendo" /></PadFrame>
+  {/if}
+{/snippet}
 
 <!-- Desktop app demo bar (hidden on website). -->
 {#snippet demoBar()}
@@ -190,35 +239,20 @@
         </div>
 
         <div class="pad-stage" data-empty-pad={app ? undefined : ''} bind:this={padBox}>
-          {#key preview}
-            <div class="preview-pad">
-              {#if preview === 'xbox'}
-                {#if parts}
-                  <PadFrame layout="pad" skin="xbox-series"
-                    ><parts.XboxPad skin="xbox-series" /></PadFrame
-                  >
-                {:else}
-                  <PadFrame layout="pad"><Pad pad={PADS.xbox} labels="xbox" /></PadFrame>
-                {/if}
-              {:else if preview === 'playstation'}
-                {#if parts}
-                  <PadFrame layout="pad" skin="dualsense"
-                    ><parts.SonyPad skin="dualsense" /></PadFrame
-                  >
-                {:else}
-                  <PadFrame layout="pad"
-                    ><Pad pad={PADS.playstation} labels="playstation" /></PadFrame
-                  >
-                {/if}
-              {:else if parts}
-                <PadFrame layout="pad" skin="switch-pro"
-                  ><parts.NintendoPad skin="switch-pro" /></PadFrame
-                >
-              {:else}
-                <PadFrame layout="pad"><Pad pad={PADS.nintendo} labels="nintendo" /></PadFrame>
-              {/if}
-            </div>
-          {/key}
+          <div class="pad-carousel" style:--slide-dir={slideDir}>
+            {#if leaving}
+              {#key `out-${slideSeq}`}
+                <div class="preview-pad leaving" aria-hidden="true">
+                  <div class="pad-slot">{@render renderPreview(leaving)}</div>
+                </div>
+              {/key}
+            {/if}
+            {#key slideSeq}
+              <div class="preview-pad" class:entering={slideSeq > 0} data-active>
+                <div class="pad-slot">{@render renderPreview(preview)}</div>
+              </div>
+            {/key}
+          </div>
           <p class="preview-note">{m.wb_preview_note()}</p>
         </div>
 
@@ -596,25 +630,81 @@
       user-select: none;
     }
 
+    .pad-carousel {
+      display: grid;
+      inline-size: 100%;
+      overflow: hidden;
+    }
+
     .preview-pad {
+      grid-area: 1 / 1;
+      display: flex;
+      justify-content: center;
+      inline-size: 100%;
+      min-inline-size: 0;
+    }
+
+    /* Fixed 600:424 slot with an absolutely positioned drawing frame, so switching between
+       Xbox Series (600×424), DualSense (600×424) and Switch Pro (600×440) never shifts height. */
+    .pad-slot {
+      position: relative;
       inline-size: min(100%, 27rem);
+      aspect-ratio: 600 / 424;
+      overflow: hidden;
+    }
+
+    .pad-slot :global(.pad-frame) {
+      position: absolute;
+      inset-inline: 0;
+      inset-block-start: 50%;
+      transform: translateY(-50%);
+    }
+
+    /* Switch Pro's 600×440 viewBox reserves extra headroom above ZL/ZR for the live stage's
+       status row; lift it by 16 SVG units (on top of the 8 units from centring 440 in 424) so all
+       three pads share the same visual top/bottom balance. */
+    .pad-slot :global(.pad-drawing[data-skin='switch-pro']) {
+      transform: translateY(-3.64%);
     }
 
     @media (prefers-reduced-motion: no-preference) {
-      .preview-pad {
-        animation: pad-swap 240ms ease-out;
+      .preview-pad.entering {
+        animation: pad-slide-in 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      .preview-pad.leaving {
+        pointer-events: none;
+        animation: pad-slide-out 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
       }
     }
 
-    @keyframes pad-swap {
+    @media (prefers-reduced-motion: reduce) {
+      .preview-pad.leaving {
+        display: none;
+      }
+    }
+
+    @keyframes pad-slide-in {
       from {
         opacity: 0;
-        transform: translateY(4px);
+        transform: translateX(calc(var(--slide-dir, 1) * 100%));
       }
 
       to {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes pad-slide-out {
+      from {
+        opacity: 1;
+        transform: translateX(0);
+      }
+
+      to {
+        opacity: 0;
+        transform: translateX(calc(var(--slide-dir, 1) * -100%));
       }
     }
 
