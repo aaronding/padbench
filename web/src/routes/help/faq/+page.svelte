@@ -105,8 +105,13 @@
       margin: 0;
       font-size: 17px;
       line-height: 1.3;
-      /* A link to the question opens with it in view, clear of the window's edge. */
+      /* A link to the question opens with it in view, clear of the window's edge (and clear of
+         the sticky 52px website header below). */
       scroll-margin-block-start: 16px;
+    }
+
+    :global(:root:not([data-app])) h2 {
+      scroll-margin-block-start: 72px;
     }
 
     p {

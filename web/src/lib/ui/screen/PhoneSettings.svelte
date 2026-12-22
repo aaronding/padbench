@@ -20,7 +20,6 @@
   import { openDialog } from '../dialogs/dialogs';
   import LanguagePicker from '../LanguagePicker.svelte';
   import ModePicker from '../ModePicker.svelte';
-  import SkinToggle from '../SkinToggle.svelte';
   import { getScreen } from './screen-state.svelte';
   import { openHelp } from './window';
 
@@ -54,9 +53,8 @@
 
 <div class="phone-settings" class:touch={touch.current}>
   <div class="settings">
-    <ModePicker />
     <div class="pair">
-      <SkinToggle labelled />
+      <ModePicker labelled />
       <LanguagePicker />
     </div>
     {#if unreviewed()}
@@ -141,7 +139,7 @@
       gap: 8px;
     }
 
-    .settings :global(:is(.segments > button, .skin, select)) {
+    .settings :global(:is(.mode-toggle.labelled, select)) {
       inline-size: 100%;
       block-size: 36px;
       min-block-size: 36px;
@@ -199,7 +197,7 @@
 
     /* A finger's size: every row 48 pixels high, with 16-pixel text, which also keeps iOS from
        zooming in when the language is chosen. */
-    .touch .settings :global(:is(.segments > button, .skin, select)) {
+    .touch .settings :global(:is(.mode-toggle.labelled, select)) {
       block-size: 48px;
       min-block-size: 48px;
       font-size: 16px;

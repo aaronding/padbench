@@ -13,7 +13,7 @@ declare global {
       dialog?: import('$lib/ui/dialogs/dialogs').DialogName;
       device?: import('$lib/input/contract').DeviceId;
       fromTester?: boolean;
-      overHelp?: import('$lib/ui/dialogs/dialogs').RoutedDialog;
+      overHelp?: import('$lib/ui/dialogs/dialogs').RoutedDialog | 'feedback';
       helpMenu?: boolean;
     }
     // interface Platform {}

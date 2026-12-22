@@ -47,7 +47,7 @@ test('a chosen mode is kept, and applied before the page runs', async ({ page })
   expect(await background(page)).toBe(light);
 });
 
-test("the mode and High contrast chosen in one page reach padbench's others open beside it", async ({
+test("the mode chosen in one page reaches padbench's others open beside it", async ({
   page,
   context
 }) => {
@@ -57,26 +57,18 @@ test("the mode and High contrast chosen in one page reach padbench's others open
   await page.goto('/');
   const help = await context.newPage();
   await help.goto('/help');
-  // Each page once it has run, so that its buttons work and its own picker follows the other's
+  // Each page once it has run, so that its buttons work and its own toggle follows the other's
   // choice. Help's pages have no status bar to say when, but SvelteKit adds its announcer then.
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(help.locator('#svelte-announcer')).toBeAttached();
-  const helpBar = help.getByRole('banner');
+  const helpToggle = help.locator('header.top button.mode-toggle');
   await modeToggle(page).click();
   await expect(help.locator('html')).toHaveAttribute('data-mode', 'dark');
-  await expect(
-    helpBar.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Dark' })
-  ).toHaveAttribute('aria-pressed', 'true');
-  await helpBar.getByRole('button', { name: 'High contrast' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-skin', 'contrast');
-  // Back to Auto and the Default skin, each page follows the system again.
-  await helpBar.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Auto' }).click();
-  await helpBar.getByRole('button', { name: 'High contrast' }).click();
-  await expect(help.locator('html')).not.toHaveAttribute('data-mode');
-  await expect(page.locator('html')).not.toHaveAttribute('data-skin');
-  await expect(
-    helpBar.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Auto' })
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(helpToggle).toHaveAccessibleName('Light');
+  // Toggling back to Light from Help reaches the tester tab at once.
+  await helpToggle.click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');
+  await expect(modeToggle(page)).toHaveAccessibleName('Dark');
 });
 
 /** Samples the landing's demo for three seconds, its face buttons', d-pad's and middle buttons'

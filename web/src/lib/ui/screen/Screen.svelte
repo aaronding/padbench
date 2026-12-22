@@ -90,13 +90,15 @@
     (screen.panelSide === 'start') !== (getTextDirection(getLocale()) === 'rtl')
   );
   /** Whether the screen locks to 100dvh with no below-the-fold content: only in Focus mode on the
-   * website (and always inside the desktop app via :root[data-app]). Otherwise connected pads keep
-   * the same website shell (header, guide/FAQ section and footer) and replace only the workbench. */
-  const locked = $derived(screen.focusMode);
+   * website's home view (and always inside the desktop app via :root[data-app]). Otherwise
+   * connected pads keep the same website shell (header, guide/FAQ section and footer) and replace
+   * only the workbench. */
+  const locked = $derived(screen.focusMode && view === 'home');
 
-  // Exit Focus mode automatically when all controllers disconnect so the page guide is reachable.
+  // Exit Focus mode automatically when all controllers disconnect or when navigating away from /
+  // to a taller dedicated tool page such as /polling-rate-test.
   $effect(() => {
-    if (!connected && screen.focusMode) screen.focusMode = false;
+    if ((!connected || view !== 'home') && screen.focusMode) screen.focusMode = false;
   });
 
   // The controls a pad's source could only number are named as recognising the pad finds them.
@@ -402,6 +404,15 @@
       border: 1px solid var(--border-subtle);
       background: var(--surface);
       overflow: hidden;
+    }
+
+    /* Let trackpad/wheel scrolling inside the framed web workbench chain smoothly out to the
+       scrollable page below (instead of trapping two-finger scrolls on macOS Chrome). */
+    :global(:root:not([data-app]):not([data-phone]))
+      .screen.connected:not(.locked):not(.tool-route)
+      .workbench
+      :global(:is(.stage, .panel .body)) {
+      overscroll-behavior: auto;
     }
 
     @media (min-width: 45em) {

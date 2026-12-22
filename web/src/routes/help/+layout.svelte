@@ -33,9 +33,9 @@
   import Icon from '$lib/ui/Icon.svelte';
   import LanguagePicker from '$lib/ui/LanguagePicker.svelte';
   import ModePicker from '$lib/ui/ModePicker.svelte';
-  import SkinToggle from '$lib/ui/SkinToggle.svelte';
   import AboutDialog from '$lib/ui/dialogs/AboutDialog.svelte';
   import type { RoutedDialog } from '$lib/ui/dialogs/dialogs';
+  import FeedbackDialog from '$lib/ui/dialogs/FeedbackDialog.svelte';
   import PrivacyDialog from '$lib/ui/dialogs/PrivacyDialog.svelte';
   import WindowControls from '$lib/ui/screen/WindowControls.svelte';
   import {
@@ -52,6 +52,7 @@
 
   const home = $derived(page.route.id === '/help');
   const tester = resolve(localizeHref('/') as Pathname);
+  const polling = resolve(localizeHref('/polling-rate-test') as Pathname);
   const privacy = resolve(localizeHref('/privacy') as Pathname);
   const about = resolve(localizeHref('/about') as Pathname);
 
@@ -184,18 +185,22 @@
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header class="top" onmousedown={press} oncontextmenu={menuOnTitleBar}>
     <div class="row">
-      <Brand short link heading={false} />
+      <Brand short={false} link heading={false} />
       <span class="divider" aria-hidden="true"></span>
-      <a class="here" href={helpHref('')} aria-current={home ? 'page' : undefined}>
+      <nav class="site-nav web-only" aria-label={m.nav_label()}>
+        <a class="nav-link" href={tester}>{m.nav_tester()}</a>
+        <a class="nav-link" href={polling}>{m.nav_polling()}</a>
+        <a class="nav-link" href={helpHref('')} aria-current="page">{m.help_title()}</a>
+      </nav>
+      <a class="here app-only" href={helpHref('')} aria-current={home ? 'page' : undefined}>
         <Icon name="help" /><span class="label">{m.help_title()}</span>
       </a>
       <span class="spacer"></span>
-      <div class="choices web-only">
-        <ModePicker bar />
-        <SkinToggle bar />
-        <LanguagePicker bar />
+      <div class="web-controls web-only">
+        <span class="mode-slot"><ModePicker /></span>
+        <span class="lang-slot"><LanguagePicker bar /></span>
       </div>
-      <a class="tester" data-cut-control href={tester}>
+      <a class="tester app-only" data-cut-control href={tester}>
         <Icon name="device" /><span class="label">{m.help_open_tester()}</span>
       </a>
       <button
@@ -233,11 +238,26 @@
         <HelpNav />
       </div>
     </div>
-    <footer class="foot web-only">
-      <div class="row">
-        <span>{m.help_copyright()}</span>
-        <a href={privacy} onclick={(event) => over(event, 'privacy')}>{m.privacy_title()}</a>
-        <a href={about} onclick={(event) => over(event, 'about')}>{m.about()}</a>
+    <footer class="web-foot web-only">
+      <div class="foot-inner">
+        <span class="foot-copy">© 2026 <strong>{m.site_name()}</strong></span>
+        <div class="foot-end">
+          <nav class="foot-links" aria-label={m.footer_col_site()}>
+            <a href={helpHref('')}>{m.help_title()}</a>
+            <a href={about} onclick={(event) => over(event, 'about')}>{m.about()}</a>
+            <a href={privacy} onclick={(event) => over(event, 'privacy')}>{m.privacy_title()}</a>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onclick={() => pushState('', { overHelp: 'feedback' })}
+            >
+              {m.feedback()}
+            </button>
+          </nav>
+          <span class="foot-lang">
+            <LanguagePicker compact />
+          </span>
+        </div>
       </div>
     </footer>
   </div>
@@ -247,7 +267,6 @@
     </a>
     <span class="spacer"></span>
     <ModePicker compact />
-    <SkinToggle />
     <LanguagePicker compact />
     <a class="plain" href={about} onclick={(event) => over(event, 'about')}>{m.about()}</a>
   </footer>
@@ -269,8 +288,7 @@
     <div class="panel" data-sveltekit-replacestate onclick={chooseFromMenu}>
       <div class="panel-head">
         {#if !app}
-          <ModePicker bar />
-          <SkinToggle bar />
+          <ModePicker />
           <LanguagePicker bar />
         {/if}
         <span class="spacer"></span>
@@ -278,6 +296,12 @@
           <Icon name="close" />
         </button>
       </div>
+      {#if !app}
+        <nav class="drawer-pages" aria-label={m.nav_label()}>
+          <a href={tester}>{m.nav_tester()}</a>
+          <a href={polling}>{m.nav_polling()}</a>
+        </nav>
+      {/if}
       <HelpNav />
     </div>
   {/if}
@@ -285,6 +309,7 @@
 
 <AboutDialog open={page.state.overHelp === 'about'} onclose={() => history.back()} />
 <PrivacyDialog open={page.state.overHelp === 'privacy'} onclose={() => history.back()} />
+<FeedbackDialog open={page.state.overHelp === 'feedback'} onclose={() => history.back()} />
 
 <style>
   @layer components {
@@ -324,29 +349,72 @@
       grid-template-rows: 1fr auto;
     }
 
-    /* The top bar's and the footer's rows, reaching a little past the page they frame. */
+    /* Website top bar matches TopBar.svelte: sticky full-width bar, 84rem inner row, steady nav,
+       single light/dark toggle, and language picker. */
+    .top {
+      position: relative;
+      background: var(--bar);
+      border-block-end: 1px solid var(--border-subtle);
+      user-select: none;
+    }
+
+    :global(:root:not([data-app])) .top {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 15;
+    }
+
     .row {
       display: flex;
       align-items: center;
-      inline-size: 100%;
-      max-inline-size: var(--bar, 72rem);
-      margin-inline: auto;
-      padding-inline: 12px;
-    }
-
-    .top .row {
       gap: 10px;
-      min-block-size: 56px;
-      border-block-end: 1px solid var(--border-faint);
+      inline-size: 100%;
+      max-inline-size: 84rem;
+      min-block-size: 52px;
+      margin-inline: auto;
+      padding-inline: 20px;
     }
 
-    /* The wordmark stands apart from what is Help's, as from the tester's tabs. */
+    /* The wordmark stands apart from what is Help's, as from the tester's navigation. */
     .divider {
       flex: none;
       inline-size: 1px;
-      block-size: 24px;
-      margin-inline: 6px;
+      block-size: 20px;
+      margin-inline: 2px;
       background: var(--border-subtle);
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-inline-size: 0;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 32px;
+      padding-inline: 10px;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+      border-block-end: 2px solid transparent;
+      transition:
+        color 120ms,
+        border-color 120ms;
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+    }
+
+    .nav-link[aria-current='page'] {
+      color: var(--text);
+      font-weight: 600;
+      border-block-end-color: var(--accent);
     }
 
     .here {
@@ -370,14 +438,17 @@
       flex: 1;
     }
 
-    /* The mode, High contrast and the language, as the top bar's own buttons, set apart from the
-       way back by a rule. */
-    .choices {
-      display: flex;
+    .web-controls {
+      display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding-inline-end: 10px;
-      border-inline-end: 1px solid var(--border-subtle);
+      flex: none;
+    }
+
+    .mode-slot,
+    .lang-slot {
+      display: inline-flex;
+      align-items: center;
     }
 
     /* Back to the tester: as tall as the buttons beside it, outlined in the accent. */
@@ -444,8 +515,8 @@
        so the rule never meets the top bar. */
     :global(:root:not([data-app])) .nav :global(.help-nav) {
       position: sticky;
-      inset-block-start: var(--top);
-      max-block-size: calc(100dvh - 2 * var(--top));
+      inset-block-start: calc(52px + var(--top));
+      max-block-size: calc(100dvh - 52px - 2 * var(--top));
       margin-block: var(--top);
       padding-block: 0;
       overflow-y: auto;
@@ -457,28 +528,87 @@
       border-inline-end: 1px solid var(--border-subtle);
     }
 
-    /* The website's footer: the copyright and a row of plain links at its end, under the way back
-       to the tester, as a site's pages end. Its small text is set on its items, so the row's
-       width, in the page's characters, is the top bar's. */
-    .foot .row {
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 8px 24px;
-      padding-block: 28px 40px;
+    /* Website footer matches WebFooter.svelte identically. */
+    .web-foot {
+      border-block-start: 1px solid var(--border-faint);
+      background: var(--bg);
     }
 
-    .foot :is(span, a) {
-      font-size: 12px;
+    .foot-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+      max-inline-size: 84rem;
+      margin-inline: auto;
+      padding-block: 18px 24px;
+      padding-inline: 20px;
+      font-size: 12.5px;
       color: var(--text-muted);
     }
 
-    .foot a {
+    .foot-copy strong {
+      color: var(--text);
+      font-weight: 650;
+    }
+
+    .foot-end {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 18px;
+    }
+
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 18px;
+    }
+
+    .foot-links a,
+    .foot-links button {
+      --cut-control: 0px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--text-muted);
+      font-size: inherit;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .foot-links a:hover,
+    .foot-links button:hover {
+      color: var(--accent-text);
+      text-decoration: underline;
+    }
+
+    .foot-lang {
+      display: none;
+      align-items: center;
+    }
+
+    .drawer-pages {
+      display: flex;
+      gap: 8px;
+      padding: 10px 16px;
+      border-block-end: 1px solid var(--border-faint);
+    }
+
+    .drawer-pages a {
+      padding: 4px 10px;
+      border: 1px solid var(--border-subtle);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
       text-decoration: none;
     }
 
-    .foot a:hover {
+    .drawer-pages a:hover {
+      border-color: var(--accent);
       color: var(--accent-text);
-      text-decoration: underline;
     }
 
     /* In the app, as the app is: the bars across the window, staying, and the page scrolling
@@ -570,16 +700,21 @@
     @media (max-width: 44.99em) {
       .top .row {
         gap: 6px;
-        padding-inline: 8px;
+        padding-inline: 12px;
       }
 
-      .choices,
+      .site-nav,
+      .lang-slot,
       .nav {
         display: none;
       }
 
+      .foot-lang {
+        display: inline-flex;
+      }
+
       .divider {
-        margin-inline: 2px;
+        display: none;
       }
 
       .here,
@@ -621,9 +756,8 @@
         padding-inline: 16px;
       }
 
-      .foot .row {
-        justify-content: center;
-        padding-inline: 16px;
+      .foot-inner {
+        padding-inline: 14px;
       }
     }
 

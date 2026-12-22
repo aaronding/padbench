@@ -639,7 +639,7 @@ test("a phone's menu holds the details' tabs and the settings, over the drawing"
   const drawer = page.locator('.phone-menu .drawer');
   const tablist = drawer.getByRole('tablist');
   const tab = (name: string) => drawer.getByRole('tab', { name, exact: true });
-  const mode = drawer.getByRole('group', { name: 'Mode' });
+  const mode = drawer.locator('button.mode-toggle');
   // With no controller there are no details: the menu holds the settings alone, with no tabs, its
   // button lit while it is open.
   await menu.click();
@@ -731,11 +731,10 @@ test("a phone's menu holds the details' tabs and the settings, over the drawing"
   await menu.click();
   await expect(tab('Controller')).toBeVisible();
 
-  // Settings: the mode, High contrast and the language, and the rest, ordinary rows where the
-  // pointer is a mouse.
+  // Settings: the mode and the language, and the rest, ordinary rows where the pointer is a mouse.
   await tab('Settings').click();
   await expect(mode).toBeVisible();
-  await expect(drawer.getByRole('button', { name: 'High contrast' })).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'High contrast' })).toHaveCount(0);
   await expect(drawer.getByRole('combobox', { name: 'Language' })).toBeVisible();
   for (const row of ['Help', 'Feedback', 'About', 'Privacy']) {
     await expect(drawer.getByRole('button', { name: row, exact: true })).toBeVisible();
@@ -846,8 +845,7 @@ test.describe('on a touch phone', () => {
     await page.getByRole('button', { name: 'Menu', exact: true }).tap();
     const sheet = page.locator('.phone-menu .drawer');
     for (const control of [
-      sheet.getByRole('button', { name: 'Dark' }),
-      sheet.getByRole('button', { name: 'High contrast' }),
+      sheet.locator('button.mode-toggle'),
       sheet.getByRole('combobox', { name: 'Language' }),
       ...['Help', 'Feedback', 'About', 'Privacy'].map((name) =>
         sheet.getByRole('button', { name, exact: true })
@@ -855,7 +853,7 @@ test.describe('on a touch phone', () => {
     ]) {
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(48);
     }
-    await sheet.getByRole('button', { name: 'Dark' }).tap();
+    await sheet.locator('button.mode-toggle').tap();
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
   });
 });

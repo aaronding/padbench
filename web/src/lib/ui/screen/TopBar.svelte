@@ -210,7 +210,7 @@
     <!-- Website theme (single-icon hover/focus menu) & language controls: stay steady on web. -->
     {#if !screen.focusMode}
       <div class="web-controls web-only">
-        <span class="mode-slot"><ModePicker menu /></span>
+        <span class="mode-slot"><ModePicker /></span>
         <span class="lang-slot">
           <LanguagePicker bar />
           {#if unreviewed()}

@@ -70,51 +70,36 @@ const UI: [string, string][] = [
   ['--focus', '--surface']
 ];
 
-for (const skin of ['default', 'contrast'] as const) {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    test(`the ${skin} skin is readable in ${colorScheme} mode`, async ({ page }) => {
-      await page.emulateMedia({ colorScheme });
-      if (skin === 'contrast') {
-        await page.addInitScript(() => localStorage.setItem('padbench.skin', 'contrast'));
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the default skin is readable in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    const tokens = [...new Set([...TEXT, ...UI].flat())];
+    const c = await colours(page, tokens);
+    const failures: string[] = [];
+    for (const [pairs, least] of [
+      [TEXT, 4.5],
+      [UI, 3]
+    ] as const) {
+      for (const [fore, back] of pairs) {
+        const ratio = contrast(c[fore], c[back]);
+        if (ratio < least) failures.push(`${fore} on ${back}: ${ratio.toFixed(2)}`);
       }
-      await page.goto('/');
-      const tokens = [...new Set([...TEXT, ...UI].flat())];
-      const c = await colours(page, tokens);
-      const failures: string[] = [];
-      for (const [pairs, least] of [
-        [TEXT, 4.5],
-        [UI, 3]
-      ] as const) {
-        for (const [fore, back] of pairs) {
-          const ratio = contrast(c[fore], c[back]);
-          if (ratio < least) failures.push(`${fore} on ${back}: ${ratio.toFixed(2)}`);
-        }
-      }
-      expect(failures).toEqual([]);
-    });
-  }
+    }
+    expect(failures).toEqual([]);
+  });
 }
 
-test('High contrast turns on from the bottom bar, and is there before the next first paint', async ({
+test('High contrast toggle is not exposed and stale contrast storage resets to default', async ({
   page
 }) => {
-  await page.goto('/help');
-  await expect(page.locator('#svelte-announcer')).toBeAttached();
-  const toggle = page.getByRole('banner').getByRole('button', { name: 'High contrast' });
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await toggle.click();
-  await expect(page.locator('html')).toHaveAttribute('data-skin', 'contrast');
-
-  // With the page's own script blocked, only static/mode.js can have put it there.
-  await page.route('**/_app/**/*.js', (route) => route.abort());
-  await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-skin', 'contrast');
-  await page.unroute('**/_app/**/*.js');
-  await page.reload();
-  // Once the page runs, the toggle shows the saved choice, and turns it off.
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await toggle.click();
+  await page.addInitScript(() => localStorage.setItem('padbench.skin', 'contrast'));
+  await page.goto('/');
   await expect(page.locator('html')).not.toHaveAttribute('data-skin', 'contrast');
+  await expect(page.getByRole('button', { name: 'High contrast' })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('padbench.skin'))).toBeNull();
+  await page.goto('/help');
+  await expect(page.getByRole('button', { name: 'High contrast' })).toHaveCount(0);
 });
 
 test('controls have cut corners, a segment row is cut as one, and tabs stay square', async ({

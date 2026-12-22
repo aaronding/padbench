@@ -1695,38 +1695,33 @@ function litContrast(page: Page): Promise<{ unlit: number | undefined; bezel: nu
   });
 }
 
-// Readable in every skin and mode (docs/plan.md, Mode and skins): a lit player light keeps 3:1
+// Readable in both modes (docs/plan.md, Mode and skins): a lit player light keeps 3:1
 // against the bezel round it, even with all five lit and none unlit to tell it by.
-for (const skin of ['default', 'contrast'] as const) {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    test(`a lit player light stands out from the bezel and an unlit one, in the ${skin} skin in ${colorScheme} mode`, async ({
-      page
-    }) => {
-      await page.emulateMedia({ colorScheme });
-      if (skin === 'contrast') {
-        await page.addInitScript(() => localStorage.setItem('padbench.skin', 'contrast'));
-      }
-      await fakeWebHid(page);
-      await page.goto('/');
-      await dualSenseThroughWebHid(page);
-      await tool(page, 'Light').click();
-      const panel = page.locator('[data-light-panel]');
-      const drawn = (i: number) => page.locator(`#stage .live-pad [data-player="${i}"]`);
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`a lit player light stands out from the bezel and an unlit one, in ${colorScheme} mode`, async ({
+    page
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    await fakeWebHid(page);
+    await page.goto('/');
+    await dualSenseThroughWebHid(page);
+    await tool(page, 'Light').click();
+    const panel = page.locator('[data-light-panel]');
+    const drawn = (i: number) => page.locator(`#stage .live-pad [data-player="${i}"]`);
 
-      await panel.getByRole('button', { name: 'Middle player light' }).click();
-      await expect(drawn(2)).toHaveClass(/\bon\b/);
-      const middle = await litContrast(page);
-      expect(middle.unlit).toBeGreaterThanOrEqual(3);
-      expect(middle.bezel).toBeGreaterThanOrEqual(3);
+    await panel.getByRole('button', { name: 'Middle player light' }).click();
+    await expect(drawn(2)).toHaveClass(/\bon\b/);
+    const middle = await litContrast(page);
+    expect(middle.unlit).toBeGreaterThanOrEqual(3);
+    expect(middle.bezel).toBeGreaterThanOrEqual(3);
 
-      await panel.getByRole('button', { name: 'Inner player lights' }).click();
-      await panel.getByRole('button', { name: 'Outer player lights' }).click();
-      for (let i = 0; i < 5; i++) await expect(drawn(i)).toHaveClass(/\bon\b/);
-      const all = await litContrast(page);
-      expect(all.unlit).toBeUndefined();
-      expect(all.bezel).toBeGreaterThanOrEqual(3);
-    });
-  }
+    await panel.getByRole('button', { name: 'Inner player lights' }).click();
+    await panel.getByRole('button', { name: 'Outer player lights' }).click();
+    for (let i = 0; i < 5; i++) await expect(drawn(i)).toHaveClass(/\bon\b/);
+    const all = await litContrast(page);
+    expect(all.unlit).toBeUndefined();
+    expect(all.bezel).toBeGreaterThanOrEqual(3);
+  });
 }
 
 test('in forced colours, a lit light bar and player light differ from unlit ones by shape too', async ({

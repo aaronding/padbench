@@ -109,6 +109,7 @@ describe('PollingSession', () => {
     const st = s.stats();
     expect(st.n).toBe(3);
     expect(st.pauses).toBe(1);
+    expect(st.maxPause).toBe(492);
     expect(st.activeMs).toBe(12);
     expect(st.med).toBe(4);
   });

@@ -20,9 +20,17 @@
 
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
+  function optional<T>(read: () => T): T | undefined {
+    try {
+      return read();
+    } catch {
+      return undefined;
+    }
+  }
+
   const controllers = getControllers();
-  const screen = getScreen();
-  const writes = getPadWrites();
+  const screen = optional(getScreen);
+  const writes = optional(getPadWrites);
   const CONTACT = 'contact@padbench.com';
   /** The most the Worker takes of a message (LIMITS in worker/src/feedback.ts). */
   const LONGEST = 10_000;
@@ -53,17 +61,19 @@
     if (open) sending = 'idle';
   });
 
-  const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
+  const chosen = $derived(
+    screen ? controllers.devices.find((c) => c.info.id === screen.chosen) : undefined
+  );
   // Built as the dialog opens, from what was measured by then.
   const details = $derived.by(() => {
     if (!open) return '';
-    return testDetails(chosen, chosen && screen.drawn(chosen.info), {
+    return testDetails(chosen, chosen && screen?.drawn(chosen.info), {
       app: inApp(),
       agent: navigator.userAgent,
       name: chosen ? nameOf(chosen, controllers) : '',
-      known: chosen && screen.recognise(chosen.info),
-      switched: chosen && writes.switched(chosen.info.id),
-      setup: chosen && writes.setup(chosen.info.id)
+      known: chosen && screen?.recognise(chosen.info),
+      switched: chosen && writes?.switched(chosen.info.id),
+      setup: chosen && writes?.setup(chosen.info.id)
     });
   });
 

@@ -283,8 +283,10 @@ test("Help's frame in Chinese takes Help's own language, and sends back to the C
   await expect(main.locator('.untranslated')).toHaveCount(0);
   await expect(main.locator('h1').first()).toHaveText(HELP.help_sticks_title);
   await expect(page.locator('nav.help-nav').first()).not.toHaveAttribute('lang');
-  await expect(page.locator('header.top a.tester')).toHaveText(HELP.help_open_tester);
-  await expect(page.locator('header.top a.tester')).toHaveAttribute('href', /zh-Hans$/);
+  await expect(page.locator('header.top nav.site-nav a').first()).toHaveAttribute(
+    'href',
+    /zh-Hans$/
+  );
 });
 
 test("Help on Traditional Chinese's pages is Simplified Chinese's, under a line saying so", async ({
@@ -302,8 +304,10 @@ test("Help on Traditional Chinese's pages is Simplified Chinese's, under a line 
   );
   await expect(main.locator('h1').first()).toHaveText(HELP.help_sticks_title);
   await expect(page.locator('nav.help-nav').first()).toHaveAttribute('lang', 'zh-Hans');
-  await expect(page.locator('header.top a.tester')).toHaveText(help.help_open_tester);
-  await expect(page.locator('header.top a.tester')).toHaveAttribute('href', /zh-Hant$/);
+  await expect(page.locator('header.top nav.site-nav a').first()).toHaveAttribute(
+    'href',
+    /zh-Hant$/
+  );
   await checked(page, 'Help in Traditional Chinese');
 });
 
@@ -321,8 +325,7 @@ test("Help on Japanese's pages is English's, under a line saying so", async ({ p
     help.help_untranslated.replace('{language}', '英語')
   );
   await expect(page.locator('nav.help-nav').first()).toHaveAttribute('lang', 'en');
-  await expect(page.locator('header.top a.tester')).toHaveText(help.help_open_tester);
-  await expect(page.locator('header.top a.tester')).toHaveAttribute('href', /ja$/);
+  await expect(page.locator('header.top nav.site-nav a').first()).toHaveAttribute('href', /ja$/);
   await checked(page, 'Help in Japanese');
 });
 

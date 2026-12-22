@@ -83,6 +83,8 @@ export interface PollingStats {
   reports: number;
   /** Intervals exceeding PAUSE_MS. */
   pauses: number;
+  /** Longest excluded interruption exceeding PAUSE_MS in ms (0 when none). */
+  maxPause: number;
   /** Sum of valid intervals in milliseconds (drives the 10 s round bar). */
   activeMs: number;
   /** Measured rate (1000 / median interval), or null until 2+ intervals arrive. */
@@ -226,6 +228,7 @@ export class PollingSession {
   #idLast = new Map<number, { t: number; hex: string; active: boolean }>();
   #reports = 0;
   #pauses = 0;
+  #maxPause = 0;
   #activeMs = 0;
   #totalMissing = 0;
   #missCredit = 0;
@@ -258,6 +261,7 @@ export class PollingSession {
     this.#last = null;
     this.#reports = 0;
     this.#pauses = 0;
+    this.#maxPause = 0;
     this.#activeMs = 0;
     this.#totalMissing = 0;
     this.#missCredit = 0;
@@ -349,6 +353,7 @@ export class PollingSession {
       const dt = tMs - this.#last;
       if (dt > this.#pauseMs) {
         this.#pauses++;
+        if (dt > this.#maxPause) this.#maxPause = dt;
       } else if (dt >= 0) {
         dtMs = dt;
         this.#activeMs += dt;
@@ -405,6 +410,7 @@ export class PollingSession {
         n,
         reports: this.#reports,
         pauses: this.#pauses,
+        maxPause: this.#maxPause,
         activeMs: this.#activeMs,
         hz: null,
         tier: null,
@@ -445,6 +451,7 @@ export class PollingSession {
         n,
         reports: this.#reports,
         pauses: this.#pauses,
+        maxPause: this.#maxPause,
         activeMs: this.#activeMs,
         hz: null,
         tier: null,
@@ -538,6 +545,7 @@ export class PollingSession {
       n,
       reports: this.#reports,
       pauses: this.#pauses,
+      maxPause: this.#maxPause,
       activeMs: this.#activeMs,
       hz,
       tier,

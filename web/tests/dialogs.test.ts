@@ -321,7 +321,7 @@ test("on a phone, the top bar's menu holds the mode and the language, and opens 
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   const menu = page.locator('.phone-menu .drawer');
-  await expect(menu.getByRole('group', { name: 'Mode' })).toBeVisible();
+  await expect(menu.locator('button.mode-toggle')).toBeVisible();
   await expect(menu.getByRole('combobox', { name: 'Language' })).toBeVisible();
   await menu.getByRole('button', { name: 'Privacy' }).click();
   const privacy = page.getByRole('dialog', { name: 'Privacy' });
@@ -361,7 +361,7 @@ for (const touch of [false, true]) {
           coarse: matchMedia('(pointer: coarse)').matches,
           box: of('.language select'),
           name: of('.language .shown'),
-          beside: of('.skin')
+          beside: of('.mode-toggle')
         };
       });
       expect(measured.coarse).toBe(touch);
