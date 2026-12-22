@@ -1065,7 +1065,7 @@ export const CHECKLIST: Checklist = {
       "head.test.ts › each page names itself in every language it is in, and Help where it isn't says noindex"
     ],
     "Help's links": [
-      "help.test.ts › the tester's status bar, and the menu on a phone, open Help in a new tab",
+      "help.test.ts › the tester's top bar, and the menu on a phone, open Help in a new tab",
       "help.test.ts › the landing leads a controller that doesn't show to Help's article on it",
       "help.test.ts › in the app, the tester's links into Help open Help's own window, and the tester stays",
       'screen.test.ts › Vibrate is offered where it can run, and the Controller tab lists what padbench reaches',

@@ -341,7 +341,8 @@ test('on the website, Help is a page: its settings in the top bar, as wide as th
   await expect(top.getByRole('combobox', { name: 'Language' })).toBeVisible();
   await expect(top.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   await expect(foot).toContainText('© 2026 PadBench');
-  await expect(foot.getByRole('link', { name: HELP.help_title, exact: true })).toBeVisible();
+  await expect(top.getByRole('link', { name: HELP.help_title, exact: true })).toBeVisible();
+  await expect(foot.getByRole('link', { name: HELP.help_title, exact: true })).toHaveCount(0);
   await expect(foot.getByRole('button', { name: 'Feedback', exact: true })).toBeVisible();
   await expect(foot.locator('button.mode-toggle')).toHaveCount(0);
   // The header and footer share the website's 84rem centered container while the Help body keeps
@@ -374,16 +375,19 @@ test('on the website, Help is a page: its settings in the top bar, as wide as th
   ];
   expect(Math.abs(column.x + column.width - body.x - body.width)).toBeLessThanOrEqual(1);
   expect(column.x + column.width - (text.x + text.width)).toBeLessThanOrEqual(29);
-  // The tree, and the rule beside it, start level with the article, clear of the sticky top bar,
-  // and stay in view below the top bar as the page scrolls past them.
+  // The tree, and the rule beside it, start level with the article, clear of the top bar,
+  // and stay in view as the top bar and page scroll past them.
   const nav = page.getByRole('navigation', { name: HELP.help_topics });
   const [tree, bar] = [(await nav.boundingBox())!, (await top.boundingBox())!];
   expect(Math.abs(tree.y - text.y)).toBeLessThanOrEqual(1);
   expect(tree.y - (bar.y + bar.height)).toBeGreaterThan(16);
-  // Scrolled past where it stays, and short of where the page's end would take it up again.
+  // Scrolled past where the top bar leaves the viewport and the tree stays near the top edge.
   await page.evaluate(() => window.scrollTo(0, 300));
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  expect(Math.abs((await nav.boundingBox())!.y - tree.y)).toBeLessThanOrEqual(2);
+  expect((await top.boundingBox())!.y).toBeLessThan(0);
+  const stuck = (await nav.boundingBox())!;
+  expect(stuck.y).toBeGreaterThan(16);
+  expect(stuck.y).toBeLessThan(tree.y);
   await expect(nav).toBeInViewport();
   // The page scrolls as one, the footer at its end.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -626,16 +630,17 @@ test('Help leads back to the tester, by Open the tester and by the logo', async 
   await expect(page).toHaveTitle('Gamepad Tester – Controller, Drift & Polling Rate · PadBench');
 });
 
-test("the tester's status bar, and the menu on a phone, open Help in a new tab", async ({
+test("the tester's top bar, and the menu on a phone, open Help in a new tab", async ({
   page,
   context
 }) => {
   const status = page.locator('footer.status');
-  const link = page
-    .getByRole('contentinfo')
-    .getByRole('link', { name: HELP.help_title, exact: true });
+  const link = page.getByRole('banner').getByRole('link', { name: HELP.help_title, exact: true });
   await page.goto('/');
   await expect(status).toHaveAttribute('data-gamepad', 'live');
+  await expect(
+    page.getByRole('contentinfo').getByRole('link', { name: HELP.help_title, exact: true })
+  ).toHaveCount(0);
   await expect(link).toHaveAttribute('target', '_blank');
   const [help] = await Promise.all([context.waitForEvent('page'), link.click()]);
   await expect(help).toHaveURL(/\/help$/);

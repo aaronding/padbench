@@ -3189,11 +3189,11 @@ only keeps the door open.
 ## The screen
 
 On the website, every tester route (`/`, `/polling-rate-test`) shares one
-scrollable website shell — sticky adaptive top bar, above-the-fold workbench, below-the-fold
+scrollable website shell — adaptive top bar, above-the-fold workbench, below-the-fold
 technical reference and FAQ sections, and a minimal 1-line website footer (`© 2026 PadBench` with
-Help, About, Privacy and Feedback, plus the language picker on mobile). Connecting a controller
+About, Privacy and Feedback, plus the language picker on mobile). Connecting a controller
 replaces only the above-the-fold workbench with the live tester and optional docked details panel
-(sized to one viewport below the sticky header so the stage scales cleanly), keeping the header,
+(sized to one viewport below the header so the stage scales cleanly), keeping the header,
 guide/FAQ content and footer intact; Focus mode hides the below-the-fold content and locks the
 viewport. Inside the Windows app (`:root[data-app]`), website-only chrome, below-the-fold
 reference sections and the website footer are hidden before first paint so the window stays a
@@ -3285,17 +3285,17 @@ locked `100dvh` app screen with its 30-pixel status bar.
   width, the open one underlined in the accent and bold, staying at the panel's top as what it
   holds scrolls; with none, as with no controller or in All, it holds Settings alone, with no
   tabs. Settings holds the mode and the language, then Open recording while the
-  debugging details are shown, Help, Feedback, About and Privacy, in two columns where the screen
+  debugging details are shown, Games, Help, Feedback, About and Privacy, in two columns where the screen
   is wider than it is tall. The panel is as tall as its tab: one taller than the screen leaves
   scrolls inside, and under a shorter one the stage shows. Its button is lit while it is open, and
   it closes on its button, on Escape, on a press beside it, on the stage under it, but in a dialog
   its tab opened, and once a link in Settings acts; it opens again at the tab last chosen. The
   pad's name opens it at Controller, as it opens the docked panel's. Upright, the top bar scrolls
   away with the page, so the stage keeps the screen.
-- **Website header & footer vs. desktop app status bar.** On the website, the sticky top bar holds
-  the logo and name, page navigation (`Tester`, `Polling rate`, `Help`), `+ Add a controller` where
+- **Website header & footer vs. desktop app status bar.** On the website, the top bar holds
+  the logo and name, page navigation (`Tester`, `Polling rate`, `Games`, `Help`), `+ Add a controller` where
   WebHID is available, the light/dark mode toggle, and (on desktop) the language picker; the compact
-  web footer holds `© 2026 PadBench` and links to Help, About, Privacy and Feedback, plus
+  web footer holds `© 2026 PadBench` and links to About, Privacy and Feedback, plus
   conditional source-attention and debugging chips when active. On a phone, the language picker and
   those links live in the phone menu's Settings and the footer. Inside the Windows app, the top bar
   is the window's title bar for the controllers, and the bottom status bar holds Private by default,
@@ -3325,13 +3325,13 @@ locked `100dvh` app screen with its 30-pixel status bar.
 
 ### Top bar
 
-- **Steady website header, or app title bar.** On the website, the sticky top bar stays consistent
+- **Steady website header, or app title bar.** On the website, the top bar stays consistent
   whether a controller is connected or not: logo and name, top-level navigation (`Tester`,
-  `Polling rate`, `Help` on desktop, collapsing to a single-row active-page dropdown beside the logo
+  `Polling rate`, `Games`, `Help` on desktop, collapsing to a single-row active-page dropdown beside the logo
   on mobile), `+ Add a controller` where the browser has WebHID, a single-button light/dark mode
   toggle (defaulting to the system theme and persisting the chosen state), and (on desktop) the
   language picker. Inside the desktop app, the website navigation and display controls stay hidden
-  and the bar is the window's title bar with the controller tabs and pad controls.
+  and the bar is the window's title bar with the controller tabs, Games, and pad controls.
 - **The logo and the name** (see Logo and name), a little smaller on a phone and in a window
   narrower than 45em, set apart by a short divider from what follows — the website navigation links
   when disconnected, or the tabs, keyboard mode's toggle or "+" when connected. With none of them,
@@ -3409,8 +3409,10 @@ A pad drawn as itself, a DualSense, a DualShock 4, a Switch Pro Controller, one 
 pads or the Steam Controller (see Controller drawings), has no Layout, since its drawing is the
 pad.
 
-Then Games, a button with an arcade stick's icon, which opens the tests the pad can take, each a
-game named by its game alone, beside an icon of its own, and each opening in a dialog of its own:
+Games lives in the top bar before Help (and in the phone menu's Settings before Help on mobile, as
+well as the top bar in the desktop app and Focus mode), a button with an arcade stick's icon, which
+opens the tests the chosen pad can take, each a game named by its game alone, beside an icon of its
+own, and each opening in a dialog of its own:
 Fighting game, by a fighter's high kick (see The fighting-game test), on a controller with a d-pad
 or a left stick, and Shoot 'em up, by a plane seen from above (see The shoot 'em up test), on one
 with a d-pad or a stick, the keyboard read as a controller included for both; First-person shooter,
@@ -3420,10 +3422,11 @@ line, under the heading Check, comes the one test that is no game, named by what
 directions (SOCD), by two arrows pressed against each other (see Details panel), on one with a
 d-pad's four directions, since a board that presents as an Xbox pad looks like one until it is
 checked, though a lever or a rocker d-pad cannot press both. More join the list as they are built
-(see Later). Unlike Layout, it shows on a pad drawn as itself too.
+(see Later). When no controller is connected, the menu stays reachable with a connect hint and the
+games disabled.
 
-Then the tools that write to the pad, after a line where Layout or Games stands before them, as one
-stands after the source's segments, so the bar holds the source, the tools that read the pad and
+Then the tools that write to the pad, after a line where Layout stands before them, as one
+stands after the source's segments, so the bar holds the source, Layout and
 those that write to it. First Vibrate, only where it can run, as the pad's Controller tab lists it
 (see Details panel). One press plays the vibration test, each motor on its own and then both (see
 Vibration test), with the motor playing named in words beside Vibrate, which screen

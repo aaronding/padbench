@@ -27,6 +27,7 @@
   "tests_racing": "Racing",
   "tests_check": "Check",
   "tests_socd": "Opposite directions (SOCD)",
+  "tests_connect": "Connect a controller to play.",
   "layout_pad": "Pad",
   "layout_fight_pad": "Fight pad",
   "layout_arcade": "Arcade stick",
