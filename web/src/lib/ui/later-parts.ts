@@ -1,9 +1,8 @@
-// The tester's later parts (docs/plan.md, Performance): what only a pad shows, with how its stage
-// fits it (screen/fit.ts); every dialog but the games, each of which loads as its dialog first
-// opens (Dialogs.svelte), About and Privacy among them, which their own pages carry too; and
-// SDL_GameControllerDB's mappings and the guess, which name a pad no curated map names
-// (guesses.svelte.ts), and which of the notices about the pad shown are due
-// (screen/pad-notices.ts), which only a pad needs.
+// The tester's later parts (docs/plan.md, Performance): what only a pad shows; every dialog but
+// the games, each of which loads as its dialog first opens (Dialogs.svelte), About and Privacy
+// among them, which their own pages carry too; and SDL_GameControllerDB's mappings and the guess,
+// which name a pad no curated map names (guesses.svelte.ts), and which of the notices about the
+// pad shown are due (screen/pad-notices.ts), which only a pad needs.
 // The build puts them in a chunk of their own, with their styles, so the first paint waits only on
 // what the landing shows. Nothing imports this file but later.svelte.ts, by import(), since a
 // static import of any part here would bring it back into the page's own files.
@@ -51,4 +50,3 @@ export { default as OtherNotice } from './screen/OtherNotice.svelte';
 export { default as PadName } from './screen/PadName.svelte';
 export { default as PadNotice } from './screen/PadNotice.svelte';
 export { default as PadTools } from './screen/PadTools.svelte';
-export { arrange, fitStyle, fittedOf, spanOf, together } from './screen/fit';

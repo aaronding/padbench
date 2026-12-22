@@ -56,11 +56,9 @@
   import type { DeviceInfo } from '$lib/input/contract';
 
   /** A card of the stage's panels, which the stage hands the cards to stand among them: the light
-   * test's, the trigger test's or the motor test's, and whether it needs a wide place, as the
-   * trigger test's two parts side by side do. */
+   * test's, the trigger test's or the motor test's. */
   export interface PanelCard {
     key: 'light' | 'triggers' | 'motors';
-    wide: boolean;
     source?: 'gamepad' | 'webhid';
     card: Snippet;
   }
@@ -131,22 +129,11 @@
     hasMotionHardware = false,
     about = false,
     paused = false,
-    lined = false,
-    beside = false,
-    paired = false,
-    squeezed = false,
     sideways = false,
-    panels = [],
-    together = false,
-    column = $bindable(0),
-    top = $bindable(0),
-    room = 0,
-    rest = $bindable(0),
-    span = $bindable(0)
+    panels = []
   }: {
     controller?: Controller;
-    /** Whether the website's natural-height page view is active: shows all available feature cards
-     * in a clean responsive grid with no viewport-height cramming. */
+    /** Whether the unified scrollable card layout is active (everywhere outside phones). */
     pageView?: boolean;
     /** Hide unavailable WebHID-only cards (Polling rate, Motion) on phones and tablets where no
      * browser supports WebHID. */
@@ -157,40 +144,11 @@
     about?: boolean;
     /** Whether the landing's demo is paused, which its pictures follow. */
     paused?: boolean;
-    /** Whether the stage stands the cards in one row under the drawing, Sticks, its circles over
-     * its figures, then Buttons, Polling rate and Motion. */
-    lined?: boolean;
-    /** Whether the stage stands the cards beside the drawing, Sticks over Buttons. */
-    beside?: boolean;
-    /** Whether it stands them under the drawing two to a row, Sticks beside Buttons, its circles
-     * over its figures. */
-    paired?: boolean;
-    /** Whether they stand one under another on a stage narrower than the Sticks card with its
-     * circles beside its figures, which then stands them over its figures, across the stage. */
-    squeezed?: boolean;
     /** Whether they stand beside the drawing, each a column of its own, Sticks, its circles over
      * its figures, then Buttons, as on a phone held sideways. */
     sideways?: boolean;
-    /** The cards of the stage's panels that show, the light test's, the trigger test's or the
-     * motor test's, the first and any second, which stand in Motion's place and Polling rate's,
-     * those two stepping aside; or where the stage has room for them all, `together`, in a row of
-     * their own right under the drawing, over the other cards, none stepping aside. */
+    /** The cards of the stage's panels that show: Light, Triggers, and Vibrate. */
     panels?: PanelCard[];
-    together?: boolean;
-    /** The cards' column's width in pixels, the Sticks card's, or 0 for a pad without sticks,
-     * whose column is a card's own width, or until it is known. */
-    column?: number;
-    /** Beside the drawing, how tall the cards beside it stand, in pixels, at their full size,
-     * whatever they are scaled to: for a pad with Motion, Sticks over Buttons, which the drawing
-     * takes, and `rest`, the row under them and the drawing, as tall as the taller of its two; for
-     * any other, the whole column, and `rest` 0. Both 0 elsewhere. */
-    top?: number;
-    rest?: number;
-    /** Under the drawing, the width the stage gives the cards' block at their full size, in
-     * pixels; and how wide that block is then: their column, two to a row, or their row. 0 beside
-     * it. */
-    room?: number;
-    span?: number;
   } = $props();
   const controller = $derived(given as Controller);
 
@@ -206,27 +164,20 @@
    * rest, which the card's figures cannot measure. */
   const hasSticks = $derived(sticked(info) && isPad(drawn.layout));
 
-  /** Whether a panel's card shows, and so Polling rate and Motion step aside for it, unless they
-   * stand together; and whether Sticks and Buttons do too: two to a row, where the first needs
-   * both columns and a second comes under it. */
   const panelled = $derived(panels.length > 0);
-  const aside = $derived(paired && !together && panels.length === 2 && panels[0].wide);
-  /** Whether the pad has Motion's place, where the first panel's card stands beside the drawing
-   * rather than in Polling rate's. */
-  const motionPlace = $derived(info.motion !== undefined);
   /** Whether Polling rate and Motion show: in page view, Polling rate shows for every
    * non-keyboard pad (disabled with Use WebHID on Gamepad API) and Motion shows whenever the pad
-   * reports motion or has motion hardware; elsewhere, only when the active source reports them and
-   * no panel card is taking their room. */
+   * reports motion or has motion hardware; on phones, only when the active source reports them
+   * (e.g. a played-back recording) and no panel overlays them in landscape. */
   const rated = $derived(
     pageView
       ? !info.keyboard && (!hideUnavailable || info.capabilities.reportRate !== 'none')
-      : info.capabilities.reportRate !== 'none' && (!panelled || together)
+      : info.capabilities.reportRate !== 'none' && (!sideways || !panelled)
   );
   const moved = $derived(
     pageView
       ? info.motion !== undefined || (!hideUnavailable && hasMotionHardware)
-      : motionPlace && (!panelled || together)
+      : info.motion !== undefined && (!sideways || !panelled)
   );
   /** Whether the pad gets the Opposite directions card: drawn as a leverless board, or the
    * keyboard, whose directions are buttons pressed apart, with a d-pad's four. */
@@ -234,12 +185,10 @@
     (drawn.layout === 'leverless' || drawn.layout === 'leverless-keys' || info.keyboard === true) &&
       takesSocdCheck(info)
   );
-  /** Buttons and Sticks, in the order they stand in: Buttons first, one under the other, or
-   * beside the drawing, Sticks over Buttons, so a control's first press, which may add a row to
-   * Buttons, moves only what is under it, and two to a row or in one, Sticks on the left, as the
-   * left stick is. */
+  /** Buttons and Sticks on a phone: Buttons first when stacked vertically, Sticks first when
+   * standing side-by-side in landscape. */
   const side = $derived(
-    (beside || paired || lined || sideways
+    (sideways
       ? (['sticks', 'socd', 'buttons'] as const)
       : (['buttons', 'sticks', 'socd'] as const)
     ).filter((card) => card === 'buttons' || (card === 'sticks' ? hasSticks : opposite))
@@ -249,52 +198,9 @@
    * figures set. */
   let width = $state(0);
   let sticksWidth = $state(0);
-  // The stage is told the cards' column's width as it changes.
-  $effect(() => {
-    const next = given && hasSticks ? sticksWidth : 0;
-    if (column !== next) column = next;
-  });
 
   /** The root's font size, which the rem constants are in. */
   const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  /** As laid out, in the pixels of the cards' own scale, which the stage sets (Stage.svelte):
-   * beside the drawing, how tall Sticks over Buttons stand, Polling rate, Motion and each panel's
-   * card, or for a pad without Motion the whole column. */
-  let stackHeight = $state(0);
-  let ownHeight = $state(0);
-  let rateHeight = $state(0);
-  let motionHeight = $state(0);
-  let panelHeights = $state<number[]>([]);
-  // The stage is told how tall the cards beside the drawing stand, and how wide those under it are.
-  $effect(() => {
-    let nextTop = 0;
-    let nextRest = 0;
-    if (beside && motionPlace) {
-      const at = (i: number, card: number) =>
-        panelled ? (i < panels.length ? (panelHeights[i] ?? 0) : 0) : card;
-      nextTop = stackHeight;
-      nextRest = Math.max(at(0, motionHeight), at(1, rateHeight));
-    } else if (beside) nextTop = ownHeight;
-    if (top !== nextTop) top = nextTop;
-    if (rest !== nextRest) rest = nextRest;
-  });
-  $effect(() => {
-    const next =
-      parts && given && room > 0 && !beside && !sideways
-        ? parts.spanOf(room, remPx(), {
-            paired,
-            lined,
-            column: squeezed ? 0 : column,
-            side: side.length,
-            panels,
-            together,
-            rated,
-            moved,
-            motionPlace
-          })
-        : 0;
-    if (span !== next) span = next;
-  });
   /** A tile's least width and the gap between tiles in the Buttons card, and that card's padding,
    * as ButtonsFrame.svelte sets them, in rem and pixels; the gap between cards; and how many tiles
    * a row Buttons keeps beside Sticks. */
@@ -431,32 +337,16 @@
       </div>
     {/if}
   {/if}
-{:else if given}<div
-    class="cards placed"
-    data-reading={info.source}
-    class:lined
-    class:beside
-    class:paired
-    class:squeezed
-    class:sideways
-    class:rated
-    class:moved
-    class:panelled
-    class:together={panelled && together}
-    class:pair={panels.length === 2}
-    class:wide={panels[0]?.wide}
-    class:aside
-    class:motion-place={motionPlace}
-    bind:offsetHeight={ownHeight}
-  >
+{:else if given}
+  <div class="cards placed" data-reading={info.source} class:sideways class:panelled>
     {#if parts}
       <!-- On phone portrait: Buttons, Sticks/SOCD, then Vibrate below them; on phone landscape
            (sideways), .panels overlays Sticks and Buttons via explicit grid placement. -->
-      <div class="top" class:gone={aside} bind:clientHeight={stackHeight}>
+      <div class="top">
         {#each side as card (card)}
           {@const cardSource = info.source === 'webhid' ? 'webhid' : 'gamepad'}
           {#if card === 'buttons'}
-            <div class="buttons" class:alone={side.length === 1} data-card-source={cardSource}>
+            <div class="buttons" data-card-source={cardSource}>
               <parts.ButtonsCard
                 {controller}
                 labels={drawn.labels}
@@ -468,40 +358,28 @@
               <parts.SocdCard {controller} />
             </div>
           {:else}
-            <!-- As wide as its circles and figures, never squeezed, so its width is what they
-                 need. -->
-            <div class="sticks" data-card-source={cardSource} bind:offsetWidth={sticksWidth}>
-              <parts.SticksCard
-                {controller}
-                stacked={paired || beside || lined || squeezed || sideways}
-              />
+            <div class="sticks" data-card-source={cardSource}>
+              <parts.SticksCard {controller} stacked={sideways} />
             </div>
           {/if}
         {/each}
       </div>
       {#if panelled}
         <div class="panels">
-          {#each panels as panel, i (panel.key)}
-            <div
-              class="panel"
-              class:first={i === 0}
-              class:second={i > 0}
-              data-panel={panel.key}
-              data-card-source={panel.source}
-              bind:offsetHeight={panelHeights[i]}
-            >
+          {#each panels as panel (panel.key)}
+            <div class="panel" data-panel={panel.key} data-card-source={panel.source}>
               {@render panel.card()}
             </div>
           {/each}
         </div>
       {/if}
       {#if rated}
-        <div class="rate" data-card-source="webhid" bind:offsetHeight={rateHeight}>
+        <div class="rate" data-card-source="webhid">
           <parts.RateCard {controller} />
         </div>
       {/if}
       {#if moved}
-        <div class="motion" data-card-source="webhid" bind:offsetHeight={motionHeight}>
+        <div class="motion" data-card-source="webhid">
           <parts.MotionCard {controller} labels={drawn.labels} />
         </div>
       {/if}
@@ -611,19 +489,12 @@
       min-inline-size: 0;
     }
 
-    /* Buttons and Sticks, one under the other; and the panels' cards, which come first, under the
-       drawing, as on a narrow stage (Stage.svelte). */
+    /* Buttons and Sticks, one under the other; and the panels' cards on phones. */
     .top,
     .panels {
       display: grid;
       gap: 8px;
       min-inline-size: 0;
-    }
-
-    /* Two to a row, where the first panel's card needs both columns and a second comes under it,
-       Sticks and Buttons step aside. */
-    .top.gone {
-      display: none;
     }
 
     /* As wide as its circles and figures, never squeezed or stretched, so its width is what they
@@ -962,260 +833,6 @@
 
     .waiting {
       color: var(--text-muted);
-    }
-
-    /* On a stage wider than a phone's, a pad's cards stand under the drawing in a block of their
-       own, which the stage places under it and scales as a whole where they need to be smaller
-       rather than have it scroll (Stage.svelte): one under another, the panels' cards first, then
-       Buttons, Sticks or what stands in its place, Polling rate and Motion, each as tall as it is,
-       in a column as wide as the Sticks card, or the stage's width where it has less, in its
-       middle; two to a row; or in one row. Beside the drawing, they are the stage's own grid items
-       for a pad with Motion, each in its area there, and for any other a column of their own. */
-    :global(:where(:root:not([data-phone]))) .top {
-      display: contents;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed {
-      display: grid;
-      grid-template-columns: minmax(0, var(--column, 36rem));
-      justify-content: center;
-      gap: 10px;
-    }
-
-    :global(:where(:root:not([data-phone]))) .panels {
-      gap: 10px;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed :is(.buttons, .sticks, .socd, .rate, .motion) {
-      align-self: start;
-    }
-
-    /* Beside the drawing, for a pad with Motion: Sticks over Buttons in a stack of their own,
-       whatever the drawing's height, which the stage sets from theirs, and under them and the
-       drawing, Polling rate and Motion, or the panels' cards in their places, one height; each
-       scaled as the stage scales them. */
-    :global(:where(:root:not([data-phone]))) .placed.beside {
-      display: contents;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.beside > .top {
-      grid-area: top;
-      display: grid;
-      align-self: start;
-      gap: 10px;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.beside > .rate {
-      grid-area: rate;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.beside > .motion {
-      grid-area: motion;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.beside :is(.rate, .motion, .panel) {
-      align-self: stretch;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.beside > .panels {
-      display: contents;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.beside .panel.first {
-      grid-area: motion;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.beside .panel.second {
-      grid-area: rate;
-    }
-
-    :global(:where(:root:not([data-phone])))
-      .placed.beside.motion-place
-      > :is(.top, .rate, .motion),
-    :global(:where(:root:not([data-phone]))) .placed.beside.motion-place .panel {
-      zoom: var(--scale, 1);
-    }
-
-    /* For a pad without Motion, a column of their own at the drawing's end, from its top, scaled as
-       a whole: the stack, and under it Polling rate or the panels' cards, one under another. */
-    :global(:where(:root:not([data-phone]))) .placed.beside:not(.motion-place) {
-      display: grid;
-      grid-area: cards;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas:
-        'top'
-        'rest';
-      align-self: start;
-      gap: 10px;
-      zoom: var(--scale, 1);
-    }
-
-    :global(:where(:root:not([data-phone])))
-      .placed.beside:not(.motion-place)
-      > :is(.rate, .panels) {
-      display: grid;
-      grid-area: rest;
-    }
-
-    /* Two to a row, in a block of their own at the stage's foot (Stage.svelte), in its middle:
-       each card as wide as the stage's least for a card two to a row, 19rem, or half the room
-       where there is less, so they never stretch to the stage's ends; a row for Polling rate
-       and Motion only where the pad has them, so the block ends with its cards. */
-    :global(:where(:root:not([data-phone]))) .placed.paired {
-      display: grid;
-      grid-template-columns: repeat(2, min(19rem, (100% - 14px) / 2));
-      grid-template-areas: 'sticks buttons';
-      justify-content: center;
-      gap: 10px 14px;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired .top > .buttons {
-      grid-area: buttons;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired .top > :is(.sticks, .socd) {
-      grid-area: sticks;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired > .rate {
-      grid-area: rate;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired > .motion {
-      grid-area: motion;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed:is(.paired, .lined) > .panels {
-      display: contents;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired:is(.rated, .moved) {
-      grid-template-areas:
-        'sticks buttons'
-        'rate motion';
-    }
-
-    /* A panel's card right under the drawing, over Sticks and Buttons, across both columns, or
-       two side by side, each in a column; where the first needs both columns and a second
-       comes, the two one under the other, Sticks and Buttons stepping aside. */
-    :global(:where(:root:not([data-phone]))) .placed.paired.panelled {
-      grid-template-areas:
-        'first first'
-        'sticks buttons';
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired.pair:not(.wide) {
-      grid-template-areas:
-        'first second'
-        'sticks buttons';
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired.aside {
-      grid-template-areas:
-        'first first'
-        'second second';
-    }
-
-    /* Together with Polling rate and Motion, where the stage has room for them all (Stage.svelte):
-       the panels' cards over the four, nothing stepping aside. */
-    :global(:where(:root:not([data-phone]))) .placed.paired.together {
-      grid-template-areas:
-        'first first'
-        'sticks buttons'
-        'rate motion';
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired.together.pair:not(.wide) {
-      grid-template-areas:
-        'first second'
-        'sticks buttons'
-        'rate motion';
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired.together.pair.wide {
-      grid-template-areas:
-        'first first'
-        'second second'
-        'sticks buttons'
-        'rate motion';
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired .panel.first {
-      grid-area: first;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired .panel.second {
-      grid-area: second;
-    }
-
-    /* All in one row, where the stage is wide enough for them (Stage.svelte), in its middle:
-       each card 19rem wide, as two to a row, or as little as 18rem where the row has less room,
-       Motion too, its traces beside a small pad; all one height. */
-    :global(:where(:root:not([data-phone]))) .placed.lined {
-      display: flex;
-      justify-content: center;
-      gap: 10px 14px;
-    }
-
-    :global(:where(:root:not([data-phone])))
-      .placed.lined
-      :is(.buttons, .sticks, .socd, .rate, .motion) {
-      flex: 0 1 19rem;
-      min-inline-size: 18rem;
-    }
-
-    /* Together with Polling rate and Motion, where the stage has room for them all (Stage.svelte):
-       the panels' cards in a row of their own over the four, in its middle. */
-    :global(:where(:root:not([data-phone]))) .placed.lined.together {
-      flex-wrap: wrap;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.lined.together > .panels {
-      display: flex;
-      flex: 0 0 100%;
-      justify-content: center;
-      gap: 10px 14px;
-    }
-
-    /* The panels' cards first in the row, ahead of Sticks and Buttons: the first 32rem wide, or
-       where the pad has no Motion and the card needs no more, as Polling rate; a second as
-       Polling rate. */
-    :global(:where(:root:not([data-phone]))) .placed.lined .panel.first {
-      flex: none;
-      inline-size: 32rem;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.lined:not(.motion-place, .wide) .panel.first,
-    :global(:where(:root:not([data-phone]))) .placed.lined .panel.second {
-      flex: 0 1 19rem;
-      inline-size: auto;
-      min-inline-size: 18rem;
-    }
-
-    :global(:where(:root:not([data-phone])))
-      .placed:is(.paired, .lined)
-      :is(.buttons, .sticks, .socd, .rate, .motion, .panel) {
-      align-self: stretch;
-    }
-
-    /* Beside the drawing and two to a row, and one under another on a stage narrower than its
-       circles beside its figures, the Sticks card is as wide as its column, its circles over its
-       figures; two to a row, a card alone in its row, Buttons with nothing in the Sticks
-       card's place or Polling rate without Motion, is across both columns. */
-    :global(:where(:root:not([data-phone]))) .placed:is(.paired, .beside, .squeezed) .sticks {
-      justify-self: stretch;
-      inline-size: auto;
-    }
-
-    /* Under the drawing, Motion is as wide as its column, which the stage makes as wide as the
-       drawing with its meters, or as its traces need to stay beside its pad. */
-    :global(:where(:root:not([data-phone]))) .placed.beside > .motion {
-      justify-self: stretch;
-    }
-
-    :global(:where(:root:not([data-phone]))) .placed.paired .buttons.alone,
-    :global(:where(:root:not([data-phone]))) .placed.paired:not(.moved) .rate {
-      grid-column: 1 / -1;
     }
 
     @media (orientation: portrait) {
