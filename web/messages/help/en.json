@@ -606,5 +606,7 @@
   "help_explain_triggers_q": "What does the trigger test do?",
   "help_explain_triggers": "It sets a DualSense's adaptive trigger effects, each trigger's on its own, and draws each effect over the trigger's travel. Nothing is written to the pad until you choose an effect, and leaving turns them off.",
   "help_explain_motors_q": "What does the motor test do?",
-  "help_explain_motors": "It plays each motor on its own, at the strength you set, so you feel which one runs. Sweep climbs from nothing to full: a worn motor is first felt late."
+  "help_explain_motors": "It plays each motor on its own, at the strength you set, so you feel which one runs. Sweep climbs from nothing to full: a worn motor is first felt late.",
+  "help_try_drift": "Open the live stick drift test",
+  "help_try_polling": "Open the live polling rate test"
 }

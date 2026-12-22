@@ -5,7 +5,10 @@
   measures them (model/rest.ts and model/stats.ts) and in the words the Sticks card uses.
 -->
 <script lang="ts">
+  import { resolve } from '$app/paths';
+  import type { Pathname } from '$app/types';
   import { m } from '$lib/paraglide/messages.js';
+  import { localizeHref } from '$lib/paraglide/runtime';
   import Article from '../../Article.svelte';
   import EdgeFigure from '../figures/EdgeFigure.svelte';
   import RestFigure from '../figures/RestFigure.svelte';
@@ -16,6 +19,7 @@
 
 <Article id="sticks">
   <p class="lead">{m.help_sticks_lead()}</p>
+  <p><a href={resolve(localizeHref('/stick-drift-test') as Pathname)}>{m.help_try_drift()} →</a></p>
 
   <h2 id="drift">{anchors.drift()}</h2>
   <p>{m.help_sticks_drift_1()}</p>

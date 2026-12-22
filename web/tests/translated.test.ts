@@ -125,7 +125,7 @@ function english(page: Page) {
         'Opposite Cardinal Directions Off Last First Win Neutral Priority',
         // Japanese's own words, written in Latin letters: a first-person shooter is an FPS, and
         // GitHub's issues are Issues.
-        'FPS Issue HOME'
+        'FPS Issue HOME Bluetooth TMR HORI Elite Edge GHz Web'
       ]
         .join(' ')
         .split(' ')

@@ -153,9 +153,9 @@ test("the landing's demo takes on a mode chosen while it plays", async ({ page }
   }
 });
 
-test('the top bar shows the logo and the name as the heading', async ({ page }) => {
+test('the top bar shows the logo and the name', async ({ page }) => {
   await page.goto('/');
-  const heading = page.getByRole('heading', { level: 1 });
-  await expect(heading).toHaveText('PadBench');
-  await expect(heading.locator('svg')).toHaveCount(2);
+  const brand = page.locator('header.top .brand');
+  await expect(brand).toHaveText('PadBench');
+  await expect(brand.locator('svg')).toHaveCount(2);
 });

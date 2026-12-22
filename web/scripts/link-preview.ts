@@ -122,7 +122,7 @@ async function draw(locale: string): Promise<void> {
     const card = document.createElement('div');
     card.id = 'link-preview';
     card.innerHTML = headline;
-    card.prepend(document.querySelector('h1.brand')!.cloneNode(true));
+    card.prepend(document.querySelector('.brand')!.cloneNode(true));
     card.append(document.querySelector('.pad-frame')!.cloneNode(true));
     document.body.append(card);
     await document.fonts.ready;

@@ -977,7 +977,9 @@ export const CHECKLIST: Checklist = {
       'screen.test.ts › with no controller, the website says what padbench is, over an empty pad playing a demo',
       "screen.test.ts › in a short window or a narrow one, the landing's cards never cover what to do",
       'home.test.ts › the home page says what padbench is, and asks for a controller',
-      "mode.test.ts › the landing's demo takes on a mode chosen while it plays"
+      "mode.test.ts › the landing's demo takes on a mode chosen while it plays",
+      'tool-pages.test.ts › stick drift tool page shows standby plots, measures live sticks, and keeps the pad when moving to the full tester',
+      'tool-pages.test.ts › polling rate tool page shows standby histogram and prompts to switch a Gamepad API pad to WebHID'
     ],
     'The screen at each width': [
       'screen.test.ts › the screen fills the window with no page scroll, at desktop width',

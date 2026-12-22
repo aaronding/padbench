@@ -109,17 +109,20 @@ script runs, and its words come from `web/messages/` like every other string.
   page changed. `robots.txt` allows every page and names the sitemap. A page that must not be indexed,
   such as the admin page (milestone 14), says `noindex` and is left out.
 - **Structured data:** a JSON-LD block (`JsonLd.svelte`) on the home page naming the site
-  (`WebSite`, so search results can call it PadBench) and the tester (`WebApplication`: a free
-  utility, in any browser, at its address in the page's language, with its preview image), and on
-  Help's pages (`BreadcrumbList`, plus `FAQPage` on `/help/faq` and `TechArticle` on each article).
-  It is a data block, which no browser runs, so the security policy needs no hash for it, and
-  SvelteKit adds none.
-- **Headings:** on the tester, the logo and the name are the page's `<h1>`, in the top bar, and the
-  landing's headline is an `<h2>`. The headline as the landing's `<h1>` would change with the page's
-  state: the landing goes once a pad comes, /about and /privacy prerender it under their dialog, and
-  the app has none. On Help's pages, the logo and name sit in a plain `<div>` link, and each page's
-  own title (Help, Frequently asked questions, or the article's title) is the `<h1>`, with sections
-  as `<h2>` and subheadings as `<h3>`.
+  (`WebSite`, so search results can call it PadBench), the tester (`WebApplication`: a free
+  utility, in any browser, at its address in the page's language, with its preview image and
+  `featureList`), and the visible home FAQs (`FAQPage`); on the dedicated tool pages
+  (`/stick-drift-test` and `/polling-rate-test`), `BreadcrumbList`, `WebApplication` and `FAQPage`
+  from the same visible FAQ items; and on Help's pages (`BreadcrumbList`, plus `FAQPage` on
+  `/help/faq` and `TechArticle` on each article). It is a data block, which no browser runs, so the
+  security policy needs no hash for it, and SvelteKit adds none.
+- **Headings:** on the website, the logo and the name sit in a link (`<a>`) in the top bar, and
+  each page's own title is its `<h1>`: the home page's banner ("Online Gamepad & Controller
+  Tester") while no controller is connected, the dedicated tool pages' headings ("Stick Drift &
+  Circularity Test" and "Controller Polling Rate Test"), and Help's titles (Help, Frequently asked
+  questions, or the article's title), with sections as `<h2>` and subheadings as `<h3>`. In the
+  desktop app, the logo and the name stay the `<h1>` in the title bar and the empty state's
+  headline is an `<h2>`.
 - **Tested** by `tests/head.test.ts`, which reads each prerendered page's head as it is served, in
   each language: its title, description, canonical link and preview tags, its alternates and its
   `noindex`, each image's type and size, the structured data, and that the sitemap lists every
@@ -3185,20 +3188,31 @@ only keeps the door open.
 
 ## The screen
 
-The tester is one screen, laid out like an app's window rather than a long page, and the website
-and the Windows app show the same one, since the app packs the website's build. Its design was
-worked out in a clickable prototype, reviewed in light and dark, at desktop, tablet and phone
-widths, and with each source; this section is what it settled.
+On the website, every tester route (`/`, `/polling-rate-test`, `/stick-drift-test`) shares one
+scrollable website shell — sticky adaptive top bar, above-the-fold workbench, below-the-fold
+technical reference and FAQ sections, and a minimal 1-line website footer (`© 2026 PadBench` with
+Help, About, Privacy and Feedback, plus the language picker on mobile). Connecting a controller
+replaces only the above-the-fold workbench with the live tester and optional docked details panel
+(sized to one viewport below the sticky header so the stage scales cleanly), keeping the header,
+guide/FAQ content and footer intact; Focus mode hides the below-the-fold content and locks the
+viewport. Inside the Windows app (`:root[data-app]`), website-only chrome, below-the-fold
+reference sections and the website footer are hidden before first paint so the window stays a
+locked `100dvh` app screen with its 30-pixel status bar.
 
 ### Layout
 
-- **No page scroll.** The screen is a grid: the top bar, the stage (its heading, with the chosen
-  pad's name and its tools, the drawing and the cards beside it and under it), the details panel
-  beside the stage, and the status bar. Only the details panel, dialogs and the stage scroll, inside
-  themselves: the stage when the cards, with any panel open under the drawing, need more room than
-  the window leaves even with the drawing at its least and the cards scaled down as far as they go,
-  as WebHID's four cards can one under another beside the docked details panel in a small window
-  (see The cards).
+- **Website shell on web, locked app window in the desktop app (or Focus mode).** Inside the
+  desktop app, or in Focus mode on the website, the screen locks to the viewport with no page
+  scroll: a grid of the top bar, the stage (its heading, with the chosen pad's name and its tools,
+  the drawing and the cards beside it and under it), the details panel beside the stage, and (in
+  the app) the compact status bar. On the website outside Focus mode, disconnecting shows a clean
+  `<h1>` banner ("Online Gamepad & Controller Tester") over a 12-column standby hardware workbench
+  (auto-cycling real Xbox Series X|S, PS5 DualSense and Switch Pro Controller previews with
+  click-to-highlight buttons on the left and four standby diagnostic cards on the right), and
+  connecting swaps that top workbench to the live tester while keeping the below-the-fold guide,
+  FAQs and 1-line website footer scrollable beneath. The dedicated `/polling-rate-test` and
+  `/stick-drift-test` pages share the same layout so connected controllers persist across
+  navigation.
   A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's reflow rule
   requires; in the app the top bar, its title bar, stays at the window's top as the page scrolls,
   so the window's buttons are always at hand. Nothing bounces past the page's edges, in a browser
@@ -3305,12 +3319,21 @@ widths, and with each source; this section is what it settled.
 
 ### Top bar
 
+- **Adaptive website header, or app title bar.** On the website before any controller connects, the
+  sticky top bar shows the logo and name, top-level navigation (`Tester`, `Polling rate`,
+  `Stick drift`, `Help` on desktop, collapsing to a single-row active-page dropdown beside the logo
+  on mobile), `+ Add a controller` where the browser has WebHID, a single-icon hover/focus theme
+  picker, and (on desktop) the language picker. Once a controller connects, the tool and Help/About/
+  Privacy/Feedback links move into the right-side `Help` menu beside the details panel's button and
+  Focus toggle, leaving the left side beside the logo free for the controller tabs and
+  `+ Add a controller`. Inside the desktop app, the website navigation and display controls stay
+  hidden and the bar is the window's title bar.
 - **The logo and the name** (see Logo and name), a little smaller on a phone and in a window
-  narrower than 45em, set apart by a short divider from what follows of the pads' own, the tabs,
-  keyboard mode's toggle or "+", since those are the pads' and the name is padbench's. With none of
-  them, as with a lone pad on a phone, there is nothing to set apart, and no divider. On a phone
-  and in that window, while the tabs show, the logo stands alone beside them, the name kept for
-  screen readers, which leaves the tabs room for their brands.
+  narrower than 45em, set apart by a short divider from what follows — the website navigation links
+  when disconnected, or the tabs, keyboard mode's toggle or "+" when connected. With none of them,
+  as with a lone pad on a phone, there is nothing to set apart, and no divider. On a phone and in
+  that window, while the tabs show, the logo stands alone beside them, the name kept for screen
+  readers, which leaves the tabs room for their brands.
 - **A tab for each controller,** only while more than one is connected: a lone one is named at the
   stage's head (see The stage), and has nothing to be told from. Each shows its number and its
   brand, the model's once recognising it names one (see Model matching) or, for ids that are its
@@ -4281,8 +4304,9 @@ menu holding the same tabs, before Settings (see Layout):
 
 ### Status bar
 
-The bar is set in JetBrains Mono, on the shade the top bar has too, a step off the ground, as an
-editor's status bar is.
+Shown inside the Windows app (`:root[data-app]`) and hidden on the website, where the top bar holds
+navigation, mode, language, Help, About, Privacy and Feedback. The bar is set in JetBrains Mono, on
+the shade the top bar has too, a step off the ground, as an editor's status bar is.
 
 - **On the left,** "Private by default", in the accent, a link as the others are, which opens
   Privacy, then chips that show only when they have something to say: the input source when it

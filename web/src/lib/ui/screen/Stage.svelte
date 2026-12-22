@@ -52,7 +52,7 @@
   says what its setup waits for while it has sent nothing (PadSetup.svelte).
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { getControllers, type Controller } from '$lib/input/controllers.svelte';
   import { getGamepad } from '$lib/input/gamepad';
@@ -61,7 +61,6 @@
   import type { TriggerId } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { CONTROLLERS_HEADING } from '../headings';
-  import { laterParts, loadLater } from '../later.svelte';
   import { nameOf } from '../names';
   import { stageMeters } from '../stage-meters';
   import { isPad, marginOf, viewBoxOf } from '../pad/layouts';
@@ -77,8 +76,15 @@
   import { nintendoStage } from './nintendo';
   import { motorsShow, panelsShow, playstationStage } from './playstation';
   import { getScreen } from './screen-state.svelte';
+  import { inApp } from './window';
   import type { Motor, TriggerMotor } from '../vibrate';
   import { xboxMotorsShow, xboxStage } from './xbox';
+  import { laterParts, loadLater } from '../later.svelte';
+
+  let app = $state(false);
+  onMount(() => {
+    app = inApp();
+  });
 
   const controllers = getControllers();
   const screen = getScreen();
@@ -534,7 +540,7 @@
               class:demo={landing}
               class:paused
               aria-hidden="true"
-              data-empty-pad
+              data-empty-pad={landing && !app ? undefined : ''}
               bind:this={demoPad}
               onanimationend={played}
             >
@@ -605,6 +611,27 @@
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: 'draw';
       grid-template-rows: minmax(0, 1fr);
+    }
+
+    /* On the website's disconnected landing, Landing.svelte holds the full 12-column workbench
+       bento (including the 4 standby diagnostic cards), so the separate demo-cards row is hidden
+       on web and kept only in the desktop app. */
+    :global(:root:not([data-app])) .stage.landing {
+      grid-template-rows: auto;
+      grid-template-areas: 'draw';
+      padding-block: 14px 20px;
+      padding-inline: 0;
+      container-type: inline-size;
+      overflow: visible;
+    }
+
+    :global(:root:not([data-app])) .stage.landing > .cards {
+      display: none;
+    }
+
+    :global(:root:not([data-app])) .stage.landing .empty.landing {
+      grid-template-rows: auto;
+      min-block-size: auto;
     }
 
     /* The drawing's cell is a size container, so the drawing takes the largest box of its shape
@@ -1027,7 +1054,11 @@
     }
 
     @media (min-height: 28em) {
-      :global(:where(:root:not([data-phone]))) .stage {
+      /* Size containment is for the locked 100dvh viewport (live tester or desktop app). On the
+         scrollable website landing, `.stage.landing` sits in an `auto`-height grid row and must
+         keep `container-type: inline-size` so its height grows to fit the workbench bento. */
+      :global(:where(:root:not([data-phone]))) .stage:not(.landing),
+      :global(:root[data-app]) .stage.landing {
         container-type: size;
       }
 
@@ -1061,11 +1092,9 @@
         min-block-size: 0;
       }
 
-      /* The landing keeps its least height, which holds its words and what to do over a smaller
-         pad, with the cards under it, so where the stage is shorter than both, as a short or a
-         narrow window leaves it, it scrolls to the cards rather than have them run over what to
-         do. */
-      :global(:where(:root:not([data-phone]))) .stage.landing {
+      /* In the desktop app, the landing keeps its least height inside the locked 100dvh window
+         with the demo cards under it, scrolling inside the stage on short windows. */
+      :global(:root[data-app]) .stage.landing {
         grid-template-rows: auto 1fr auto;
         overflow-y: auto;
         overscroll-behavior: contain;

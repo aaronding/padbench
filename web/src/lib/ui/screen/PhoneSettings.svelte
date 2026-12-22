@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
+  import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import { getControllers } from '$lib/input/controllers.svelte';
@@ -42,6 +43,14 @@
     ['about', m.about],
     ['privacy', m.privacy_title]
   ] as const;
+
+  const PAGES = [
+    ['/', m.nav_tester],
+    ['/polling-rate-test', m.nav_polling],
+    ['/stick-drift-test', m.nav_drift],
+    ['/playstation-controller-tester', m.nav_playstation],
+    ['/nintendo-controller-tester', m.nav_nintendo]
+  ] as const;
 </script>
 
 <div class="phone-settings" class:touch={touch.current}>
@@ -70,6 +79,17 @@
         >
       </li>
     {/if}
+    {#each PAGES as [path, text] (path)}
+      <li class="web-only">
+        <button
+          type="button"
+          onclick={() => {
+            done();
+            void goto(resolve(localizeHref(path) as Pathname));
+          }}>{text()}</button
+        >
+      </li>
+    {/each}
     <li>
       <button
         type="button"
@@ -189,6 +209,10 @@
     .touch .links button {
       min-block-size: 48px;
       font-size: 16px;
+    }
+
+    :global(:root[data-app]) .web-only {
+      display: none;
     }
   }
 </style>

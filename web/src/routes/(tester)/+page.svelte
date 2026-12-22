@@ -3,13 +3,14 @@
   import { baseLocale, getLocale, localizeHref } from '$lib/paraglide/runtime';
   import JsonLd from '$lib/ui/JsonLd.svelte';
   import PageHead from '$lib/ui/PageHead.svelte';
+  import { faqSchema } from '$lib/ui/landing/faq-data';
+  import { HOME_FAQS } from '$lib/ui/landing/home-faqs';
 
   const locale = getLocale();
   const image = `https://padbench.com/link-preview${locale === baseLocale ? '' : `-${locale}`}.png`;
 
-  // What padbench is, as structured data for search engines (docs/plan.md, Search engines and link
-  // previews): the site, by its name, and the tester, a free web app, at its address in the page's
-  // language.
+  // What PadBench is, as structured data for search engines (docs/plan.md, Search engines and link
+  // previews): the site, the free browser utility with its key features, and the visible FAQs.
   const data = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -23,8 +24,19 @@
         image,
         applicationCategory: 'UtilitiesApplication',
         operatingSystem: 'Any',
+        browserRequirements:
+          'Requires a modern browser with Gamepad API support; WebHID in Chrome or Edge.',
+        featureList: [
+          m.seo_f1_title(),
+          m.seo_f2_title(),
+          m.seo_f3_title(),
+          m.seo_f4_title(),
+          m.seo_f5_title(),
+          m.seo_f6_title()
+        ],
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
-      }
+      },
+      faqSchema(HOME_FAQS)
     ]
   };
 </script>
