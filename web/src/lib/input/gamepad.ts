@@ -802,6 +802,11 @@ export class GamepadSource implements InputSource {
     void Promise.resolve(stopped).catch(() => {});
   }
 
+  /** The browser's `navigator.getGamepads()` slot for a connected pad, while it is connected. */
+  indexOf(id: DeviceId): number | undefined {
+    return this.#padOf(id)?.index;
+  }
+
   #padOf(id: DeviceId): Pad | undefined {
     for (const pad of this.#pads.values()) if (pad.id === id) return pad;
     return undefined;

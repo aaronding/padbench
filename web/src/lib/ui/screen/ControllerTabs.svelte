@@ -19,6 +19,8 @@
   import Menu from './Menu.svelte';
   import { getScreen } from './screen-state.svelte';
 
+  let { showAll = true }: { showAll?: boolean } = $props();
+
   const controllers = getControllers();
   const screen = getScreen();
 
@@ -82,7 +84,7 @@
   });
   /** Whether any of a controller's controls is held, which lights its lamp. */
   const held = (c: Controller) => c.pressed.some(Boolean) || c.triggers.some(Boolean);
-  const selected = (c: Controller) => !screen.all && screen.chosen === c.info.id;
+  const selected = (c: Controller) => (!showAll || !screen.all) && screen.chosen === c.info.id;
 
   function pick(c: Controller, done: () => void): void {
     screen.choose(c.info.id);
@@ -152,17 +154,19 @@
           {/snippet}
         </Menu>
       {/if}
-      <!-- Every controller at once: four squares, with the count in its name and tooltip. -->
-      <button
-        type="button"
-        class="tab all"
-        aria-pressed={screen.all}
-        aria-label={m.tabs_all({ count: String(devices.length) })}
-        title={m.tabs_all({ count: String(devices.length) })}
-        onclick={() => screen.showAll()}
-      >
-        <Icon name="overview" />
-      </button>
+      {#if showAll}
+        <!-- Every controller at once: four squares, with the count in its name and tooltip. -->
+        <button
+          type="button"
+          class="tab all"
+          aria-pressed={screen.all}
+          aria-label={m.tabs_all({ count: String(devices.length) })}
+          title={m.tabs_all({ count: String(devices.length) })}
+          onclick={() => screen.showAll()}
+        >
+          <Icon name="overview" />
+        </button>
+      {/if}
     </nav>
     <!-- The tabs at each level, laid out unseen to measure what each needs. -->
     <div class="measure" aria-hidden="true" inert>
@@ -174,7 +178,9 @@
           {#if rest.length > 0}
             <span class="tab more"><span>+{rest.length}</span>{@render lamp(false)}</span>
           {/if}
-          <span class="tab all"><Icon name="overview" /></span>
+          {#if showAll}
+            <span class="tab all"><Icon name="overview" /></span>
+          {/if}
         </div>
       {/each}
     </div>

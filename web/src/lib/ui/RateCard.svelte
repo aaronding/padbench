@@ -21,14 +21,17 @@
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { resolve } from '$app/paths';
+  import type { Pathname } from '$app/types';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
   import { EXPLAINED, rateExplained } from '$lib/help/explain';
   import type { IntervalSummary } from '$lib/model/intervals';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime';
+  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import Explain from './Explain.svelte';
+  import Icon from './Icon.svelte';
 
   let { controller }: { controller: Controller } = $props();
 
@@ -96,6 +99,10 @@
     <h3 id="{id}-title">{m.tile_rate()}</h3>
     <!-- What the rate is, and what this source counts of it, by its value. -->
     <Explain explanation={rateExplained(kind, 'card')} />
+    <a class="full-test" href={resolve(localizeHref('/polling-rate-test') as Pathname)}>
+      <Icon name="gauge" />
+      <span>{m.tile_rate_more()}</span>
+    </a>
   </div>
   <div class="body">
     <div class="now">
@@ -214,6 +221,49 @@
       align-items: center;
       gap: 2px;
       min-block-size: 24px;
+    }
+
+    .full-test {
+      margin-inline-start: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      block-size: 22px;
+      padding-inline: 8px;
+      border: 1px solid color-mix(in oklab, var(--accent) 58%, var(--extra));
+      border-radius: 2px;
+      background: linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--accent) 16%, var(--surface)),
+        color-mix(in oklab, var(--extra) 18%, var(--surface))
+      );
+      color: var(--accent-text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      transition:
+        background 140ms ease,
+        border-color 140ms ease,
+        color 140ms ease,
+        box-shadow 140ms ease;
+    }
+
+    .full-test :global(.icon) {
+      inline-size: 12px;
+      block-size: 12px;
+    }
+
+    .full-test:hover {
+      border-color: var(--accent);
+      background: linear-gradient(135deg, var(--fill-start), var(--fill-end));
+      color: var(--on-accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    :global(:where(:root[data-app])) .full-test {
+      display: none;
     }
 
     h3 {

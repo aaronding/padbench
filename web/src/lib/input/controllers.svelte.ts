@@ -241,6 +241,9 @@ export class Controller {
   /** The time between reports, from a source that passes on every report's time: WebHID, and
    * the engine while it sends the full stream. Not reactive; the Polling rate card reads it. */
   readonly intervals = new ReportIntervals();
+  /** While /polling-rate-test watches this pad, receives every report timestamp (and HID report id
+   * + raw payload where WebHID gives them). Not reactive. */
+  onReport: ((t: Micros, reportId?: number, data?: DataView) => void) | undefined;
   /** The last few seconds of the motion sensors, in their units, for the Motion card's traces.
    * Not reactive; the traces read it on their own frame. */
   readonly motionHistory = new MotionHistory();
@@ -1061,9 +1064,15 @@ export class Controllers implements InputSink {
     const { source, stream, capabilities } = controller.info;
     if (capabilities.reportRate !== 'reports') return;
     if (source === 'webhid') {
-      for (const report of batch.reports ?? []) controller.intervals.add(report.t);
+      for (const report of batch.reports ?? []) {
+        controller.intervals.add(report.t);
+        controller.onReport?.(report.t, report.id, report.data);
+      }
     } else if (source === 'engine' && stream === 'full') {
-      for (const row of batch.axes) controller.intervals.add(row[0]);
+      for (const row of batch.axes) {
+        controller.intervals.add(row[0]);
+        controller.onReport?.(row[0]);
+      }
     }
   }
 
