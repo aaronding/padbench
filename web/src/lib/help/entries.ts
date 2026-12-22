@@ -6,3 +6,4 @@
 // lead into Help through their "?"s' Read more instead (explain.ts).
 export const NOT_DETECTED = '/help/not-detected';
 export const WHERE_TOOLS_WORK = '/help/compatibility#features';
+export const POLLING_TIMING = '/help/polling-rate#timing';

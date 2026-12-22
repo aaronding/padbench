@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { m } from '$lib/paraglide/messages.js';
 import { FIRST, QUESTIONS } from './faq';
-import { NOT_DETECTED, WHERE_TOOLS_WORK } from './entries';
+import { NOT_DETECTED, POLLING_TIMING, WHERE_TOOLS_WORK } from './entries';
 import {
   ARTICLES,
   SECTIONS,
@@ -99,7 +99,7 @@ describe("Help's tree", () => {
   });
 
   it('has the parts the tester points to', () => {
-    for (const address of [NOT_DETECTED, WHERE_TOOLS_WORK]) {
+    for (const address of [NOT_DETECTED, WHERE_TOOLS_WORK, POLLING_TIMING]) {
       const [, help, topic] = address.split('/');
       const [article, anchor] = topic.split('#') as [ArticleId, string | undefined];
       expect(help, address).toBe('help');
