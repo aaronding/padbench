@@ -8,7 +8,6 @@
 @import '@fontsource-variable/space-grotesk/wght.css';
 @import './reset.css';
 @import './tokens.css';
-@import './skin-contrast.css';
 @import './base.css';
 @import './components.css';
 @import './utilities.css';

@@ -23,7 +23,6 @@ import { labelSetOf, type Labelling } from '$lib/model/labels';
 import { ModelList, NONE, type ModelsFile, type Recognition } from '$lib/model/models';
 import { LAYOUTS, type Layout } from '$lib/ui/pad/layouts';
 import { DRAWINGS, skinOf, type Skin } from '$lib/ui/pad/skins';
-import type { Vibrating } from '$lib/ui/vibrate';
 
 /** Where the chosen layouts and label sets are kept, in this browser or web view. */
 export const DRAWN_KEY = 'padbench.layouts';
@@ -183,24 +182,9 @@ export class Screen {
   focusMode = $state(false);
   /** Remembers whether Raw was open before entering Focus mode so exiting restores it. */
   #panelBeforeFocus: boolean | undefined;
-  /** Whether the PlayStation stage shows its light card and its trigger test's, among the cards,
-   * as Light and Triggers in the pad tools set them: for the visit, from one pad on that stage to
-   * the next. They show only where the Gamepad API does not read the pad (see playstation.ts,
-   * panelsShow). */
-  lightOpen = $state(false);
-  triggersOpen = $state(false);
-  /** Whether the PlayStation, Nintendo and Xbox stages show the motor test's card, as Vibrate in
-   * the pad tools sets it there, as Triggers sets the trigger test's (see nintendo.ts). */
+  /** On a locked landscape phone, whether the compact Vibrate button overlays the motor test card
+   * over Sticks and Buttons. */
   motorsOpen = $state(false);
-  /** The controller the latest rumble did not take on, from Vibrate or the Bluetooth Sony
-   * warning, whose pad tools say so. */
-  vibrateFailed: DeviceId | undefined = $state();
-  /** Rumbles done, from Vibrate or the warning, so whether a pad can rumble, and whether it must
-   * be warned about first, is asked again after each. */
-  rumbles = $state(0);
-  /** The vibration test playing, and its step, which the words beside Vibrate and the drawing's
-   * motors show (see vibrate.ts). */
-  vibrating: Vibrating | undefined = $state.raw();
   /** The control a tile in the Buttons card was chosen for, by its controller's id and its own,
    * which the drawing rings for LOCATED_MS (see locate). */
   located: { id: DeviceId; control: string } | undefined = $state.raw();

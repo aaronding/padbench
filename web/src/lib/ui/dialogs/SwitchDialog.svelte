@@ -14,14 +14,10 @@
 <script lang="ts">
   import type { DeviceId } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
-  import { getEngine } from '$lib/input/engine';
-  import { getGamepad } from '$lib/input/gamepad';
-  import { getWebHid } from '$lib/input/webhid';
   import { m } from '$lib/paraglide/messages.js';
   import { nameOf } from '../names';
   import { getPadWrites } from '../pad-writes.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
-  import { rumbleSupport, vibrationTest } from '../vibrate';
   import Dialog from './Dialog.svelte';
 
   let {
@@ -32,22 +28,20 @@
 
   const controllers = getControllers();
   const screen = getScreen();
-  const rumblers = { gamepad: getGamepad(), webhid: getWebHid(), engine: getEngine() };
   const writes = getPadWrites();
 
-  /** The light or effect a panel holds for the pad, where it was a panel that asked. */
+  /** The write or switch held for this dialog to confirm. */
   const held = $derived(writes.pending?.device === device ? writes.pending : undefined);
 
   /** The pad it warns about, while the warning still applies to it. */
   const pad = $derived.by(() => {
-    void screen.rumbles;
     const found = controllers.devices.find((c) => c.info.id === device);
-    const support = !found
-      ? 'none'
-      : held
-        ? writes.support(found.info, held.what)
-        : rumbleSupport(found.info, rumblers);
-    return found && support === 'after_switch' && screen.chosen === device ? found : undefined;
+    return found &&
+      held &&
+      writes.support(found.info, held.what) === 'after_switch' &&
+      screen.chosen === device
+      ? found
+      : undefined;
   });
 
   /** What it says of the pad, kept while it closes, as the pad switches and it no longer applies:
@@ -95,16 +89,6 @@
     if (open && !answered && !pad) onclose();
   });
 
-  /** Plays the vibration test, as Vibrate does where no write is held, its first step switching
-   * the pad. */
-  function vibrate(close: () => void): void {
-    if (!pad) return;
-    answered = true;
-    const { info } = pad;
-    close();
-    void vibrationTest(info, rumblers, screen, controllers);
-  }
-
   /** Carries out the light, the effect, the motor test's tone or rumble, or the switch held for
    * the warning. */
   function go(close: () => void): void {
@@ -142,7 +126,7 @@
     {#if shown.browser}{m.switch_note_browser()}{/if}
   </p>
   {#snippet foot(close)}
-    <button type="button" class="primary" onclick={() => (held ? go(close) : vibrate(close))}>
+    <button type="button" class="primary" onclick={() => go(close)}>
       {action[shown.what]()}
     </button>
     <button type="button" onclick={() => cancel(close)}>{m.switch_cancel()}</button>
