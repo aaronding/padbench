@@ -249,7 +249,7 @@ test("the top bar's divider stands only before the controllers' own, and tabs ta
   await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(1, id), XBOX);
   await expect(tabs(page)).toHaveCount(3);
   await expect(name).toBeHidden();
-  await expect(bar.getByRole('heading', { level: 1 })).toHaveText('PadBench');
+  await expect(bar.locator('.brand')).toHaveText('PadBench');
   await expect(divider).toBeVisible();
 
   // On a computer the name stays beside the tabs.
@@ -1959,85 +1959,39 @@ test('with no controller, the website says what padbench is, over an empty pad p
   await page.goto('/');
   const empty = page.locator('[data-empty-pad]');
   await expect(empty).toBeVisible();
-  // What padbench is over the empty pad, and how to bring a pad onto the screen under it.
+  // Clean H1 banner over the 12-column interactive standby workbench bento.
   const landing = page.locator('#stage [data-landing]');
-  const title = landing.getByRole('heading', { name: 'Test everything in your browser' });
+  const title = landing.getByRole('heading', {
+    level: 1,
+    name: 'Online Gamepad & Controller Tester'
+  });
   await expect(title).toBeVisible();
-  await expect(landing).toContainText('For PlayStation, Xbox and Nintendo controllers.');
-  const prompt = landing.getByText('Connect a controller, then press any button');
-  await expect(prompt).toBeVisible();
+  await expect(landing).toContainText('Waiting for controller');
   const pad = (await empty.boundingBox())!;
   expect(pad.width).toBeGreaterThan(200);
   expect((await title.boundingBox())!.y).toBeLessThan(pad.y);
-  expect((await prompt.boundingBox())!.y).toBeGreaterThan(pad.y + pad.height);
-  // An outline only, with no labels: no trigger's fill shows where the shoulders overlap it.
-  const rises = empty.locator('.rise');
-  expect(await rises.count()).toBeGreaterThan(0);
-  for (const rise of await rises.all()) await expect(rise).toBeHidden();
-  for (const label of await empty.locator('.label').all()) await expect(label).toBeHidden();
-  // It plays a demo, marked as one, which its button pauses and plays again, the lamp before the
-  // line under it blinking while the demo plays and lit while it is paused.
-  const pause = landing.getByRole('button', { name: 'Pause the demo' });
-  await expect(pause).toBeVisible();
-  await expect(landing.getByText('Demo', { exact: true })).toBeVisible();
-  const playing = () =>
-    empty.locator('[data-control="south"] .cap').evaluate((el) => el.getAnimations()[0]?.playState);
-  const blinking = () => landing.locator('.lamp').evaluate((el) => el.getAnimations().length > 0);
-  await expect.poll(playing).toBe('running');
-  await expect.poll(blinking).toBe(true);
-  await pause.click();
-  await expect.poll(playing).toBe('paused');
-  await expect.poll(blinking).toBe(false);
-  await landing.getByRole('button', { name: 'Play the demo' }).click();
-  await expect.poll(playing).toBe('running');
-  await expect.poll(blinking).toBe(true);
-  // Three rounds of it, after which it rests, the lamp lit and the cards on what it showed them,
-  // the tiles it pressed marked and the histogram's bars up, and its button plays the rounds over,
-  // as often as it is pressed.
-  const rounds = () =>
-    empty
-      .locator('[data-control="south"] .cap')
-      .evaluate((el) => el.getAnimations()[0]?.effect?.getComputedTiming().iterations);
-  expect(await rounds()).toBe(3);
-  const tile = page.locator('[data-tiles-waiting] .presses i').first();
-  const bar = page.locator('[data-tiles-waiting] .bars i').first();
-  for (let replay = 0; replay < 2; replay++) {
-    await page.evaluate(() => {
-      for (const part of document.getAnimations()) {
-        if (part.effect?.getComputedTiming().endTime !== Infinity) part.finish();
-      }
-    });
-    await expect.poll(playing).toBe('finished');
-    await expect.poll(blinking).toBe(false);
-    await expect
-      .poll(() => tile.evaluate((el) => getComputedStyle(el).borderTopStyle))
-      .toBe('solid');
-    await expect.poll(() => bar.evaluate((el) => getComputedStyle(el).scale)).toBe('1');
-    await landing.getByRole('button', { name: 'Play the demo' }).click();
-    await expect.poll(playing).toBe('running');
-    await expect.poll(blinking).toBe(true);
-    await expect(pause).toBeVisible();
-  }
-  // The tiles wait under it, each saying what it will show, with what else is tested under them.
-  const waiting = page.locator('[data-tiles-waiting] .tile');
-  await expect(waiting).toHaveCount(4);
-  await expect(waiting.first()).toContainText('Every press, and any that counts twice.');
-  await expect(waiting.first()).not.toContainText('—');
-  await expect(page.getByRole('list', { name: 'Also tested' }).getByRole('listitem')).toHaveText([
-    'Vibration',
-    'Lights',
-    'PS5 adaptive triggers'
-  ]);
+  // Preview switcher lets visitors inspect Xbox, PS5, Switch and Leverless drawings.
+  const switcher = landing.getByRole('group', { name: 'Preview layout' });
+  await switcher.getByRole('button', { name: 'PS5' }).click();
+  await expect(switcher.getByRole('button', { name: 'PS5' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await switcher.getByRole('button', { name: 'Leverless' }).click();
+  await expect(empty.locator('.pad-frame')).toBeVisible();
+  await switcher.getByRole('button', { name: 'Xbox' }).click();
+  // The four standby diagnostic cards sit beside the controller workbench.
+  await expect(landing.locator('.wb-side .inst')).toHaveCount(4);
   await expect(heading(page)).toHaveCount(0);
   // With no pad there are no details, so neither the panel nor its button shows.
   await expect(page.locator('#details')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Details panel' })).toHaveCount(0);
-  // It goes as a pad comes, named at the stage's head, and the cards fill in: Buttons and Sticks,
-  // since the Gamepad API counts no rate and reads no motion; the details show beside them.
+  // It goes as a pad comes, named at the stage's head, site links move to the right Help menu,
+  // and the cards fill in: Buttons and Sticks; the details show beside them.
   await connect(page, [DUALSENSE]);
   await expect(empty).toHaveCount(0);
   await expect(landing).toHaveCount(0);
-  await expect(page.locator('[data-tiles-waiting]')).toHaveCount(0);
+  await expect(page.locator('header.top [data-help-menu]')).toBeVisible();
   await expect(heading(page)).toBeVisible();
   await expect(page.locator('#stage [data-tile]')).toHaveCount(2);
   await expect(page.locator('#details')).toBeVisible();
@@ -2050,29 +2004,26 @@ test("in a short window or a narrow one, the landing's cards never cover what to
   page
 }) => {
   await fakeGamepads(page);
-  const prompt = page
-    .locator('#stage [data-landing]')
-    .getByText('Connect a controller, then press any button');
-  const cards = page.locator('[data-tiles-waiting]');
+  const main = page.locator('#stage [data-landing] .wb-main');
+  const side = page.locator('#stage [data-landing] .wb-side');
   for (const [width, height] of [
     [1280, 500],
     [400, 700]
   ]) {
     await page.setViewportSize({ width, height });
     await page.goto('/');
-    await expect(prompt).toBeVisible();
-    const [line, under] = await Promise.all([prompt.boundingBox(), cards.boundingBox()]);
-    expect(line!.y + line!.height).toBeLessThanOrEqual(under!.y);
-    // The stage scrolls to them, never the page.
-    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
-    await cards.scrollIntoViewIfNeeded();
-    await expect(cards).toBeInViewport();
+    await expect(main).toBeVisible();
+    await expect(side).toBeVisible();
+    const [mBox, sBox] = await Promise.all([main.boundingBox(), side.boundingBox()]);
+    if (width < 1024) {
+      expect(mBox!.y + mBox!.height).toBeLessThanOrEqual(sBox!.y + 1);
+    } else {
+      expect(mBox!.x + mBox!.width).toBeLessThanOrEqual(sBox!.x + 1);
+    }
+    // No horizontal overflow at either size.
+    const overflowX = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflowX).toBe(0);
   }
-  // In the narrow one, two to a row.
-  const tiles = cards.locator('.tile');
-  const [first, second, third] = await Promise.all(
-    [0, 1, 2].map(async (i) => (await tiles.nth(i).boundingBox())!)
-  );
-  expect(second.y).toBe(first.y);
-  expect(third.y).toBeGreaterThanOrEqual(first.y + first.height);
 });

@@ -29,7 +29,7 @@ test.describe('in a browser that lists Simplified Chinese first', () => {
     await expect(language(page)).toHaveAttribute('lang', 'zh-Hans');
     await page.goto('/');
     await expect(page).toHaveURL(/\/zh-Hans$/);
-    await expect(page.locator('#landing-title')).toHaveText('在浏览器中 全面测试你的手柄');
+    await expect(page.locator('#landing-title')).toHaveText('在线游戏手柄测试');
   });
 
   test('English, saved by the picker, stays English', async ({ page }) => {
@@ -37,7 +37,7 @@ test.describe('in a browser that lists Simplified Chinese first', () => {
     await page.goto('/');
     await expect(language(page)).toHaveAttribute('lang', 'en');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('#landing-title')).toHaveText('Test everything in your browser');
+    await expect(page.locator('#landing-title')).toHaveText('Online Gamepad & Controller Tester');
   });
 
   test('the picker saves the language it goes to, which then wins', async ({ page }) => {
@@ -74,7 +74,9 @@ test.describe('in a browser that lists Japanese first', () => {
     await expect(language(page)).toHaveAttribute('lang', 'ja');
     await page.goto('/');
     await expect(page).toHaveURL(/\/ja$/);
-    await expect(page.locator('#landing-title')).toHaveText('ブラウザーだけで すべてをテスト');
+    await expect(page.locator('#landing-title')).toHaveText(
+      'オンライン ゲームパッド・コントローラーテスター'
+    );
   });
 
   test('the status bar says AI translated it, and the mark opens Feedback', async ({ page }) => {
@@ -162,7 +164,7 @@ for (const [address, does, browser] of [
       };
     });
     await page.goto(address);
-    const headline = page.locator('#landing-title');
+    const headline = page.locator('#app-landing-title');
     await expect(headline).toBeVisible();
     // The words drawn, where toHaveText would read the hidden half too.
     expect((await headline.innerText()).trim()).toBe(does);

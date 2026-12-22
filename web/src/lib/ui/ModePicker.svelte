@@ -2,9 +2,10 @@
   The mode: Auto, which follows the system, Light or Dark, saved for the next visit, and followed
   at once by padbench's other pages open beside this one, such as the app's other window
   (docs/plan.md, Mode and skins). In the bottom bar it is `compact`, three small icons named for
-  what they choose, as slim segments, the one chosen filled; in a top bar, `bar`, three of the top
-  bar's icon buttons, the one chosen pressed; otherwise, as in the phone's menu, three labelled
-  segments.
+  what they choose, as slim segments, the one chosen filled; in a top bar, `bar` shows three icon
+  buttons, or `menu` shows one toggle button defaulting to the current system appearance (Light or
+  Dark) and toggling directly to the other while saving the choice; otherwise, as in the phone's
+  menu, three labelled segments.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -12,7 +13,11 @@
   import { m } from '$lib/paraglide/messages.js';
   import Icon from './Icon.svelte';
 
-  let { compact = false, bar = false }: { compact?: boolean; bar?: boolean } = $props();
+  let {
+    compact = false,
+    bar = false,
+    menu = false
+  }: { compact?: boolean; bar?: boolean; menu?: boolean } = $props();
 
   const icons = { auto: 'auto', light: 'sun', dark: 'moon' } as const;
 
@@ -25,9 +30,24 @@
   // Prerendered pages cannot know the saved choice, so it is read once the page runs; the page
   // itself is already in the right mode, from static/mode.js.
   let mode = $state<Mode>('auto');
+  let systemDark = $state(false);
+
   onMount(() => {
     mode = savedMode();
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    systemDark = media.matches;
+    const onSystem = (event: MediaQueryListEvent) => {
+      systemDark = event.matches;
+    };
+    media.addEventListener('change', onSystem);
+    return () => media.removeEventListener('change', onSystem);
   });
+
+  /** The effective appearance currently shown ('light' or 'dark'), following the system on Auto. */
+  const effective: 'light' | 'dark' = $derived(
+    mode === 'auto' ? (systemDark ? 'dark' : 'light') : mode
+  );
+  const opposite: 'light' | 'dark' = $derived(effective === 'dark' ? 'light' : 'dark');
 
   function choose(next: Mode) {
     mode = next;
@@ -42,39 +62,61 @@
 
 <svelte:window onstorage={follow} />
 
-<div class:segments={!bar} class:compact class:bar role="group" aria-label={m.mode_label()}>
-  {#each MODES as each (each)}
-    {#if bar}
-      <button
-        type="button"
-        class="icon-button"
-        aria-pressed={mode === each}
-        aria-label={names[each]()}
-        title={names[each]()}
-        onclick={() => choose(each)}
-      >
-        <Icon name={icons[each]} />
-      </button>
-    {:else if compact}
-      <button
-        type="button"
-        aria-pressed={mode === each}
-        aria-label={names[each]()}
-        title={names[each]()}
-        onclick={() => choose(each)}
-      >
-        <Icon name={icons[each]} />
-      </button>
-    {:else}
-      <button type="button" aria-pressed={mode === each} onclick={() => choose(each)}>
-        <span class="bold-width" data-text={names[each]()}>{names[each]()}</span>
-      </button>
-    {/if}
-  {/each}
-</div>
+{#if menu}
+  <button
+    type="button"
+    class="icon-button mode-toggle"
+    aria-label={names[opposite]()}
+    title={names[opposite]()}
+    onclick={() => choose(opposite)}
+  >
+    <Icon name={icons[effective]} />
+  </button>
+{:else}
+  <div class:segments={!bar} class:compact class:bar role="group" aria-label={m.mode_label()}>
+    {#each MODES as each (each)}
+      {#if bar}
+        <button
+          type="button"
+          class="icon-button"
+          aria-pressed={mode === each}
+          aria-label={names[each]()}
+          title={names[each]()}
+          onclick={() => choose(each)}
+        >
+          <Icon name={icons[each]} />
+        </button>
+      {:else if compact}
+        <button
+          type="button"
+          aria-pressed={mode === each}
+          aria-label={names[each]()}
+          title={names[each]()}
+          onclick={() => choose(each)}
+        >
+          <Icon name={icons[each]} />
+        </button>
+      {:else}
+        <button type="button" aria-pressed={mode === each} onclick={() => choose(each)}>
+          <span class="bold-width" data-text={names[each]()}>{names[each]()}</span>
+        </button>
+      {/if}
+    {/each}
+  </div>
+{/if}
 
 <style>
   @layer components {
+    .mode-toggle {
+      color: var(--text-muted);
+    }
+
+    .mode-toggle:hover {
+      border-color: var(--border);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+
     /* Slim segments, drawn as every row of segments is, the group cut at its outer corners
        only, a little less than a full-size row's. */
     .compact {

@@ -22,6 +22,16 @@ const PAGES: Record<string, { title: string; description: string }> = {
     description:
       'Test your controller for stick drift, button chatter and polling rate, in your browser. Xbox, PlayStation and Switch pads, arcade sticks and leverless boards.'
   },
+  '/stick-drift-test': {
+    title: 'Stick Drift & Circularity Test – Dead Zone Checker · PadBench',
+    description:
+      'Test your controller for stick drift, resting offset, recommended game dead zone, and 32-sector circularity in your browser. Works with PS5, Xbox, and Switch controllers.'
+  },
+  '/polling-rate-test': {
+    title: 'Controller Polling Rate Test – WebHID Hz & Jitter · PadBench',
+    description:
+      "Measure your controller's true polling rate (125–1000 Hz), report interval median, jitter, and dropped packet gaps over USB or Bluetooth using WebHID in Chrome or Edge."
+  },
   '/about': {
     title: 'About · PadBench',
     description: 'What PadBench is, its version and how to get in touch.'
@@ -77,8 +87,16 @@ function pagesIn(language: Translated): Record<string, { title: string; descript
   const words = WORDS[language];
   return {
     ...Object.fromEntries(
-      (['home', 'about', 'privacy'] as const).map((name) => [
-        at(language, name === 'home' ? '/' : `/${name}`),
+      (
+        [
+          ['home', '/'],
+          ['drift', '/stick-drift-test'],
+          ['polling', '/polling-rate-test'],
+          ['about', '/about'],
+          ['privacy', '/privacy']
+        ] as const
+      ).map(([name, path]) => [
+        at(language, path),
         { title: words[`${name}_page_title`], description: words[`${name}_page_description`] }
       ])
     ),
@@ -236,23 +254,40 @@ test('the home page and Help pages carry structured data, and About and Privacy 
 }) => {
   const [data, ...more] = (await head(page, '/')).data;
   expect(more).toEqual([]);
-  expect(JSON.parse(data)).toEqual({
-    '@context': 'https://schema.org',
-    '@graph': [
-      { '@type': 'WebSite', name: 'PadBench', url: `${SITE}/` },
-      {
-        '@type': 'WebApplication',
-        name: 'PadBench',
-        url: `${SITE}/`,
-        description: PAGES['/'].description,
-        inLanguage: 'en',
-        image: `${SITE}/link-preview.png`,
-        applicationCategory: 'UtilitiesApplication',
-        operatingSystem: 'Any',
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
-      }
-    ]
+  const parsed = JSON.parse(data);
+  expect(parsed['@context']).toBe('https://schema.org');
+  expect(parsed['@graph'].map((item: { '@type': string }) => item['@type'])).toEqual([
+    'WebSite',
+    'WebApplication',
+    'FAQPage'
+  ]);
+  expect(parsed['@graph'][0]).toEqual({ '@type': 'WebSite', name: 'PadBench', url: `${SITE}/` });
+  expect(parsed['@graph'][1]).toMatchObject({
+    '@type': 'WebApplication',
+    name: 'PadBench',
+    url: `${SITE}/`,
+    description: PAGES['/'].description,
+    inLanguage: 'en',
+    image: `${SITE}/link-preview.png`,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Any',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
   });
+  expect(parsed['@graph'][2].mainEntity.length).toBeGreaterThanOrEqual(6);
+  // Dedicated tool pages carry BreadcrumbList, WebApplication and FAQPage.
+  for (const path of ['/stick-drift-test', '/polling-rate-test']) {
+    const [toolData] = (await head(page, path)).data;
+    const graph = JSON.parse(toolData)['@graph'];
+    expect(
+      graph.map((item: { '@type': string }) => item['@type']),
+      path
+    ).toEqual(['BreadcrumbList', 'WebApplication', 'FAQPage']);
+    expect(graph[1], path).toMatchObject({
+      url: `${SITE}${path}`,
+      description: PAGES[path].description,
+      inLanguage: 'en'
+    });
+  }
   // In each other language, the tester at its own address, in its words.
   for (const language of TRANSLATED) {
     const [translated] = (await head(page, `/${language}`)).data;

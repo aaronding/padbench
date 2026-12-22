@@ -1,21 +1,17 @@
 <!--
-  The tester's one screen (docs/plan.md, The screen), laid out like an app's window rather than a
-  long page: the top bar, the stage, the details panel and the status bar, in a grid that fills the
-  window with no page scroll, where only the details panel and dialogs scroll inside themselves. On
-  a computer, the app included, and on a tablet, from 45em the panel is docked beside the stage, at
-  its end or, moved there, at its start, its width its own, narrower below 75em, or as its edge was
-  dragged (PanelEdge.svelte), and the top bar's button hides it; narrower, the stage keeps the
-  window's width, and the panel shows over it while the button asks. A window too short for that, as
-  at 400% zoom, gets the same parts in a page that scrolls, as WCAG's reflow rule asks, the app's
-  title bar staying at its top (TopBar.svelte). A phone's browser, an iPhone's or an Android
-  phone's, which static/mode.js marks, has two layouts of its own, with no status bar and no details
-  panel, what they hold in the menu at the top bar's end (PhoneMenu.svelte): held upright, one
-  column that scrolls as a page, so the browser can tuck its bars away; and held sideways, one
-  screen, which it fills, the drawing beside the cards, the page only as tall as the screen is once
-  the browser's bars are tucked away, so a swipe tucks them away and nothing is left to scroll.
+  The tester's screen (docs/plan.md, The screen):
+  - Inside the desktop app (`:root[data-app]`), when a controller is connected on the home tester,
+    or in Focus mode (`.focus`), a locked 100dvh app window (`TopBar`, `Stage`, docked
+    `DetailsPanel`, compact `StatusBar`) with no page scroll.
+  - On the website when disconnected on `/` or on dedicated tool routes (`/stick-drift-test`,
+    `/polling-rate-test`), a scrollable website layout: sticky adaptive `TopBar`, above-the-fold
+    workbench, below-the-fold SEO technical reference & FAQ, and multi-column Website Footer
+    (`StatusBar`).
+  - On phones (`:root[data-phone]`), preserves the portrait-scroll and landscape-fit layouts with
+    `PhoneMenu` holding details and navigation.
 -->
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { asset } from '$app/paths';
   import { getNamedControls } from '$lib/input/control-map';
   import { getRecorded } from '$lib/input/recorded.svelte';
@@ -25,23 +21,34 @@
   import { HapticAudio } from '$lib/input/haptic-audio.svelte';
   import { getKeyboard } from '$lib/input/keyboard';
   import { getWebHid } from '$lib/input/webhid';
+  import { m } from '$lib/paraglide/messages.js';
+  import { getLocale, getTextDirection } from '$lib/paraglide/runtime';
   import Announcer from '../Announcer.svelte';
-  import Dialogs from '../dialogs/Dialogs.svelte';
-  import { focusHeading, headingId } from '../headings';
+  import Icon from '../Icon.svelte';
+  import { CONTROLLERS_HEADING, focusHeading, headingId } from '../headings';
   import { KeyboardMode, setKeyboardMode } from '../keyboard-mode.svelte';
-  import { laterFailed, laterParts, loadLaterAfterPaint } from '../later.svelte';
+  import HomeContent from '../landing/HomeContent.svelte';
+  import WebFooter from '../landing/WebFooter.svelte';
   import { PadNames, setPadNames } from '../pad-names.svelte';
   import { PadWrites, setPadWrites } from '../pad-writes.svelte';
-  import DetailsPanel from './DetailsPanel.svelte';
-  import PanelEdge from './PanelEdge.svelte';
-  import { Screen, setScreen } from './screen-state.svelte';
-  import Stage from './Stage.svelte';
-  import StatusBar from './StatusBar.svelte';
+  import ControllerTabs from './ControllerTabs.svelte';
   import TopBar from './TopBar.svelte';
+  import StatusBar from './StatusBar.svelte';
+  import DetailsPanel from './DetailsPanel.svelte';
+  import Notices from './Notices.svelte';
+  import PanelEdge from './PanelEdge.svelte';
+  import { Screen, setScreen, type TesterView } from './screen-state.svelte';
+  import Stage from './Stage.svelte';
+  import Dialogs from '../dialogs/Dialogs.svelte';
+  import { setLaterAccess } from '../later-context';
+  import { laterFailed, laterParts, loadLater, loadLaterAfterPaint } from '../later.svelte';
+
+  let { view = 'home', children }: { view?: TesterView; children?: Snippet } = $props();
 
   const controllers = getControllers();
   const screen = new Screen(controllers);
   setScreen(screen);
+  setLaterAccess({ parts: laterParts, load: loadLater });
   const keyboardMode = new KeyboardMode(controllers, getKeyboard(), getEngine());
   setKeyboardMode(keyboardMode);
   const named = getNamedControls();
@@ -50,6 +57,10 @@
   setPadNames(names);
   const writes = new PadWrites(getWebHid(), getEngine(), getGamepad(), new HapticAudio());
   setPadWrites(writes);
+
+  $effect.pre(() => {
+    screen.view = view;
+  });
 
   onMount(() => {
     screen.restore();
@@ -72,11 +83,21 @@
 
   /** The controllers shown: each pad once, through the source chosen for it. */
   const shown = $derived(screen.shownOf(controllers));
+  const connected = $derived(shown.length > 0);
+  const panelLeft = $derived(
+    (screen.panelSide === 'start') !== (getTextDirection(getLocale()) === 'rtl')
+  );
+  /** Whether the screen locks to 100dvh with no below-the-fold content: only in Focus mode on the
+   * website (and always inside the desktop app via :root[data-app]). Otherwise connected pads keep
+   * the same website shell (header, guide/FAQ section and footer) and replace only the workbench. */
+  const locked = $derived(screen.focusMode);
 
-  // The controls a pad's source could only number are named as recognising the pad finds them:
-  // again as pads come and go, and whenever what names them changes, the models read, the later
-  // parts loaded, which make the guess at a pad no map names, a pad answered for, a capture made,
-  // buttons pressed for a guess or a guess set aside, or a recording opened with a map.
+  // Exit Focus mode automatically when all controllers disconnect so the page guide is reachable.
+  $effect(() => {
+    if (!connected && screen.focusMode) screen.focusMode = false;
+  });
+
+  // The controls a pad's source could only number are named as recognising the pad finds them.
   $effect(() => {
     void controllers.devices.length;
     void recorded.map;
@@ -87,10 +108,6 @@
     );
   });
 
-  // Until the models are read and the later parts are in, or either has failed, what loads may
-  // yet name a pad nothing names, which padbench.com is told of only then (input/seen.ts): after
-  // the naming above, so a pad goes as they name it. Once the screen is gone, as when Help opens
-  // before they are in, nothing more will.
   $effect(() => {
     const models = screen.models !== undefined || screen.modelsFailed;
     const later = laterParts() !== undefined || laterFailed();
@@ -100,8 +117,6 @@
     };
   });
 
-  // The choice follows the controllers as they come and go, and a pad from one source to the
-  // other; a press asked for ends once nothing is left for it to link.
   $effect(() =>
     screen.sync(
       controllers.devices,
@@ -111,9 +126,6 @@
     )
   );
 
-  // A pad's new reading that takes the place of one gone silent a moment before keeps the screen
-  // on the pad, and what was set on it, at once, in the same update as the list: an update between
-  // would take the pad's cards away (see Controllers.disconnected).
   $effect(() =>
     controllers.onFollow((from, to) => {
       screen.follow(from, to.id);
@@ -121,8 +133,6 @@
     })
   );
 
-  // Focus left on something a pad's switch to its other reading took away, such as the button that
-  // asked for it, goes to that reading's heading rather than to the page's start.
   $effect(() => {
     const id = screen.switched;
     if (id === undefined) return;
@@ -132,8 +142,6 @@
     });
   });
 
-  // Input chooses its controller, unless the chosen one is in use (see Screen.input). Only input
-  // runs this, so a controller used before the page read it is not chosen for it.
   $effect(() => {
     const input = controllers.lastInput;
     if (!input) return;
@@ -143,47 +151,301 @@
 
 <div
   class="screen"
-  class:panel-closed={!screen.panelShown}
+  class:connected
+  class:locked
+  class:tool-route={view !== 'home'}
+  class:panel-closed={!screen.panelShown || view !== 'home'}
   class:panel-start={screen.panelSide === 'start'}
   class:panel-sized={screen.panelWidth !== undefined}
   style:--panel={screen.panelWidth === undefined ? undefined : `${screen.panelWidth}px`}
   data-models={screen.models ? 'read' : undefined}
 >
   <TopBar />
-  <Stage />
-  <!-- On a phone the details are in its menu instead. -->
-  {#if !screen.phone}
-    <DetailsPanel />
-  {/if}
-  {#if screen.panelShown}
-    <PanelEdge start={screen.panelSide === 'start'} />
+  {#if view === 'home'}
+    <div class="workbench-shell">
+      <div class="workbench">
+        <!-- Workbench control bar on the website when connected (keeps the main site header steady):
+             holds Pad 1–4 tabs, Details panel toggle, and Focus mode button. -->
+        {#if connected && !locked && !screen.phone}
+          <div class="wb-bar">
+            {#if shown.length > 1 || controllers.details}
+              <ControllerTabs />
+            {:else}
+              <span class="wb-live">
+                <span class="wb-dot" aria-hidden="true"></span>
+                {m.drift_ui_connected()}
+              </span>
+              <span class="wb-spacer"></span>
+            {/if}
+            {#if screen.detailed}
+              <button
+                type="button"
+                class="icon-button wb-btn"
+                aria-label={m.details_panel()}
+                title={m.details_panel()}
+                aria-expanded={screen.panelShown}
+                aria-controls="details"
+                onclick={() => screen.showPanel(!screen.panelShown)}
+              >
+                <Icon name={panelLeft ? 'panel-left' : 'panel'} />
+              </button>
+            {/if}
+            <button
+              type="button"
+              class="icon-button wb-btn"
+              aria-pressed={screen.focusMode}
+              aria-label={m.focus_enter()}
+              title={m.focus_enter()}
+              data-focus-toggle
+              onclick={() => (screen.focusMode = true)}
+            >
+              <Icon name="fullscreen" />
+            </button>
+          </div>
+        {/if}
+        <Stage />
+        <!-- On a phone the details are in its menu instead. -->
+        {#if !screen.phone}
+          <DetailsPanel />
+        {/if}
+        {#if screen.panelShown}
+          <PanelEdge start={screen.panelSide === 'start'} />
+        {/if}
+      </div>
+    </div>
+    {#if !locked}
+      <div class="below">
+        <HomeContent />
+        <WebFooter />
+      </div>
+    {/if}
+  {:else}
+    <main class="tool-main" id="stage" aria-labelledby={CONTROLLERS_HEADING}>
+      <h2 id={CONTROLLERS_HEADING} class="visually-hidden" tabindex="-1">
+        {m.controllers_heading()}
+      </h2>
+      {@render children?.()}
+      <div class="tool-notices">
+        <Notices />
+      </div>
+    </main>
   {/if}
   <StatusBar />
 </div>
+
+{#if view === 'home'}
+  {@render children?.()}
+{/if}
 
 <Dialogs />
 <Announcer />
 
 <style>
   @layer components {
-    /* The panel's own width follows the window; dragged, it keeps its width, though never so wide
-       that the stage keeps less than 30rem, nor narrower than 16rem. */
+    /* Default website layout (disconnected home & tool pages): natural scrollable page with sticky
+       top bar, workbench row, and below-the-fold editorial content. The 30px status bar is
+       app-only (:root[data-app]). */
     .screen {
       --panel-own: clamp(20rem, 28vw, 26rem);
       --panel-width: var(--panel-own);
       display: grid;
       grid-template-columns: minmax(0, 1fr) var(--panel-width);
+      grid-template-rows: auto auto auto;
+      grid-template-areas:
+        'top top'
+        'stage panel'
+        'below below';
+      min-block-size: 100dvh;
+    }
+
+    .below {
+      grid-area: below;
+      background: var(--bg);
+      border-block-start: 1px solid var(--border-faint);
+    }
+
+    .tool-main {
+      grid-area: stage;
+      position: relative;
+      display: grid;
+      align-content: start;
+      min-inline-size: 0;
+      min-block-size: 0;
+    }
+
+    .tool-notices {
+      position: fixed;
+      inset-block-end: 16px;
+      inset-inline: 16px;
+      display: grid;
+      justify-items: center;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .tool-notices > :global(*) {
+      pointer-events: auto;
+    }
+
+    /* Inside the desktop app, hide below-the-fold website SEO content before first paint. */
+    :global(:root[data-app]) .below {
+      display: none;
+    }
+
+    /* Transparent wrapper in disconnected, Focus mode, desktop app, and phone modes so Stage and
+       DetailsPanel stay direct grid children of .screen. */
+    .workbench-shell,
+    .workbench {
+      display: contents;
+    }
+
+    /* On the website when a controller connects on / (outside Focus mode and phones), frame the
+       classic live tester (Stage + DetailsPanel + PanelEdge) inside the exact same 84rem / 20px
+       centered page column as the disconnected workbench, header, guide/FAQ and footer. */
+    :global(:root:not([data-app]):not([data-phone]))
+      .screen.connected:not(.locked):not(.tool-route) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto auto;
+      grid-template-areas:
+        'top'
+        'stage'
+        'below';
+    }
+
+    :global(:root:not([data-app]):not([data-phone]))
+      .screen.connected:not(.locked):not(.tool-route)
+      .workbench-shell {
+      grid-area: stage;
+      display: block;
+      inline-size: 100%;
+      padding-block: 16px 20px;
+      padding-inline: 20px;
+      background-color: var(--bg);
+      background-image: radial-gradient(
+        color-mix(in oklab, var(--text) 9%, transparent) 1px,
+        transparent 1.3px
+      );
+      background-size: 18px 18px;
+    }
+
+    .wb-bar {
+      grid-area: bar;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-block-size: 40px;
+      padding-inline: 12px;
+      background: var(--bar);
+      border-block-end: 1px solid var(--border-subtle);
+      user-select: none;
+    }
+
+    :global(:root[data-app]) .wb-bar {
+      display: none;
+    }
+
+    .wb-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--good);
+    }
+
+    .wb-dot {
+      inline-size: 7px;
+      block-size: 7px;
+      border-radius: 50%;
+      background: var(--good);
+    }
+
+    .wb-spacer {
+      flex: 1;
+    }
+
+    .wb-btn {
+      block-size: 30px;
+      inline-size: 30px;
+      min-block-size: 30px;
+    }
+
+    .wb-btn[aria-expanded='true'] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    :global(:root:not([data-app]):not([data-phone]))
+      .screen.connected:not(.locked):not(.tool-route)
+      .workbench {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--panel-width);
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas:
+        'bar bar'
+        'stage panel';
+      inline-size: 100%;
+      max-inline-size: calc(84rem - 40px);
+      margin-inline: auto;
+      block-size: clamp(36rem, calc(100dvh - 96px), 54rem);
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    :global(:root:not([data-app]):not([data-phone]))
+      .screen.connected:not(.locked):not(.tool-route).panel-start
+      .workbench {
+      grid-template-columns: var(--panel-width) minmax(0, 1fr);
+      grid-template-areas:
+        'bar bar'
+        'panel stage';
+    }
+
+    :global(:root:not([data-app]):not([data-phone]))
+      .screen.connected:not(.locked):not(.tool-route).panel-closed
+      .workbench {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'bar'
+        'stage';
+    }
+
+    @media (max-width: 44.99em) {
+      :global(:root:not([data-app]):not([data-phone]))
+        .screen.connected:not(.locked):not(.tool-route)
+        .workbench {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          'bar'
+          'stage';
+      }
+    }
+
+    /* Focus mode on web: locked 100dvh window with no page scroll and no bottom status bar.
+       Inside the desktop app (:root[data-app]), include the 30px status bar. */
+    .screen.locked {
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas:
+        'top top'
+        'stage panel';
+    }
+
+    :global(:root[data-app]) .screen {
       grid-template-rows: auto minmax(0, 1fr) auto;
       grid-template-areas:
         'top top'
         'stage panel'
         'status status';
-      min-block-size: 100dvh;
     }
 
-    /* A window tall enough holds the screen whole, with no page scroll. */
     @media (min-height: 28em) {
-      .screen {
+      :global(:root[data-app]) .screen,
+      .screen.locked {
         block-size: 100dvh;
         overflow: hidden;
       }
@@ -206,6 +468,19 @@
       grid-template-areas:
         'top top'
         'panel stage'
+        'below below';
+    }
+
+    .screen.locked.panel-start {
+      grid-template-areas:
+        'top top'
+        'panel stage';
+    }
+
+    :global(:root[data-app]) .screen.panel-start {
+      grid-template-areas:
+        'top top'
+        'panel stage'
         'status status';
     }
 
@@ -215,11 +490,28 @@
       grid-template-areas:
         'top'
         'stage'
+        'below';
+    }
+
+    .screen.locked.panel-closed,
+    .screen.tool-route {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas:
+        'top'
+        'stage';
+    }
+
+    :global(:root[data-app]) .screen.panel-closed {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        'top'
+        'stage'
         'status';
     }
 
-    /* Narrower than 45em, the stage keeps the window's width, and the panel, while its button
-       shows it, stands over the stage's end, or its start (DetailsPanel.svelte). */
+    /* Narrower than 45em, the stage keeps the window's width, and the panel stands over it. */
     @media (max-width: 44.99em) {
       :global(:where(:root:not([data-phone]))) .screen,
       :global(:where(:root:not([data-phone]))) .screen.panel-start {
@@ -227,32 +519,52 @@
         grid-template-areas:
           'top'
           'stage'
+          'below';
+      }
+
+      .screen.locked,
+      .screen.locked.panel-start {
+        grid-template-areas:
+          'top'
+          'stage';
+      }
+
+      :global(:root[data-app]) .screen,
+      :global(:root[data-app]) .screen.panel-start {
+        grid-template-areas:
+          'top'
+          'stage'
           'status';
       }
     }
 
-    /* A phone held upright: one column, the top bar over the stage, that scrolls as a page. The
-       panel's button is not there, so its state does not count. */
+    /* A phone held upright: one column, scrolling naturally as a page. */
     @media (orientation: portrait) {
       :global(:where(:root[data-phone])) .screen,
+      :global(:where(:root[data-phone])) .screen.locked,
       :global(:where(:root[data-phone])) .screen.panel-closed {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto 1fr;
+        grid-template-rows: auto auto auto;
         grid-template-areas:
           'top'
-          'stage';
+          'stage'
+          'below';
         block-size: auto;
         overflow: visible;
       }
+
+      :global(:where(:root[data-phone])) .screen.locked {
+        grid-template-rows: auto auto;
+        grid-template-areas:
+          'top'
+          'stage';
+      }
     }
 
-    /* A phone held sideways: one screen, the stage filling what the top bar leaves, as tall as the
-       browser's bars allow; the page as tall as the screen once they are tucked away, so a swipe
-       tucks them away, and then nothing is left to scroll. The landing scrolls as a page, as
-       upright. */
+    /* A phone held sideways: connected tester fills one screen; disconnected landing scrolls. */
     @media (orientation: landscape) {
-      :global(:where(:root[data-phone])) .screen,
-      :global(:where(:root[data-phone])) .screen.panel-closed {
+      :global(:where(:root[data-phone])) .screen.locked,
+      :global(:where(:root[data-phone])) .screen.locked.panel-closed {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr);
         grid-template-areas:
@@ -263,8 +575,13 @@
         margin-block-end: calc(100lvh - 100dvh);
       }
 
-      :global(:where(:root[data-phone])) .screen:has(:global([data-landing])) {
-        grid-template-rows: auto 1fr;
+      :global(:where(:root[data-phone])) .screen:not(.locked) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+        grid-template-areas:
+          'top'
+          'stage'
+          'below';
         block-size: auto;
         overflow: visible;
         margin-block-end: 0;

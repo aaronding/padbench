@@ -1,16 +1,9 @@
 <!--
-  The status bar (docs/plan.md, Status bar): chips that show only when they have something to say.
-  The input source shows when it needs attention, such as the app's engine starting, restarting or
-  stopped; the Gamepad API needs no label, and WebHID marks each pad it reads instead. The debugging
-  details, once shown, say so, with Open recording, which opens the system's file picker for a
-  recording to play back (docs/plan.md, Recordings), and a button that hides them. Every source's
-  status is also on the bar as a data attribute, which the page's tests read. It begins with
-  "Private by default", which opens Privacy, and ends with what is about PadBench rather than the
-  controllers: the mode, High contrast, the language, which says "AI-translated" beside it where
-  no native speaker has reviewed it, a mark that opens Feedback, Help, About and Feedback. Help opens Help's
-  home beside the tester: on the website in a new tab, and in the app in Help's own window
-  (docs/plan.md, Help center). Its link names no part of Help's tree, which would bring every
-  article's words with the tester.
+  The status bar (docs/plan.md, Status bar): Privacy on the left, then only what needs attention
+  (the app's engine while starting or failed, and any failed source) and the debugging details'
+  chip while shown, which also holds Open recording, so a recording can be opened before any pad
+  connects; Mode, High contrast, the language, Help, About and Feedback on the right. Every
+  source's status stays on the bar as data attributes for end-to-end tests and diagnostics.
 -->
 <script lang="ts">
   import type { SourceKind, SourceStatus } from '$lib/input/contract';
@@ -70,14 +63,12 @@
   const attributes = $derived(
     Object.fromEntries(sources.map(([kind, status]) => [`data-${kind}`, status]))
   );
+
+  const href = (path: string) => resolve(localizeHref(path) as Pathname);
 </script>
 
 <footer class="status" {...attributes}>
-  <a
-    class="plain private"
-    href={resolve(localizeHref('/privacy') as Pathname)}
-    onclick={(e) => routed(e, 'privacy')}
-  >
+  <a class="plain private" href={href('/privacy')} onclick={(e) => routed(e, 'privacy')}>
     <Icon name="lock" />{m.privacy_link()}
   </a>
   {#each attention as [kind, status] (kind)}
@@ -135,18 +126,10 @@
     </button>
   {/if}
   <span class="rule" aria-hidden="true"></span>
-  <a
-    class="plain"
-    href={resolve(localizeHref('/help') as Pathname)}
-    target="_blank"
-    rel="noopener"
-    onclick={intoHelp}>{m.help_title()}</a
+  <a class="plain" href={href('/help')} target="_blank" rel="noopener" onclick={intoHelp}
+    >{m.help_title()}</a
   >
-  <a
-    class="plain"
-    href={resolve(localizeHref('/about') as Pathname)}
-    onclick={(e) => routed(e, 'about')}>{m.about()}</a
-  >
+  <a class="plain" href={href('/about')} onclick={(e) => routed(e, 'about')}>{m.about()}</a>
   <button type="button" class="plain" aria-haspopup="dialog" onclick={() => openDialog('feedback')}>
     {m.feedback()}
   </button>
@@ -256,7 +239,13 @@
       font-weight: 600;
     }
 
-    /* A phone has no room for it; the stage says what matters there. */
+    /* Shown only inside the desktop app (:root[data-app]); on the website, the top bar's Help
+       menu and controls hold navigation, mode, language, About, Privacy and Feedback. */
+    :global(:root:not([data-app])) .status {
+      display: none;
+    }
+
+    /* A phone has no room for it; the stage and phone menu hold what matters there. */
     :global(:where(:root[data-phone])) .status {
       display: none;
     }

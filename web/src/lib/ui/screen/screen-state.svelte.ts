@@ -35,6 +35,9 @@ export interface Drawn extends Labelling {
   skin?: Skin;
 }
 
+/** The tester page shown: the full tester home, or a focused tool route. */
+export type TesterView = 'home' | 'drift' | 'polling' | 'playstation' | 'nintendo';
+
 /** The details panel's tabs, in order. */
 export const TABS = ['controller', 'raw'] as const;
 export type Tab = (typeof TABS)[number];
@@ -180,6 +183,10 @@ export class Screen {
   chosen: DeviceId | undefined = $state();
   /** Every controller drawn at once, with the details panel hidden. */
   all = $state(false);
+  /** Which tester route is open on the website: the full tester, Stick drift or Polling rate. */
+  view: TesterView = $state('home');
+  /** On the website, whether Focus mode expands the tester to a full-viewport 100dvh screen. */
+  focusMode = $state(false);
   /** Whether the PlayStation stage shows its light card and its trigger test's, among the cards,
    * as Light and Triggers in the pad tools set them: for the visit, from one pad on that stage to
    * the next. They show only where the Gamepad API does not read the pad (see playstation.ts,
