@@ -1277,8 +1277,6 @@
   "polling_ui_hud_missed": "漏報",
   "tile_rate_more": "詳細測試 →",
   "polling_ui_verdict_live_hid": "穩定運行於 {tier} Hz 檔",
-  "polling_ui_worst_spike_label": "最長間隔",
-  "polling_ui_worst_spike": "最長間隔 {ms} ms",
   "polling_ui_tip_arrived": "#{num} · {ms} ms · 0x{hex}",
   "polling_ui_tip_input": "#{num} · {ms} ms · 0x{hex} (操作)",
   "polling_ui_tip_missed": "#{num} · 漏報",

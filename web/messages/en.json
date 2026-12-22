@@ -1279,8 +1279,6 @@
   "polling_ui_hud_missed": "Missed",
   "tile_rate_more": "Full test →",
   "polling_ui_verdict_live_hid": "Streaming continuously at {tier} Hz",
-  "polling_ui_worst_spike_label": "Worst spike",
-  "polling_ui_worst_spike": "Worst spike {ms} ms",
   "polling_ui_tip_arrived": "#{num} · {ms} ms · 0x{hex}",
   "polling_ui_tip_input": "#{num} · {ms} ms · 0x{hex} (input)",
   "polling_ui_tip_missed": "#{num} · Missed expected report",

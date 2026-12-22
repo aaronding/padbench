@@ -3,7 +3,7 @@
   - Top left card: controller tabs (or single-pad label), SourceSwitch (Gamepad API / WebHID), live
     controller drawing with streaming HUD beside a 16×16 (256-report) live hex packet matrix.
   - Top right result instrument card: radial 7-tier tachometer gauge (125–8000 Hz) with snapped tier
-    readout and live frequency marker, 2×2 metrics (Measured, Jitter, Packet loss, Worst spike),
+    readout and live frequency marker, 2×2 metrics (Measured, Jitter, Packet loss, Longest gap),
     copyable summary, and latched warning/verdict footer.
   - Bottom card: dynamic log-scale report interval distribution histogram (60 bins across
     0.1–100 ms, auto-windowed) with positioned Min / Median / 99% callouts and tier marker.
@@ -170,7 +170,15 @@
     };
   });
 
-  const GAUGE_TRACK_BG = arcPath(GAUGE_CX, GAUGE_CY, GAUGE_R_TRACK, -180, 0);
+  const GAUGE_TRACK_START = -193.2;
+  const GAUGE_TRACK_END = 13.2;
+  const GAUGE_TRACK_BG = arcPath(
+    GAUGE_CX,
+    GAUGE_CY,
+    GAUGE_R_TRACK,
+    GAUGE_TRACK_START,
+    GAUGE_TRACK_END
+  );
   const IDLE_SLOTS: readonly MatrixSlot[] = Array.from({ length: MATRIX_SLOTS }, () => ({
     kind: 'stalled',
     hex: '··',
@@ -246,7 +254,7 @@
       }
       const lossPart = lossKnown ? ` | Packet loss: ${formatLoss(stats.loss)}` : '';
       lines.push(
-        `Jitter: ${formatMs(stats.jitter)} ms${lossPart} | Worst spike: ${formatMs(stats.max)} ms`
+        `Jitter: ${formatMs(stats.jitter)} ms${lossPart} | Longest gap: ${formatMs(stats.max)} ms`
       );
       lines.push(
         `Intervals (${stats.n}): Min ${formatMs(stats.p01)} ms · Median ${formatMs(stats.med)} ms · 99% ${formatMs(stats.p99)} ms`
@@ -604,13 +612,22 @@
   const activeTierMeta = $derived(
     activeTier !== null ? (TIER_META.find((t) => t.hz === activeTier) ?? null) : null
   );
+  const effectiveHz = $derived(
+    hasData && stats.hz !== null && stats.hz > 0
+      ? capped
+        ? Math.min(stats.hz, 250)
+        : stats.hz
+      : null
+  );
   const gaugeNeedle = $derived.by(() => {
-    if (!hasData || stats.tier === null || !stats.hz) return null;
-    const hz = capped ? Math.min(stats.hz, 250) : stats.hz;
-    const t = Math.max(0, Math.min(1, Math.log2(Math.max(hz, 125) / 125) / 6));
-    const deg = -180 + t * 180;
+    if (effectiveHz === null) return null;
+    const rawDeg = -180 + Math.log2(effectiveHz / 125) * 30;
+    const deg = Math.max(GAUGE_TRACK_START, Math.min(GAUGE_TRACK_END, rawDeg));
     const [x, y] = polar(GAUGE_CX, GAUGE_CY, GAUGE_R_TRACK, deg);
-    const fillD = t > 0.005 ? arcPath(GAUGE_CX, GAUGE_CY, GAUGE_R_TRACK, -180, deg) : null;
+    const fillD =
+      deg > GAUGE_TRACK_START + 0.5
+        ? arcPath(GAUGE_CX, GAUGE_CY, GAUGE_R_TRACK, GAUGE_TRACK_START, deg)
+        : null;
     return { x, y, fillD };
   });
 
@@ -1011,7 +1028,10 @@
 
           {#each GAUGE_SEGMENTS as seg (seg.hz)}
             {@const isOn = activeTier === seg.hz}
-            {@const isLo = activeTier !== null && seg.hz < activeTier}
+            {@const isLo =
+              activeTier !== null
+                ? seg.hz < activeTier
+                : effectiveHz !== null && seg.hz <= effectiveHz}
             <path d={seg.d} class="g-seg" class:on={isOn} class:lo={isLo} />
             <line
               x1={seg.tx0.toFixed(1)}
@@ -1114,7 +1134,7 @@
           </dd>
         </div>
         <div>
-          <dt>{m.polling_ui_worst_spike_label()}</dt>
+          <dt>{m.timing_longest()}</dt>
           <dd class:dim={!hasData} class:warn-val={spikeWarn}>
             {hasData ? `${formatMs(stats.max)} ms` : '—'}
           </dd>
