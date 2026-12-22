@@ -2475,6 +2475,7 @@ for (const { pad, arranged, show } of FITS) {
       }
       await fakeWebHid(page);
       await show(page);
+      await page.locator('[data-focus-toggle]').click();
       if (panel === 'hidden') {
         await page.locator('header.top').getByRole('button', { name: 'Details panel' }).click();
       }
@@ -2546,6 +2547,7 @@ test('every card keeps its frame as the cards go from one row to two to a row an
   await fakeWebHid(page);
   await page.goto('/');
   await dualSenseThroughWebHid(page);
+  await page.locator('[data-focus-toggle]').click();
   for (const [width, arranged] of [
     [2400, 'lined'],
     [1200, 'paired'],

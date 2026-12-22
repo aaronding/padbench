@@ -1,6 +1,8 @@
 <!--
   The tester, whose pages share it: the screen stays as it is while moving between the full tester,
-  Stick drift, Polling rate, About or Privacy, so connected controllers and measurements never reset.
+  Polling rate, About or Privacy, so connected controllers and measurements never reset.
+  Routed dialogs (/about, /privacy) keep whichever underlying tester view was open before them so
+  opening About or Privacy over /polling-rate-test does not tear down the active polling session.
 -->
 <script lang="ts">
   import { page } from '$app/state';
@@ -9,16 +11,17 @@
 
   let { children } = $props();
 
+  let baseView = $state<TesterView>('home');
+  const routeId = $derived(page.route.id ?? '');
+  const isDialogRoute = $derived(routeId.endsWith('/about') || routeId.endsWith('/privacy'));
+
+  $effect.pre(() => {
+    if (routeId.endsWith('/polling-rate-test')) baseView = 'polling';
+    else if (!isDialogRoute) baseView = 'home';
+  });
+
   const view: TesterView = $derived(
-    page.route.id?.endsWith('/stick-drift-test')
-      ? 'drift'
-      : page.route.id?.endsWith('/polling-rate-test')
-        ? 'polling'
-        : page.route.id?.endsWith('/playstation-controller-tester')
-          ? 'playstation'
-          : page.route.id?.endsWith('/nintendo-controller-tester')
-            ? 'nintendo'
-            : 'home'
+    routeId.endsWith('/polling-rate-test') ? 'polling' : isDialogRoute ? baseView : 'home'
   );
 </script>
 

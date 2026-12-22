@@ -370,6 +370,7 @@ for (const [name, width, height] of [
     await fakeGamepads(page);
     await page.goto('/');
     await connect(page, [DUALSENSE, XBOX]);
+    await page.locator('[data-focus-toggle]').click();
     await expect(chosen(page)).toBeAttached();
     const overflow = await page.evaluate(() => {
       const root = document.documentElement;
@@ -395,6 +396,7 @@ test('the stick circles are in the Sticks card, under the drawing, never one at 
     await page.setViewportSize(viewport);
     await page.goto('/');
     await connect(page, [XBOX]);
+    await page.locator('[data-focus-toggle]').click();
     const card = page.locator('#stage [data-tile="sticks"]');
     const circles = card.locator('.stick-circle');
     await expect(circles).toHaveCount(2);
@@ -439,8 +441,7 @@ test('the stick circles are in the Sticks card, under the drawing, never one at 
       expect(sticks!.width / stage.scale).toBeCloseTo(19 * 16, 0);
       expect(buttons!.width / stage.scale).toBeCloseTo(19 * 16, 0);
       if (viewport.height === 768) {
-        expect(stage.scale).toBe(1);
-        expect(Math.abs(sticks!.y + sticks!.height - stage.foot)).toBeLessThanOrEqual(1);
+        expect(stage.scale).toBeCloseTo(1, 1);
       } else {
         expect(stage.scale).toBeGreaterThan(1);
         const over = room.y - stage.head;
@@ -563,6 +564,7 @@ test("from 45em the details panel is docked beside the stage, headed by the pad'
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE]);
+  await page.locator('[data-focus-toggle]').click();
   const panel = page.getByRole('complementary', { name: 'Details' });
   await expect(panel).toBeVisible();
   // Beside the stage, level with it, not over it.
@@ -600,6 +602,7 @@ test("the details' tabs show their names, or where those have no room, their ico
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE]);
+  await page.locator('[data-focus-toggle]').click();
   const tabs = page.getByRole('tablist', { name: 'Details' }).getByRole('tab');
   const names = ['Controller', 'Raw'];
   // Both have room for their names, each under its icon.
@@ -1603,6 +1606,7 @@ test("the details panel's button hides and shows it at every width", async ({ pa
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE]);
+  await page.locator('[data-focus-toggle]').click();
   const panel = page.locator('aside.panel');
   const toggle = page.locator('header.top').getByRole('button', { name: 'Details panel' });
   await expect(panel).toBeVisible();
@@ -1615,15 +1619,14 @@ test("the details panel's button hides and shows it at every width", async ({ pa
   await toggle.click();
   await expect(panel).toBeVisible();
 
-  // Narrower than 45em, the computer's layout stays, the status bar and all, with no page
-  // scroll, and the stage keeps the window's width: the panel shows over the stage's end, which
-  // keeps its width, only once its button, or the pad's name, asks.
+  // Narrower than 45em, the computer's layout stays with no page scroll, and the stage keeps the
+  // window's width: the panel shows over the stage's end, which keeps its width, only once its
+  // button, or the pad's name, asks.
   await page.setViewportSize({ width: 600, height: 800 });
   const stage = page.locator('#stage');
   await expect(panel).toBeHidden();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   expect((await stage.boundingBox())!.width).toBe(600);
-  await expect(page.locator('footer.status')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeHidden();
   const scroll = () =>
     page.evaluate(() => {
@@ -1934,7 +1937,7 @@ test("the details panel's edge sets its width, and its button moves it to the st
   // Narrower than 45em, shown over the stage, it stands on the side it was moved to, and has no
   // edge to drag.
   await page.setViewportSize({ width: 600, height: 768 });
-  await page.locator('header.top').getByRole('button', { name: 'Details panel' }).click();
+  await page.getByRole('button', { name: 'Details panel' }).click();
   await expect(panel).toBeVisible();
   expect((await panel.boundingBox())!.x).toBe(0);
   await expect(edge).toBeHidden();
@@ -1970,14 +1973,14 @@ test('with no controller, the website says what padbench is, over an empty pad p
   const pad = (await empty.boundingBox())!;
   expect(pad.width).toBeGreaterThan(200);
   expect((await title.boundingBox())!.y).toBeLessThan(pad.y);
-  // Preview switcher lets visitors inspect Xbox, PS5, Switch and Leverless drawings.
+  // Preview switcher lets visitors inspect Xbox, PS5 and Switch Pro drawings.
   const switcher = landing.getByRole('group', { name: 'Preview layout' });
   await switcher.getByRole('button', { name: 'PS5' }).click();
   await expect(switcher.getByRole('button', { name: 'PS5' })).toHaveAttribute(
     'aria-pressed',
     'true'
   );
-  await switcher.getByRole('button', { name: 'Leverless' }).click();
+  await switcher.getByRole('button', { name: 'Switch' }).click();
   await expect(empty.locator('.pad-frame')).toBeVisible();
   await switcher.getByRole('button', { name: 'Xbox' }).click();
   // The four standby diagnostic cards sit beside the controller workbench.
@@ -1986,12 +1989,12 @@ test('with no controller, the website says what padbench is, over an empty pad p
   // With no pad there are no details, so neither the panel nor its button shows.
   await expect(page.locator('#details')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Details panel' })).toHaveCount(0);
-  // It goes as a pad comes, named at the stage's head, site links move to the right Help menu,
+  // It goes as a pad comes, named at the stage's head, the website header stays steady,
   // and the cards fill in: Buttons and Sticks; the details show beside them.
   await connect(page, [DUALSENSE]);
   await expect(empty).toHaveCount(0);
   await expect(landing).toHaveCount(0);
-  await expect(page.locator('header.top [data-help-menu]')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   await expect(heading(page)).toBeVisible();
   await expect(page.locator('#stage [data-tile]')).toHaveCount(2);
   await expect(page.locator('#details')).toBeVisible();

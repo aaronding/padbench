@@ -23,7 +23,6 @@
   import Pad from '../pad/Pad.svelte';
   import PadFrame from '../pad/PadFrame.svelte';
   import { PADS } from '../pad/pads';
-  import XboxPad from '../pad/XboxPad.svelte';
   import { inApp, intoHelp } from './window';
   import { laterParts, loadLater } from '../later.svelte';
 
@@ -44,6 +43,7 @@
   const parts = $derived(laterParts());
   onMount(() => {
     app = inApp();
+    if (!app && !parts) void loadLater();
   });
 
   type PreviewKind = 'xbox' | 'playstation' | 'nintendo';
@@ -193,7 +193,13 @@
           {#key preview}
             <div class="preview-pad">
               {#if preview === 'xbox'}
-                <PadFrame layout="pad" skin="xbox-series"><XboxPad skin="xbox-series" /></PadFrame>
+                {#if parts}
+                  <PadFrame layout="pad" skin="xbox-series"
+                    ><parts.XboxPad skin="xbox-series" /></PadFrame
+                  >
+                {:else}
+                  <PadFrame layout="pad"><Pad pad={PADS.xbox} labels="xbox" /></PadFrame>
+                {/if}
               {:else if preview === 'playstation'}
                 {#if parts}
                   <PadFrame layout="pad" skin="dualsense"

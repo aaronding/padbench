@@ -111,15 +111,15 @@ script runs, and its words come from `web/messages/` like every other string.
 - **Structured data:** a JSON-LD block (`JsonLd.svelte`) on the home page naming the site
   (`WebSite`, so search results can call it PadBench), the tester (`WebApplication`: a free
   utility, in any browser, at its address in the page's language, with its preview image and
-  `featureList`), and the visible home FAQs (`FAQPage`); on the dedicated tool pages
-  (`/stick-drift-test` and `/polling-rate-test`), `BreadcrumbList`, `WebApplication` and `FAQPage`
+  `featureList`), and the visible home FAQs (`FAQPage`); on the dedicated polling rate page
+  (`/polling-rate-test`), `BreadcrumbList`, `WebApplication` and `FAQPage`
   from the same visible FAQ items; and on Help's pages (`BreadcrumbList`, plus `FAQPage` on
   `/help/faq` and `TechArticle` on each article). It is a data block, which no browser runs, so the
   security policy needs no hash for it, and SvelteKit adds none.
 - **Headings:** on the website, the logo and the name sit in a link (`<a>`) in the top bar, and
   each page's own title is its `<h1>`: the home page's banner ("Online Gamepad & Controller
-  Tester") while no controller is connected, the dedicated tool pages' headings ("Stick Drift &
-  Circularity Test" and "Controller Polling Rate Test"), and Help's titles (Help, Frequently asked
+  Tester") while no controller is connected, the dedicated polling rate page's heading ("Controller
+  Polling Rate Test"), and Help's titles (Help, Frequently asked
   questions, or the article's title), with sections as `<h2>` and subheadings as `<h3>`. In the
   desktop app, the logo and the name stay the `<h1>` in the title bar and the empty state's
   headline is an `<h2>`.
@@ -3188,7 +3188,7 @@ only keeps the door open.
 
 ## The screen
 
-On the website, every tester route (`/`, `/polling-rate-test`, `/stick-drift-test`) shares one
+On the website, every tester route (`/`, `/polling-rate-test`) shares one
 scrollable website shell — sticky adaptive top bar, above-the-fold workbench, below-the-fold
 technical reference and FAQ sections, and a minimal 1-line website footer (`© 2026 PadBench` with
 Help, About, Privacy and Feedback, plus the language picker on mobile). Connecting a controller
@@ -3210,9 +3210,8 @@ locked `100dvh` app screen with its 30-pixel status bar.
   (auto-cycling real Xbox Series X|S, PS5 DualSense and Switch Pro Controller previews with
   click-to-highlight buttons on the left and four standby diagnostic cards on the right), and
   connecting swaps that top workbench to the live tester while keeping the below-the-fold guide,
-  FAQs and 1-line website footer scrollable beneath. The dedicated `/polling-rate-test` and
-  `/stick-drift-test` pages share the same layout so connected controllers persist across
-  navigation.
+  FAQs and 1-line website footer scrollable beneath. The dedicated `/polling-rate-test` page
+  shares the same layout so connected controllers persist across navigation.
   A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's reflow rule
   requires; in the app the top bar, its title bar, stays at the window's top as the page scrolls,
   so the window's buttons are always at hand. Nothing bounces past the page's edges, in a browser
@@ -3285,7 +3284,7 @@ locked `100dvh` app screen with its 30-pixel status bar.
   tabs: Controller and Raw, the details panel's, and Settings, each an icon beside its name, of one
   width, the open one underlined in the accent and bold, staying at the panel's top as what it
   holds scrolls; with none, as with no controller or in All, it holds Settings alone, with no
-  tabs. Settings holds the mode, High contrast and the language, then Open recording while the
+  tabs. Settings holds the mode and the language, then Open recording while the
   debugging details are shown, Help, Feedback, About and Privacy, in two columns where the screen
   is wider than it is tall. The panel is as tall as its tab: one taller than the screen leaves
   scrolls inside, and under a shorter one the stage shows. Its button is lit while it is open, and
@@ -3293,14 +3292,21 @@ locked `100dvh` app screen with its 30-pixel status bar.
   its tab opened, and once a link in Settings acts; it opens again at the tab last chosen. The
   pad's name opens it at Controller, as it opens the docked panel's. Upright, the top bar scrolls
   away with the page, so the stage keeps the screen.
-- **The top bar is the controllers', the bottom bar padbench's.** Everything about the pads (the
-  view, their tabs, All, keyboard mode) is at the top; the mode, the language, About, Feedback and
-  Privacy are at the bottom, and on a phone, which has no bottom bar, in its menu.
-- **Each setting sits where it applies:** the mode and the language in the bottom bar, with High
-  contrast beside the mode; the dummy's settings in the fighting-game test; the look settings in
-  the first-person shooter test; the settings in the racing test; Open recording in a pad's Raw
-  tab, and with the debugging details. On a phone, the mode, High contrast and the language are in
-  its menu's Settings, each control there and every row of the menu 48 pixels high while its main
+- **Website header & footer vs. desktop app status bar.** On the website, the sticky top bar holds
+  the logo and name, page navigation (`Tester`, `Polling rate`, `Help`), `+ Add a controller` where
+  WebHID is available, the light/dark mode toggle, and (on desktop) the language picker; the compact
+  web footer holds `© 2026 PadBench` and links to Help, About, Privacy and Feedback, plus
+  conditional source-attention and debugging chips when active. On a phone, the language picker and
+  those links live in the phone menu's Settings and the footer. Inside the Windows app, the top bar
+  is the window's title bar for the controllers, and the bottom status bar holds Private by default,
+  source and debugging chips, mode, language, Help, About and Feedback. High contrast is not
+  offered as an in-app toggle; the default light and dark modes (alongside OS forced-colors support)
+  provide contrast.
+- **Each setting sits where it applies:** the mode and the language in the website's top bar (and in
+  the Windows app's bottom status bar); the dummy's settings in the fighting-game test; the look
+  settings in the first-person shooter test; the settings in the racing test; Open recording in a
+  pad's Raw tab, and with the debugging details. On a phone, the mode and the language are in its
+  menu's Settings, each control there and every row of the menu 48 pixels high while its main
   pointer is a finger (`pointer: coarse`).
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
@@ -3319,15 +3325,13 @@ locked `100dvh` app screen with its 30-pixel status bar.
 
 ### Top bar
 
-- **Adaptive website header, or app title bar.** On the website before any controller connects, the
-  sticky top bar shows the logo and name, top-level navigation (`Tester`, `Polling rate`,
-  `Stick drift`, `Help` on desktop, collapsing to a single-row active-page dropdown beside the logo
-  on mobile), `+ Add a controller` where the browser has WebHID, a single-icon hover/focus theme
-  picker, and (on desktop) the language picker. Once a controller connects, the tool and Help/About/
-  Privacy/Feedback links move into the right-side `Help` menu beside the details panel's button and
-  Focus toggle, leaving the left side beside the logo free for the controller tabs and
-  `+ Add a controller`. Inside the desktop app, the website navigation and display controls stay
-  hidden and the bar is the window's title bar.
+- **Steady website header, or app title bar.** On the website, the sticky top bar stays consistent
+  whether a controller is connected or not: logo and name, top-level navigation (`Tester`,
+  `Polling rate`, `Help` on desktop, collapsing to a single-row active-page dropdown beside the logo
+  on mobile), `+ Add a controller` where the browser has WebHID, a single-button light/dark mode
+  toggle (defaulting to the system theme and persisting the chosen state), and (on desktop) the
+  language picker. Inside the desktop app, the website navigation and display controls stay hidden
+  and the bar is the window's title bar with the controller tabs and pad controls.
 - **The logo and the name** (see Logo and name), a little smaller on a phone and in a window
   narrower than 45em, set apart by a short divider from what follows — the website navigation links
   when disconnected, or the tabs, keyboard mode's toggle or "+" when connected. With none of them,
@@ -4304,8 +4308,9 @@ menu holding the same tabs, before Settings (see Layout):
 
 ### Status bar
 
-Shown inside the Windows app (`:root[data-app]`) and hidden on the website, where the top bar holds
-navigation, mode, language, Help, About, Privacy and Feedback. The bar is set in JetBrains Mono, on
+Shown inside the Windows app (`:root[data-app]`) and hidden on the website, where the steady top bar
+holds navigation, mode and language, and the web footer holds Help, About, Privacy, Feedback and
+conditional source/debugging chips. The bar is set in JetBrains Mono, on
 the shade the top bar has too, a step off the ground, as an editor's status bar is.
 
 - **On the left,** "Private by default", in the accent, a link as the others are, which opens
@@ -4316,8 +4321,7 @@ the shade the top bar has too, a step off the ground, as an editor's status bar 
   while they are shown, so a recording can be opened before any pad connects.
 - **On the right,** what is about padbench rather than the pads, in three groups set apart by
   hairlines: the mode as three small icons (Auto, Light, Dark) in a row of slim segments, cut as one
-  group as every row of segments is, the one chosen filled and ringed in the accent, and High
-  contrast's toggle beside it, unboxed until on; the language, a globe and its name with an arrow,
+  group as every row of segments is, the one chosen filled and ringed in the accent; the language, a globe and its name with an arrow,
   unboxed until pointed at, as wide as the chosen language's name rather than the longest, a
   dropdown of every language padbench is translated into, each named in itself, the open list
   naming Traditional Chinese 繁體（台灣正體） and the chosen one 繁體中文: the chosen name is drawn
@@ -4369,9 +4373,9 @@ the shade the top bar has too, a step off the ground, as an editor's status bar 
   what that gives, but drawn as a popover by its "?", or a sheet on a phone, with no address, no
   close button and nothing behind it blurred (see Help center, From the tester).
 - **In a window narrower than 45em,** a phone's or a computer's, a dialog fills the screen. On a
-  phone, which has no status bar, the Settings of the menu at the top bar's end hold the mode, High
-  contrast, the language, Open recording while the debugging details are shown, Help, Feedback,
-  About and Privacy (see Layout).
+  phone, which has no status bar, the Settings of the menu at the top bar's end hold the mode, the
+  language, Open recording while the debugging details are shown, Help, Feedback, About and Privacy
+  (see Layout).
 
 ### Sending a pad's details
 
@@ -5050,15 +5054,13 @@ Our own small CSS framework, a design system rather than a library.
 
 Two independent settings:
 
-- **Mode:** light, dark or auto (follow the system). Auto is the default. Each meaning token is
-  written once with CSS's `light-dark()`, for example `--accent: light-dark(var(--light-line),
+- **Mode:** light or dark, defaulting to the system's preference on first load and persisting the
+  chosen state (with Auto, Light, Dark segments in the Windows app status bar). Each meaning token
+  is written once with CSS's `light-dark()`, for example `--accent: light-dark(var(--light-line),
   var(--purple))`, and the mode only sets `color-scheme` to `light`, `dark` or `light dark`. That
   also themes scrollbars and form controls. Supported in Chrome 123+, Safari 17.5+ and Firefox 120+
-  (see minimum browsers).
-- **Skin:** `<html data-skin="...">` swaps the meaning-token values. Every skin has a light and a
-  dark version. A new skin is one small CSS file and no component changes. There are two:
-  Default, and High contrast (`skin-contrast.css`), with plain black and white grounds, edges in
-  the text colour and muted text barely muted, turned on by a toggle beside the mode.
+  (see minimum browsers). High contrast is not offered as an in-app skin; the default light and dark
+  modes plus OS forced-colors support handle contrast.
 - **Pad colour,** optional: the drawn controller's colours (a black Xbox pad) through the
   `--pad-*` tokens, to match the one in your hands, on every drawing, the DualSense's and the
   DualShock 4's among them (see Controller drawings).
@@ -5106,7 +5108,6 @@ Details:
 - **No logos or copied artwork,** in the drawings and the labels alike, as Controller drawings sets
   out: real pads' shapes only in the eight pads drawn as themselves.
 
-Starting set: **Default** and **High contrast**, which doubles as an accessibility feature.
 Default's dark mode is a blue-black ground (`#05060a`) with cyan (`#4df3ff`) and violet
 (`#9d7bff`), the edges mixed from a soft blue, bright enough that a card's outline shows on the
 ground. Its light mode is a cool white with the two deeper: teal in two tones, a line tone

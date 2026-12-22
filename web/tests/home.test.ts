@@ -15,7 +15,7 @@ test('the home page says what padbench is, and asks for a controller', async ({ 
 });
 
 test('every page names its own address on padbench.com as the canonical one', async ({ page }) => {
-  for (const path of ['/', '/stick-drift-test', '/polling-rate-test', '/about', '/privacy']) {
+  for (const path of ['/', '/polling-rate-test', '/about', '/privacy']) {
     const html = await (await page.request.get(path)).text();
     expect(html).toContain(`<link rel="canonical" href="https://padbench.com${path}"`);
   }

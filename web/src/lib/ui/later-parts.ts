@@ -35,6 +35,7 @@ export { default as SticksCard } from './SticksCard.svelte';
 export { default as SwitchLightPanel } from './SwitchLightPanel.svelte';
 export { default as TriggerMeters } from './TriggerMeters.svelte';
 export { default as TriggerTest } from './TriggerTest.svelte';
+export { default as XboxPad } from './pad/XboxPad.svelte';
 
 export { default as AboutDialog } from './dialogs/AboutDialog.svelte';
 export { default as AppDialog } from './dialogs/AppDialog.svelte';

@@ -22,11 +22,6 @@ const PAGES: Record<string, { title: string; description: string }> = {
     description:
       'Test your controller for stick drift, button chatter and polling rate, in your browser. Xbox, PlayStation and Switch pads, arcade sticks and leverless boards.'
   },
-  '/stick-drift-test': {
-    title: 'Stick Drift & Circularity Test – Dead Zone Checker · PadBench',
-    description:
-      'Test your controller for stick drift, resting offset, recommended game dead zone, and 32-sector circularity in your browser. Works with PS5, Xbox, and Switch controllers.'
-  },
   '/polling-rate-test': {
     title: 'Controller Polling Rate Test – WebHID Hz & Jitter · PadBench',
     description:
@@ -90,7 +85,6 @@ function pagesIn(language: Translated): Record<string, { title: string; descript
       (
         [
           ['home', '/'],
-          ['drift', '/stick-drift-test'],
           ['polling', '/polling-rate-test'],
           ['about', '/about'],
           ['privacy', '/privacy']
@@ -274,8 +268,8 @@ test('the home page and Help pages carry structured data, and About and Privacy 
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
   });
   expect(parsed['@graph'][2].mainEntity.length).toBeGreaterThanOrEqual(6);
-  // Dedicated tool pages carry BreadcrumbList, WebApplication and FAQPage.
-  for (const path of ['/stick-drift-test', '/polling-rate-test']) {
+  // Dedicated tool page carries BreadcrumbList, WebApplication and FAQPage.
+  for (const path of ['/polling-rate-test']) {
     const [toolData] = (await head(page, path)).data;
     const graph = JSON.parse(toolData)['@graph'];
     expect(

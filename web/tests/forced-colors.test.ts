@@ -70,10 +70,10 @@ test('in forced colours, pressed and chosen things are highlighted, and cards ke
   const cap = page.locator('.stage .live-pad [data-control="south"].pressed .cap').first();
   await expect(cap).toHaveCSS('fill', highlight);
 
-  // The chosen mode, in the bottom bar.
-  const auto = page.getByRole('contentinfo').getByRole('button', { name: 'Auto' });
-  await expect(auto).toHaveAttribute('aria-pressed', 'true');
-  await expect(auto).toHaveCSS('background-color', highlight);
+  // The chosen source segment, in the pad tools, is highlighted too.
+  const api = page.locator('#stage').getByRole('button', { name: 'Gamepad API' });
+  await expect(api).toHaveAttribute('aria-pressed', 'true');
+  await expect(api).toHaveCSS('background-color', highlight);
 
   // A card keeps an edge, its drawn outline dropped with the backgrounds: one never selected, as
   // the selected one's edge is thicker.

@@ -17,7 +17,7 @@
 
 <Article id="polling-rate">
   <p class="lead">{m.help_polling_rate_lead()}</p>
-  <p>
+  <p class="web-only">
     <a href={resolve(localizeHref('/polling-rate-test') as Pathname)}>{m.help_try_polling()} →</a>
   </p>
 
@@ -51,3 +51,9 @@
   <h2 id="latency">{anchors.latency()}</h2>
   <p>{m.help_polling_rate_latency_1()}</p>
 </Article>
+
+<style>
+  :global(:root[data-app]) .web-only {
+    display: none;
+  }
+</style>

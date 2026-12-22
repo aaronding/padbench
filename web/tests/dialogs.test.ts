@@ -42,7 +42,7 @@ test('the build serves its version at /version.json, the one About shows', async
 test('the close button goes back too, so Forward opens the dialog again', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
-  await page.getByRole('contentinfo').getByRole('link', { name: 'Private by default' }).click();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
   const privacy = page.getByRole('dialog', { name: 'Privacy' });
   await expect(privacy).toContainText('Your data stays on this device');
   await privacy.getByRole('button', { name: 'Close' }).click();
@@ -380,11 +380,9 @@ test('the bottom bar holds the mode and the language, and there is no Settings',
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(page.getByRole('button', { name: 'Settings' })).toHaveCount(0);
-  await expect(
-    page.getByRole('contentinfo').getByRole('combobox', { name: 'Language' })
-  ).toHaveValue('en');
-  const bar = page.getByRole('contentinfo');
-  await bar.getByRole('button', { name: 'Dark' }).click();
+  const top = page.locator('header.top');
+  await expect(top.getByRole('combobox', { name: 'Language' })).toHaveValue('en');
+  await top.locator('button.mode-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'dark');
-  await expect(bar.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(top.locator('button.mode-toggle')).toHaveAccessibleName('Light');
 });

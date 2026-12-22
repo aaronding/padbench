@@ -176,6 +176,7 @@ test('the trigger meters stay beside the drawing on a narrow stage and on a phon
   await page.setViewportSize({ width: 1024, height: 1300 });
   await fakeGamepads(page);
   await connect(page, DUALSENSE);
+  await page.locator('[data-focus-toggle]').click();
   const beside = async (on: Page) => {
     const pad = (await on.locator('#stage .frame').boundingBox())!;
     const [left, right] = await Promise.all(

@@ -21,6 +21,7 @@
   import LanguagePicker from '../LanguagePicker.svelte';
   import ModePicker from '../ModePicker.svelte';
   import SkinToggle from '../SkinToggle.svelte';
+  import { getScreen } from './screen-state.svelte';
   import { openHelp } from './window';
 
   let {
@@ -35,6 +36,7 @@
   } = $props();
 
   const controllers = getControllers();
+  const screen = getScreen();
   /** A device whose main pointer is a finger: every row is a finger's height. A narrow window on a
    * computer keeps them an ordinary menu's. */
   const touch = new MediaQuery('pointer: coarse');
@@ -46,10 +48,7 @@
 
   const PAGES = [
     ['/', m.nav_tester],
-    ['/polling-rate-test', m.nav_polling],
-    ['/stick-drift-test', m.nav_drift],
-    ['/playstation-controller-tester', m.nav_playstation],
-    ['/nintendo-controller-tester', m.nav_nintendo]
+    ['/polling-rate-test', m.nav_polling]
   ] as const;
 </script>
 
@@ -101,7 +100,13 @@
     </li>
     {#each LINKS as [dialog, text] (dialog)}
       <li>
-        <button type="button" onclick={() => (done(), openDialog(dialog))}>{text()}</button>
+        <button
+          type="button"
+          onclick={() => (
+            done(),
+            openDialog(dialog, undefined, { shallow: screen.view !== 'home' })
+          )}>{text()}</button
+        >
       </li>
     {/each}
   </ul>

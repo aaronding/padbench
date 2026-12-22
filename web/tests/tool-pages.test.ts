@@ -29,32 +29,7 @@ async function fakeGamepad(page: Page): Promise<void> {
   }, DUALSENSE);
 }
 
-test('stick drift tool page shows standby plots, measures live sticks, and keeps the pad when moving to the full tester', async ({
-  page
-}) => {
-  await fakeGamepad(page);
-  await page.goto('/stick-drift-test');
-  await expect(page).toHaveTitle('Stick Drift & Circularity Test – Dead Zone Checker · PadBench');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Stick Drift & Circularity Test'
-  );
-  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
-  await expect(page.locator('[data-tool-page="drift"] [data-empty-pad]')).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'How to test stick drift accurately' })
-  ).toBeVisible();
-
-  await page.evaluate(() => (window as unknown as { connectPad(): void }).connectPad());
-  await expect(page.locator('[data-tool-page="drift"] [data-empty-pad]')).toHaveCount(0);
-  await expect(page.locator('[data-tile="sticks"]')).toBeVisible();
-
-  // Moving to the full tester keeps the connected controller without resetting it.
-  await page.getByRole('link', { name: /Open full tester/ }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator('#stage [data-pad-name]')).toContainText('Sony DualSense');
-});
-
-test('polling rate tool page shows standby histogram and prompts to switch a Gamepad API pad to WebHID', async ({
+test('polling rate tool page shows standby workbench, prompts to switch a Gamepad API pad to WebHID, and keeps the pad when moving to the full tester', async ({
   page
 }) => {
   await fakeGamepad(page);
@@ -69,8 +44,15 @@ test('polling rate tool page shows standby histogram and prompts to switch a Gam
 
   await page.evaluate(() => (window as unknown as { connectPad(): void }).connectPad());
   await expect(page.locator('[data-tool-page="polling"] [data-empty-pad]')).toHaveCount(0);
-  await expect(page.getByText(/cannot measure your controller's true polling rate/i)).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Switch this controller to WebHID' })
   ).toBeVisible();
+
+  // Moving to the full tester via the top navigation keeps the connected controller intact.
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Tester' })
+    .click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#stage [data-pad-name]')).toContainText('Sony DualSense');
 });
