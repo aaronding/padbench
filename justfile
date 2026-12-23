@@ -100,6 +100,12 @@ build-web:
 deploy-web: build-web
     pnpm --dir worker run deploy
 
+# Tell IndexNow (Bing and the other search engines sharing it) of every page in padbench.com's
+# live sitemap.xml, once the site and its key file are deployed.
+[group('build')]
+indexnow:
+    node worker/indexnow.ts
+
 # Set the website's version in web/package.json to the next after it, to a bump of it, as
 # `just version-web beta` (beta, fix, minor or major), or to the one given, as
 # `just version-web 1.0.0`, and write its release notes to dist/ from the commits since the last

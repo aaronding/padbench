@@ -379,4 +379,8 @@ test('the sitemap lists every page but those that say noindex, and robots.txt na
   expect(listed).toEqual(indexed);
   const robots = await (await page.request.get('/robots.txt')).text();
   expect(robots).toContain(`Sitemap: ${SITE}/sitemap.xml`);
+  const indexNowKey = 'c670b7677e564f999b716b11bff78aa5';
+  const keyFile = await page.request.get(`/${indexNowKey}.txt`);
+  expect(keyFile.status()).toBe(200);
+  expect((await keyFile.text()).trim()).toBe(indexNowKey);
 });

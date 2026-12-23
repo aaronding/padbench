@@ -202,3 +202,8 @@ jobs:
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "web-v$VERSION" "dist/padbench-web-$VERSION.zip" --verify-tag \
             --title "Website $VERSION" --notes-file "dist/padbench-web-$VERSION.md" "${flags[@]}"
+
+      # Best-effort: an IndexNow outage must not fail a release already deployed and tagged.
+      - name: Submit the sitemap to IndexNow
+        continue-on-error: true
+        run: just indexnow

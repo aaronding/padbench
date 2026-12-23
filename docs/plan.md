@@ -108,6 +108,12 @@ script runs, and its words come from `web/messages/` like every other string.
   language it is in, by its canonical address, and no dates, since a build's date would say every
   page changed. `robots.txt` allows every page and names the sitemap. A page that must not be indexed,
   such as the admin page (milestone 14), says `noindex` and is left out.
+- **IndexNow,** for Bing and the other search engines sharing it: the verification key file in
+  `web/static/` (`c670b7677e564f999b716b11bff78aa5.txt`), served at the root of padbench.com, and
+  `just indexnow` (`worker/indexnow.ts`), which checks that the key file is live and posts every
+  address in the live `sitemap.xml` to `api.indexnow.org`. Cloudflare's Crawler Hints skip Worker
+  routes, so the release workflow runs `just indexnow` after each release deploys, and visitors'
+  pages carry nothing for it.
 - **Structured data:** a JSON-LD block (`JsonLd.svelte`) on the home page naming the site
   (`WebSite`, so search results can call it PadBench), the tester (`WebApplication`: a free
   utility, in any browser, at its address in the page's language, with its preview image and
@@ -448,6 +454,7 @@ The commands, run from the repository root:
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
 | `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |
 | `just deploy-web` | `wrangler deploy`: the static assets in `web/build/` and the Worker, together; then the database's new migrations, and the check that nothing was injected into the pages |
+| `just indexnow` | Posts every address in padbench.com's live `sitemap.xml` to IndexNow, after checking that the key file is live there |
 | `just version-web` | Sets the website's version in `web/package.json` to the next after it, to a bump of it such as `alpha` or `minor`, or to the one given, and writes its release notes to `dist/` (see Releases) |
 | `just app` | The Tauri app against the dev server, through `cargo tauri dev`, which starts `just dev`, so the page is at the machine's address on the network too |
 | `just build-app` | The Tauri app for the OS it runs on, through `cargo tauri build`: the exe in `desktop/target/release/`, with the engine beside it, and the installer in `desktop/target/release/bundle/nsis/`. A build for another target, such as ARM64, goes under `desktop/target/<triple>/` instead |
@@ -715,6 +722,8 @@ In order, the workflow:
    on since the run started.
 7. **Publishes a GitHub release** on the tag, with the notes and `padbench-web-<version>.zip`,
    marked a pre-release while the version has a pre-release part, as alphas and betas do.
+8. **Submits the sitemap to IndexNow** through `just indexnow`, best-effort so an IndexNow outage
+   never fails a release already deployed and tagged.
 
 It deploys before it pushes, so a run that fails leaves no tag without its deploy, and the next run
 releases the same version. A version must be newer than every one tagged and no older than
