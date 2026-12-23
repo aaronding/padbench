@@ -3189,29 +3189,32 @@ only keeps the door open.
 ## The screen
 
 On the website, every tester route (`/`, `/polling-rate-test`) shares one
-scrollable website shell — adaptive top bar, above-the-fold workbench, below-the-fold
+scrollable website shell — steady top bar, above-the-fold workbench, below-the-fold
 technical reference and FAQ sections, and a minimal 1-line website footer (`© 2026 PadBench` with
 About, Privacy and Feedback, plus the language picker on mobile). Connecting a controller
-replaces only the above-the-fold workbench with the live tester and optional docked details panel
-(sized to one viewport below the header so the stage scales cleanly), keeping the header,
-guide/FAQ content and footer intact; Focus mode hides the below-the-fold content and locks the
-viewport. Inside the Windows app (`:root[data-app]`), website-only chrome, below-the-fold
-reference sections and the website footer are hidden before first paint so the window stays a
-locked `100dvh` app screen with its 30-pixel status bar.
+replaces only the above-the-fold workbench with the live page-view tester and optional docked Raw
+panel (hidden by default; opened from the workbench bar's `Raw` button or the pad's name), keeping
+the header, guide/FAQ content and footer intact; Focus mode hides the below-the-fold content, locks
+the viewport, and opens the Raw panel automatically on wide screens. Inside the Windows app
+(`:root[data-app]`), website-only chrome, below-the-fold reference sections and the website footer
+are hidden before first paint so the window stays a locked `100dvh` app screen with its 30-pixel
+status bar.
 
 ### Layout
 
 - **Website shell on web, locked app window in the desktop app (or Focus mode).** Inside the
   desktop app, or in Focus mode on the website, the screen locks to the viewport with no page
   scroll: a grid of the top bar, the stage (its heading, with the chosen pad's name and its tools,
-  the drawing and the cards beside it and under it), the details panel beside the stage, and (in
-  the app) the compact status bar. On the website outside Focus mode, disconnecting shows a clean
-  `<h1>` banner ("Online Gamepad & Controller Tester") over a 12-column standby hardware workbench
-  (auto-cycling real Xbox Series X|S, PS5 DualSense and Switch Pro Controller previews with
-  click-to-highlight buttons on the left and four standby diagnostic cards on the right), and
-  connecting swaps that top workbench to the live tester while keeping the below-the-fold guide,
-  FAQs and 1-line website footer scrollable beneath. The dedicated `/polling-rate-test` page
-  shares the same layout so connected controllers persist across navigation.
+  the drawing and the cards in the unified page-view grid), the Raw panel docked on the right when
+  open, and (in the app) the compact status bar. On the website outside Focus mode, disconnecting
+  shows a clean `<h1>` banner ("Online Gamepad & Controller Tester") over a 12-column standby
+  hardware workbench (an auto-cycling sliding preview of real Xbox Series X|S, PS5 DualSense and
+  Switch Pro Controller drawings with click-to-highlight buttons on the left and four standby
+  diagnostic cards on the right), and connecting swaps that top workbench to the live tester framed
+  with its own workbench bar (Pad 1–4 tabs when multiple pads are connected, `Raw` toggle, and Focus
+  mode button) while keeping the below-the-fold guide, FAQs and 1-line website footer scrollable
+  beneath. The dedicated `/polling-rate-test` page shares the same shell so connected controllers
+  persist across navigation.
   A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's reflow rule
   requires; in the app the top bar, its title bar, stays at the window's top as the page scrolls,
   so the window's buttons are always at hand. Nothing bounces past the page's edges, in a browser
@@ -3219,39 +3222,38 @@ locked `100dvh` app screen with its 30-pixel status bar.
   browser can tuck its address bar away, and held sideways it fills one screen.
 - **What the stage holds spans 100rem at most,** in its middle: on a very wide screen, such as a
   27-inch monitor's, its heading, the drawing and the cards stay together rather than spread to its
-  ends, and the cards stand in one row under the drawing (see The cards). The top bar, the details
-  panel and the status bar keep the window's width.
-- **Still while it reads.** The drawing's size, and the scale the cards stand at, come from the
-  stage's size and the cards the pad has, never from what the pad sends: beside the cards, as tall
-  as Sticks over Buttons where Motion stands under it, or else about 55% of the stage's height;
-  under them, the height they leave, never wider than they are, and never past 22rem where they
-  stand one under another, so the cards, what the tester is for, have the room they need; both kept
-  while a panel's card stands among them unless they then need more room (see The stage and The
-  cards). A press or a moving stick never resizes or moves it. The cards are as tall as what they
-  show, and a press never changes that: the Buttons card has a tile for every control from the
-  start, and its tiles, the cards' cells and the stick circles keep their size whatever they say.
+  ends, centred within 100rem (with horizontal margins preserved in Focus mode and the app). The top
+  bar, the Raw panel and the status bar keep the window's width.
+- **Still while it reads.** The drawing and the cards are laid out from the stage's width and the
+  pad's capabilities, never from live input: outside phones, a wide stage (`>= 72rem`) places the
+  drawing above Buttons in the left column, the diagnostic cards (Sticks or Opposite directions,
+  Vibrate, Polling rate, Motion) in a 2×2 grid in the right column, and hardware write cards (Light,
+  Triggers) across the bottom row; narrower stages (including when Raw opens beside the stage) stack
+  the drawing, Buttons, diagnostic cards and extras cleanly with no wasted whitespace. A press or a
+  moving stick never resizes or moves the drawing: the Buttons card has a tile for every control
+  from the start, and its tiles, the cards' cells and the stick circles keep their size whatever
+  they say.
   Nor do the numbers flicker: a resting stick that drifts, as a DualSense's does, moves a little
   every frame, and numbers changing sixty times a second cannot be read. So the numbers that follow
-  the sticks and triggers, in the Sticks card, the trigger meters and the Raw tab, and the
-  touchpad's and the motion sensors' in the Motion card and the Raw tab, change at most ten times a
-  second, while the dots, fills and traces follow every sample; and a stick within its drift and
-  three times its typical wander of centre reads "At rest" in the Raw tab, its values in the Sticks
-  card fade out, and its gate ring on the drawing stays unlit (see The stage).
-- **Three widths,** on a computer, the app included, and on a tablet. From 45em the details panel
-  is docked beside the stage, level with it, at the stage's end, or at its start once the button at
-  the end of the panel's tabs moves it there, as an IDE's side panel can be moved, and back. Its own
-  width follows the window, narrower below 75em; dragging its edge beside the stage sets another,
-  from 16rem to as wide as leaves the stage 30rem, as the arrow keys do on the edge, in larger steps
-  with Shift, with Home and End at either bound, and a double-click gives it back its own. Its side,
-  and a width set so, are kept in this browser. The panel's button, at the top bar's end, hides it,
-  giving the stage its column, and shows it again, its icon drawn with the panel on its side; the
-  panel has no close button of its own. Narrower, as at 400% zoom, the screen keeps that layout,
-  the status bar and all, and the stage the window's width: the panel shows over the stage's end, or
-  its start, as wide as it is docked but leaving a strip of the stage beside it, with no edge to
-  drag, only once its button or the pad's name asks, and its button hides it again; wider again, it
-  is docked as its button left it there. All, which draws every controller and so no one pad's
-  details, hides the panel and its button, and so does a screen with no controller, which has no
-  details to show.
+  the sticks and triggers, in the Sticks card, the trigger meters and the Raw panel, and the
+  touchpad's and the motion sensors' in the Motion card and the Raw panel, change at most ten times
+  a second, while the dots, fills and traces follow every sample; and a stick within its drift and
+  three times its typical wander of centre reads "At rest" in the Raw panel, its values in the
+  Sticks card fade out, and its gate ring on the drawing stays unlit (see The stage).
+- **Raw panel across widths,** on a computer, the app included, and on a tablet. The Raw panel is
+  hidden by default so the workbench stays focused on live testing, and opens on the right from the
+  `Raw` button (in the workbench bar on the website, or in the top bar in Focus mode and the app) or
+  by clicking the pad's name. From 45em it docks on the right beside the stage, level with it;
+  entering Focus mode opens it automatically on docked desktop screens and restores its prior state
+  on exit. Its own width follows the window, narrower below 75em; dragging its left edge sets
+  another, from 16rem to as wide as leaves the stage 30rem, as the arrow keys do on the edge, in
+  larger steps with Shift, with Home and End at either bound, and a double-click gives it back its
+  own, remembered in this browser. The `Raw` button hides it again, giving the stage its column; the
+  panel has no header or close button of its own. Narrower than 45em, as at 400% zoom, the stage
+  keeps the window's width and the Raw panel opens over the stage's right edge, leaving a strip of
+  the stage beside it, with no edge to drag, until its button hides it again; wider again, it
+  returns to its docked state. All, which draws every controller and so no one pad's details, hides
+  the panel and its button, and so does a screen with no controller.
 - **A phone's browser,** an iPhone's or an Android phone's, gets the phone's two layouts below, and
   no other does: the page's first script marks the page as a phone's before the first paint, from
   what the browser says of itself, an iPhone, or Android with Mobile, which a tablet's leaves out
@@ -3279,18 +3281,18 @@ locked `100dvh` app screen with its 30-pixel status bar.
   heading and its line over what to do beside the demo pad on the first screen, the four cards and
   what else padbench tests under them.
 - **The phone's menu** (☰) ends its top bar, held upright or sideways, and opens a panel under
-  the bar, over the stage, which stays the drawing and the cards, holding what the details panel
-  and the status bar would. While the chosen controller's details can show, the panel has three
-  tabs: Controller and Raw, the details panel's, and Settings, each an icon beside its name, of one
+  the bar, over the stage, which stays the drawing and the cards, holding what the Raw panel
+  and the status bar would. While the chosen controller's details can show, the panel has two
+  tabs: Raw and Settings, each an icon beside its name, of one
   width, the open one underlined in the accent and bold, staying at the panel's top as what it
   holds scrolls; with none, as with no controller or in All, it holds Settings alone, with no
   tabs. Settings holds the mode and the language, then Open recording while the
-  debugging details are shown, Games, Help, Feedback, About and Privacy, in two columns where the screen
-  is wider than it is tall. The panel is as tall as its tab: one taller than the screen leaves
-  scrolls inside, and under a shorter one the stage shows. Its button is lit while it is open, and
-  it closes on its button, on Escape, on a press beside it, on the stage under it, but in a dialog
-  its tab opened, and once a link in Settings acts; it opens again at the tab last chosen. The
-  pad's name opens it at Controller, as it opens the docked panel's. Upright, the top bar scrolls
+  debugging details are shown, page links, Games, Help, Feedback, About and Privacy, in two columns
+  where the screen is wider than it is tall. The panel is as tall as its tab: one taller than the
+  screen leaves scrolls inside, and under a shorter one the stage shows. Its button is lit while it
+  is open, and it closes on its button, on Escape, on a press beside it, on the stage under it, but
+  in a dialog its tab opened, and once a link in Settings acts; it opens again at the tab last
+  chosen. The pad's name opens it at Raw, as it opens the docked panel. Upright, the top bar scrolls
   away with the page, so the stage keeps the screen.
 - **Website header & footer vs. desktop app status bar.** On the website, the top bar holds
   the logo and name, page navigation (`Tester`, `Polling rate`, `Games`, `Help`), `+ Add a controller` where
@@ -3304,9 +3306,9 @@ locked `100dvh` app screen with its 30-pixel status bar.
   provide contrast.
 - **Each setting sits where it applies:** the mode and the language in the website's top bar (and in
   the Windows app's bottom status bar); the dummy's settings in the fighting-game test; the look
-  settings in the first-person shooter test; the settings in the racing test; Open recording in a
-  pad's Raw tab, and with the debugging details. On a phone, the mode and the language are in its
-  menu's Settings, each control there and every row of the menu 48 pixels high while its main
+  settings in the first-person shooter test; the settings in the racing test; Record and Open
+  recording in the Raw panel under the debugging details. On a phone, the mode and the language are
+  in its menu's Settings, each control there and every row of the menu 48 pixels high while its main
   pointer is a finger (`pointer: coarse`).
 - **Right to left:** every margin, padding and position is a logical property, so Arabic and
   Hebrew mirror the screen. The drawing and the stick circles stay left to right (see Controller
@@ -3325,13 +3327,18 @@ locked `100dvh` app screen with its 30-pixel status bar.
 
 ### Top bar
 
-- **Steady website header, or app title bar.** On the website, the top bar stays consistent
-  whether a controller is connected or not: logo and name, top-level navigation (`Tester`,
-  `Polling rate`, `Games`, `Help` on desktop, collapsing to a single-row active-page dropdown beside the logo
-  on mobile), `+ Add a controller` where the browser has WebHID, a single-button light/dark mode
-  toggle (defaulting to the system theme and persisting the chosen state), and (on desktop) the
-  language picker. Inside the desktop app, the website navigation and display controls stay hidden
-  and the bar is the window's title bar with the controller tabs, Games, and pad controls.
+- **Steady website header, or app title bar.** On the website outside Focus mode, the top bar stays
+  consistent whether a controller is connected or not: logo and name, top-level navigation (`Tester`,
+  `Polling rate`, `Games`, `Help` on desktop; below `58em`, `Tester` and `Polling rate` collapse
+  into a compact active-page dropdown while `Games` and `Help` stay directly reachable, and below
+  `34em` the logo mark stands alone so all controls fit with no overflow; on phones, the active-page
+  dropdown sits beside the logo while `Games` and `Help` live in the phone menu), `+ Add a
+  controller` where the browser has WebHID, a single-button light/dark mode toggle (defaulting to
+  the system theme and persisting the chosen state), and (above `45em`) the language picker.
+  Controller tabs, the `Raw` toggle and Focus mode sit in the workbench bar above the live stage so
+  the website header never shifts. Inside the desktop app or Focus mode, the website navigation and
+  display controls stay hidden and the top bar holds controller tabs, `Games`, `+ Add a controller`
+  (on web), `Raw`, and Exit focus / window controls.
 - **The logo and the name** (see Logo and name), a little smaller on a phone and in a window
   narrower than 45em, set apart by a short divider from what follows — the website navigation links
   when disconnected, or the tabs, keyboard mode's toggle or "+" when connected. With none of them,
@@ -3366,7 +3373,7 @@ locked `100dvh` app screen with its 30-pixel status bar.
 - **Keyboard mode's toggle** (see Keyboard source) ends the row of tabs, and for now shows only
   with the debugging details (see Open decisions). On, the keyboard is a controller like any other,
   chosen as it comes, with a tab of its own beside any other's; its key mapping, and in a browser
-  its test area, are in its Controller tab.
+  its test area, are in its Raw panel.
 - **"+",** on the website where the browser has WebHID, after the tabs: adds a controller the
   Gamepad API does not list, through the browser's picker straight from the click (see WebHID:
   opt-in, pad by pad), named "Add a controller through WebHID…" in its tooltip and for screen
@@ -3378,10 +3385,10 @@ locked `100dvh` app screen with its 30-pixel status bar.
   from the accent to the violet, at its end, since the app reads the pads better still, that opens
   a dialog with what the app adds, the Microsoft Store and the installer. Not in the app, and not
   on other systems or on phones.
-- **The details panel's button** follows, showing and hiding the panel at every width, docked or
-  over the stage (see Layout), its icon drawn with the panel on the side it stands on; docked, the
-  stage takes its column. Not on a phone, where its menu opens the details, nor in All, nor with no
-  controller, which hide the panel.
+- **The Raw panel's button** (`Raw`) sits in the workbench bar on the website and in the top bar
+  in Focus mode and the app, showing and hiding the Raw panel at every width, docked on the right
+  or over the stage (see Layout); docked, the stage takes its column when hidden. Not on a phone,
+  where its menu opens Raw, nor in All, nor with no controller, which hide the panel.
 - **The phone's menu** (☰) follows on a phone, held upright or sideways (see Layout).
 - **In the app, the window's buttons** end the bar, which is the window's title bar (see Desktop).
 
@@ -3402,12 +3409,11 @@ corners as a row of segments is, 10 pixels, so with its padding the cut runs par
 first or last segment or toggle while it is chosen or on; in it only what is chosen or on is boxed:
 the chosen source's segment, in the accent for the Gamepad API and in violet for WebHID, and a
 toggle while its card shows; the other segment and the tools are plain until pointed at, so the bar
-reads as one group rather than a row of buttons. Then Layout, a button with its icon, whose tooltip
-names how the pad is drawn ("Pad · PlayStation"), opens the choices: each layout, a leverless
-board's two drawings as one (see Layout); the label sets are on the drawing itself (see The stage).
-A pad drawn as itself, a DualSense, a DualShock 4, a Switch Pro Controller, one of the three Xbox
-pads or the Steam Controller (see Controller drawings), has no Layout, since its drawing is the
-pad.
+reads as one group rather than a row of buttons. Then Layout, a button with its icon, whose tooltip names how the pad is drawn ("Pad · PlayStation"),
+opens one menu holding both the drawing layout (a leverless board's two drawings as one; see Layout)
+and the label sets (Xbox, PlayStation, Nintendo) under a Labels heading. A pad drawn as itself, a
+DualSense, a DualShock 4, a Switch Pro Controller, one of the three Xbox pads or the Steam
+Controller (see Controller drawings), has no Layout, since its drawing prints its labels.
 
 Games lives in the top bar before Help (and in the phone menu's Settings before Help on mobile, as
 well as the top bar in the desktop app and Focus mode), a button with an arcade stick's icon, which
@@ -3425,67 +3431,29 @@ checked, though a lever or a rocker d-pad cannot press both. More join the list 
 (see Later). When no controller is connected, the menu stays reachable with a connect hint and the
 games disabled.
 
-Then the tools that write to the pad, after a line where Layout stands before them, as one
-stands after the source's segments, so the bar holds the source, Layout and
-those that write to it. First Vibrate, only where it can run, as the pad's Controller tab lists it
-(see Details panel). One press plays the vibration test, each motor on its own and then both (see
-Vibration test), with the motor playing named in words beside Vibrate, which screen
-readers are told; a press while it plays does nothing. On the PlayStation, Nintendo and Xbox stages,
-Vibrate opens the stage's motor test instead (below). Through the Gamepad API it plays where the
-browser gives the pad an actuator that lists the dual rumble among its effects, taking a pad the
-browser refuses to rumble as one it cannot, and a rumble cut short, `preempted`, as played only
-where padbench's own next one cut it: Safari says the same when the pad's haptics fail to start and
-when another page plays on the pad. Through WebHID and the app it plays through their writes, for
-the pads padbench knows how to rumble: a DualSense and a DualShock 4, by their output reports, a
-Switch Pro Controller by its HD rumble (see Nintendo's handshake), and in the app every XInput pad
-too. Where the browser cannot rumble a pad that WebHID can, as Chrome cannot a DualSense on
-Windows, the Controller tab lists Vibrate "through WebHID". A Bluetooth Sony pad in its reduced mode
-gets the warning first (see Dialogs), since the first write switches it, and so does a DualShock 4
-in Chrome on Windows until it has rumbled once: Chrome rumbles one on Bluetooth by the report that
-switches it, and the page cannot tell Bluetooth from USB, so the warning says "if". A step the pad
-did not take, from Vibrate or after the warning, ends the test and says so in words beside Vibrate,
-in place of the motor's, and Vibrate asks again whether it can run: a pad the browser refused loses
-Vibrate, and the words stay to say why it went.
-
-Then, on the PlayStation stage (see The stage), Light, and Triggers on a pad presenting as a
-DualSense, since a DualShock 4's triggers have no motors; on Nintendo's stage, Light; and on those
-two stages and Xbox's, Vibrate opening the stage's motor test in place of the vibration test, which
-plays each motor as that test would, at any strength, and on a pad that takes it at any frequency
-besides. Each is a toggle, pressed while its card shows: Light opens and closes the stage's light
-card, Triggers the trigger test's and Vibrate the motor test's, the last two showing in turn, each
-closing the other; each card stands among the stage's cards, first, right under the drawing, or
-beside it in Motion's place or Polling rate's (see The cards). They open cards on the stage rather
-than a popover over it: the cards sit by what they act on, so the drawing, the meters and the effect
-stay in view while the player presses the pad, and nothing closes when a click lands elsewhere. They
-show wherever their stage does, whatever reads the pad, and stay open from one pad on that stage to
-the next, for the visit. The Gamepad API sets neither the lights nor the effects, so on a pad it
-reads, Light and Triggers are never pressed and open nothing there: each chooses WebHID on the pad,
-as its segment does, and its card opens once WebHID reads it. Where WebHID reads the pad already,
-that is at once; otherwise the picker opens, or a press is asked for (see WebHID: opt-in, pad by
-pad), and a cancelled picker leaves both as they were. The motor test plays strengths, which the
-Gamepad API rumbles too, so on all three stages Vibrate opens it through whatever reads the pad,
-where that can rumble it, the Gamepad API playing strengths alone (see Nintendo's stage, under The
-stage); on a pad the browser cannot rumble and WebHID can, as Chrome cannot a DualSense on Windows,
-it chooses WebHID, as Light does; and on an Xbox pad WebHID reads through the device Windows makes
-for it, which padbench writes nothing to, it chooses the Gamepad API, where the browser rumbles the
-pad. Where the browser has no WebHID, Light and Triggers open the dialog that says where it runs.
-Choosing the Gamepad API on a pad hides the cards it cannot set, which show again once WebHID reads
-it. Each card is the pad's rather than its reading's: a WebHID reading that went silent and comes
-back at once as another keeps it open as it was (see WebHID: opt-in, pad by pad). A pad on any other
-stage has no Light, and its Controller tab lists none.
+Write tests — Vibrate, Light and Triggers — live directly as cards on the stage rather than behind
+toolbar toggles, so every capability is immediately visible and testable without hunting through
+menus (except on a phone held sideways, where a compact Vibrate icon in Pad tools overlays the
+motor test card over Sticks and Buttons so the drawing keeps the single screen). On desktop, Vibrate
+shows for any rumble-capable pad (directly through the active source, via its linked Gamepad API
+twin when an Xbox/XInput pad is read through WebHID so Vibrate and Polling rate run together, or
+offering `Use WebHID` where WebHID provides rumble), Light shows on PlayStation and Nintendo stages,
+and Triggers shows on a DualSense's stage. Where the active source cannot run a card yet, the card
+stays visible in its disabled state with `Use WebHID` (or notes where WebHID runs); on phones and
+tablets, where no browser supports WebHID, unavailable WebHID-only cards stay hidden.
 
 Last, on the PlayStation stage, after a line of its own, Calibrate, on a pad presenting as a
 DualSense or a DualShock 4, unless its record knows it for another maker's: a button, not a toggle,
 which opens the stick calibration's dialog (see Stick calibration), where the pad is checked before
 anything is written to it. It stands apart from the tools before it since it alone can change the
-pad for good. On a pad the Gamepad API reads it chooses WebHID first, as Light does, and the dialog
-opens once WebHID reads the pad; where the browser has no WebHID, it opens the dialog that says
-where it runs. A pad on Bluetooth keeps it, and its dialog asks for the cable. A DualSense Edge and
-a pad played back have none.
+pad for good. On a pad the Gamepad API reads it chooses WebHID first, and the dialog opens once
+WebHID reads the pad; where the browser has no WebHID, it opens the dialog that says where it runs.
+A pad on Bluetooth keeps it, and its dialog asks for the cable. A DualSense Edge and a pad played
+back have none.
 
-On a narrow stage, as on a phone or beside the docked details panel on a small screen, Layout,
-Games, Vibrate, Light, Triggers and Calibrate keep only their icons, with their names in their
-tooltips and for screen readers, so the bar stays small beside the pad's name.
+On a narrow stage, as on a phone or beside the docked Raw panel on a small screen, Layout, Vibrate
+(landscape phone) and Calibrate keep only their icons, with their names in their tooltips and for
+screen readers, so the bar stays small beside the pad's name.
 
 ### The stage
 
@@ -3532,15 +3500,16 @@ tooltips and for screen readers, so the bar stays small beside the pad's name.
   run over them. On a phone the page scrolls through the landing and the cards; held sideways, the
   landing's heading and its line stand beside the demo pad on the first screen (see Layout).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
-  matching), or the name it reports, and under it only what warns of something: what a copied id
-  presents it as, and that it plays from a recording. Nothing else is said twice: its connection
-  shows on its drawing with its battery, and in What it is with its ids and "Which pad is this?".
-  The name opens the pad's Controller tab, at what the pad is, and takes focus when the control a
+  matching), or the name it reports, and under it its USB/Bluetooth IDs, mode (for multi-mode pads),
+  reported name (when different from the model name), what a copied id presents it as, and a
+  recording mark. Its connection and battery show on its drawing, and full source details plus
+  "Which pad is this?" / "Not this pad?" live in the Raw panel.
+  The name opens the Raw panel (or the phone menu at Raw), and takes focus when the control a
   keyboard user was on goes away, as a pad's switch to its other reading does. Its tools (see Pad
   tools) are at the heading's end where the two fit on one line, and under the name, at its start,
   where they do not, so a long name is not cut short beside them. In All, each
   drawing has a heading of its own, its number and its name, which chooses that pad and brings the
-  details panel back, and the stage has none.
+  Raw panel button back, and the stage has none.
 - **The drawing** (see Controller drawings), its trigger meters just outside it, stands at the
   start of the cards for a pad with Polling rate or Motion where the stage is too short for them at
   its foot, Sticks over Buttons at its end, and over them elsewhere (see The cards): beside them, as
@@ -3849,14 +3818,6 @@ tooltips and for screen readers, so the bar stays small beside the pad's name.
   keys, which draw the directions so. It sets the layout remembered for the device, Leverless or
   Leverless, keyboard keys, which Layout lists as one (see Layout), since nothing a board reports
   tells the two apart. Press times stand clear of it, as of every control.
-- **The label sets,** Xbox, PlayStation and Nintendo, as a row of segments centred on the drawing's
-  top edge, on every drawing but a pad's own, which prints its labels: on a pad or a fight pad above
-  its body, between the shoulders and over the connection and battery, and on an arcade stick or a
-  leverless board on its case's rim, above the small buttons; at the top, since the notices sit over
-  the drawing's foot, and the layout notice asks after the labels. On a small drawing, as a phone's,
-  PlayStation reads PS, so the row keeps between a pad's shoulders; its name for screen readers
-  stays whole. A segment draws the pad with that set's labels, remembered for the device with its
-  layout (see Layout), and Layout's tooltip names it.
 - **Notices,** at the foot of the stage, one at a time, the most important first: in the app,
   "Keyboard capture is on" (see Keyboard source), which stays as long as capture does, with the
   button that turns it off; a recording being made (see Recordings), which stays as long as it
@@ -3925,11 +3886,12 @@ source reports it:
   click, or Enter or Space on it, rings its control on the drawing for two seconds, as the check of
   every control rings the one it asks for, so a label on the card is found on the pad; the tiles are
   one stop for Tab, and the arrow keys move between them as they are laid out, a row at a time up
-  and down, with Home and End at either end. Its head holds only its title and its "?" (see Help
-  center), which says what the tiles, chatter and the press times show, with Read more to Help's
-  Buttons article, which says how each source's readings bound what it can see too, so the card
-  carries no notes.
-  Where each control sits in the pad's report shows only in the Raw tab (see Details panel).
+  and down, with Home and End at either end. Its head holds its title, its "?" (see Help center,
+  which says what the tiles, chatter and the press times show, with Read more to Help's Buttons
+  article), and a Reset button once any control has been seen, so a player can clear seen marks and
+  counts at any time. In page view, standard pads' controls (17–19 tiles) fit on a single row
+  whenever width allows and wrap cleanly on narrow stages or pads with extra controls.
+  Where each control sits in the pad's report shows only in the Raw panel (see Details panel).
   - **A held control's tile** is filled, bold and ringed, so the pressed state has a cue that is not
     colour, and the Buttons card is the screen reader's view of the drawing (see Accessibility):
     each tile says its control, whether it is held or not yet pressed, whether it chattered, and how
@@ -4075,239 +4037,63 @@ source reports it:
   Pitch is the nose's rise, roll the right grip's rise and yaw the turn about gravity, read off the
   pad as it is turned.
 
-Each card has a "?" beside its title, which says what it shows, with Read more to Help's article on
-it, and none opens anything else, so the cards carry no notes but the Sticks card's on estimates
-(see Help center). Every card is cut at 12 pixels, the cut at
-its top drawn a little heavier in the accent, as a notch, and its name is set in small capitals in
-JetBrains Mono. Polling rate and Motion are marked in violet instead, a faint tint, a violet edge
-and a violet notch, since they show what WebHID and the app add, which most testers cannot; the rate
-itself stays in the accent's colour, as live input does.
+Each card has a "?" beside its title, shown on hover/focus without cluttering the header, which
+says what it shows with Read more to Help's article on it, so the cards carry no extra notes
+beyond the Sticks card's on estimates (see Help center). Every card is cut at 12 pixels on a clean
+surface with a heavier corner notch and JetBrains Mono small-caps title: Gamepad API cards use a
+neutral border and accent notch, while WebHID cards (Polling rate, Motion, Light, Triggers, and
+WebHID-driven Buttons/Sticks/Vibrate) use a violet border, violet notch and violet title so the
+active data source is clear at a glance. On `/polling-rate-test`, the gauge also marks non-tier
+measured rates (such as 66 Hz or 333 Hz) along the arc, and both the card and `/polling-rate-test`
+label the worst interval spike "Longest gap".
 
-For a pad with Polling rate or Motion, the cards stand at the stage's foot, under the drawing,
-wherever the stage is tall enough that the drawing keeps at least the size it would have beside
-them, as on a large monitor or a tall window: in one row where they fit side by side, in the stage's
-middle and of one height, Sticks, its circles over its figures, Buttons, Polling rate and Motion,
-its traces beside a small pad, each 19rem wide, or as little as 18rem where the row needs it,
-whichever of the four the pad has; or else two to a row (below). The drawing stands in the stage's
-middle over them. Where the stage is too short for that, as on a laptop, but wide enough for the
-drawing to keep 30rem beside a column of 26rem, or for a pad with Motion, which stands under it,
-32rem, the cards stand beside the drawing and under it, together in the stage's middle rather than
-at its ends, as much room at either side of them as at the other, and over them, under the heading,
-as under them: in that column at the drawing's end, from its top, Sticks, its circles over its
-figures, over Buttons, and Polling rate under them; and Motion right under the drawing, level with
-Polling rate and as tall, so the two rows line up, the drawing as tall as Sticks over Buttons, and
-smaller where it would be taller. So at 1440 by 900 the stage needs no scrolling, and at 1366 by 768
-or 1280 by 720 neither, with the cards scaled down a little (below); and where the stage at its foot
-would leave the drawing less than its least, the cards stand beside it on a stage narrower than
-those widths allow at their full size, scaled down as the column and the drawing's room need. For a
-pad without Motion, the cards are a column of their own there, Polling rate under Buttons, and the
-drawing keeps about 55% of the stage's height, however tall the cards grow beside it. The drawing's
-column is as wide as the drawing with its meters, or 32rem for Motion under it, and Motion as wide
-as that column. Sticks is over Buttons there, and comes before it for Tab and screen readers. A pad
-with nothing in the Sticks card's place has Buttons there alone. Elsewhere, for a pad with only
-Sticks and Buttons, which leave nothing to stand under the drawing, or where the stage is narrower,
-as on a small laptop with the details panel docked or a tablet held upright, the cards stand under
-the drawing, which is larger there: two to a row where two fit side by side, in a block of their own
-at the stage's foot, in its middle, each card 19rem wide rather than stretched to the stage's ends,
-Sticks, its circles over its figures as on a phone, beside Buttons, five tiles to a row, and Polling
-rate beside Motion, as tall as each other, a card alone in its row, Buttons with nothing in the
-Sticks card's place or Polling rate without Motion, across both. Narrower still, they stand one
-under another, Buttons first, each as wide as the Sticks card, in the stage's middle rather than
-stretched across it, the Polling rate's histogram beside its figures and the Motion card's traces
-beside its pad, where they fit; where the stage is narrower than the Sticks card, as beside the
-docked details panel in a small window, that card stands its circles over its figures across the
-stage, as on a phone, rather than run past the stage's edge. Cards that share a row are one height.
-On a phone held upright, where only the Gamepad API reads pads, Buttons and Sticks stand one under
-another on the stage, which scrolls with the page, each across it, Buttons' tiles narrow enough that
-a standard pad's take two rows; held sideways, Sticks and Buttons stand beside the drawing, each a
-column as tall as the stage (see Layout). Each card is as tall as what it shows, with no room kept
-for a card or a figure that might come. Choosing a pad's source, which brings Polling rate and
-Motion or takes them away, moves the cards as they then stand.
+Outside phones, the live stage uses one unified page-view layout across the website, Focus mode
+and the desktop app: on wide stages (`>= 72rem`), the pad drawing stands over Buttons on the left,
+while the right column holds a 2×2 diagnostic grid (Sticks or Opposite directions top-left,
+Vibrate top-right, Polling rate bottom-left, Motion bottom-right; a lone card in a row spans both
+columns), and hardware write extras (Light, Triggers) stand in a bottom row of equal-width columns
+across the shell. Below `72rem` (including when the Raw panel docks beside the stage), the layout
+collapses cleanly to stacked rows (drawing, Buttons, diagnostic grid, extras), and below `38rem`
+the diagnostic grid stacks to a single column. On phones, Buttons and Sticks stack vertically in
+portrait (with Vibrate below them when supported) and stand side-by-side beside the drawing in
+landscape, while unavailable WebHID-only cards stay hidden on phones and tablets.
 
-The cards take the room they need, since they are what the tester is for, and the drawing takes the
-room they leave. Under the drawing, in one row, two to a row or one under another, it is as large as
-the height they and the heading leave, never more than 22rem one under another, and never wider than
-the cards' block under it, so it never stands over them as a head too large for its body: two to a
-row, a large drawing is held to the two cards' width; in one row, four cards are wider than any
-drawing, but three, as for a pad without Motion, can be narrower; one under another, to the cards'
-column. Where that leaves room to spare, as on a large monitor or a tall window, the cards grow,
-scaled as a whole, their text, tiles and circles with them, up to 1.4 times, and no wider than the
-stage, as long as the drawing, as wide as they are, still fits the height they leave; what is left
-after that stands half over the drawing, which stands right over them, and half under them. Where
-the stage is short, the drawing grows smaller first, down to its least, and only then do the cards
-scale down as a whole, beside the drawing too, as little as keeps the stage from scrolling and never
-under 85%; past that, the stage scrolls (see Layout). The scale, as the drawing's size, comes from
-the stage's size and the cards' own sizes, never from what the pad sends, and the cards are laid out
-as at their full size whatever they are scaled to, so a scale never sends a tile to another row.
-Once made smaller, the cards never grow back to a scale they left until the stage's size, its pad,
-the panels' cards that show or the heading change: their words wrap a little differently at each
-scale, so how tall they stand moves with it, and a scale that grew back would move them back and
-forth. A scale they have not stood at they grow to, as when they change arrangement and are first
-weighed by how tall they stood before it, so a stage reached by resizing stands as one loaded at its
-size.
-
-The panels the PlayStation, Nintendo and Xbox stages open (see The stage), the light test, the
-trigger test and the motor test, are cards too, cut and headed as the others are, each with its "?",
-about as large as the card whose place it takes, so the cards keep their arrangement: while one
-shows, Polling rate and Motion step aside, nothing in them being needed to test lights, triggers or
-motors, and the panels' cards come first, right under the drawing, the cards the player opened them
-for, and the first that Tab reaches after the pad's tools. Where the stage has room for them all,
-under the drawing, the panels' cards still leaving the cards their full size and the drawing its
-least, as on a large monitor or a tall window, nothing steps aside: the panels' cards stand in a row
-of their own right under the drawing, over the others, in one row side by side in its middle, two to
-a row over Sticks and Buttons, which keep their place, and one under another first. The stage tries
-them so on how tall the cards stood without them and about how tall a row of them is; once laid out
-so, they stay so while the cards fit even scaled down as far as they go, so a card that grows as it
-is used moves nothing, and where they no longer do, Polling rate and Motion step aside until the
-stage, its pad or its panels' cards change. Otherwise, in one row, they stand ahead of Sticks and
-Buttons, the first 32rem wide and the second as Polling rate, or for a pad without Motion, the first
-as Polling rate unless it needs more. Two to a row, they stand over Sticks and Buttons, one across
-both columns or two side by side; where the first needs both columns, as the trigger test's two
-parts side by side do, and a second comes, the two stand one under the other and Sticks and Buttons
-step aside, so the block keeps two rows. Beside the drawing, the first stands under it in Motion's
-place and the second under Buttons, the two of one height; for a pad without Motion, they stand
-under Buttons. One under another, and on a phone held upright, they come first too, under the
-drawing; on a phone held sideways, across Sticks' and Buttons' columns, in their place. A panel's
-card that opens moves nothing that has room to stay: the cards keep their scale and the drawing its
-size and place, and the room under the cards takes what the card changes; where the cards then need
-more room than before, the drawing grows smaller, down to its least, and then the cards, rather than
-have the stage scroll.
-
-Before any pad, each card waits with a dash, the Sticks card with its circles empty, Buttons with a
-standard pad's controls as dashed tiles; on the landing the four stand side by side
-instead, two to a row in a window narrower than 45em, a phone's or a computer's, each up to 17rem,
-wide enough for its line, and the row centred
-under the pad, so the landing names what WebHID adds too, and the empty pad keeps its room above
-them. Each says in a line what it will show ("Every press, and any that counts twice.", "Drift,
-reach and roundness.", "How often, and how evenly, it reports.", "A 3D pad that moves with yours."),
-over a small picture of it in its own parts, played in step with the empty pad's demo: the Buttons
-card's tiles, dashed until the pad's buttons are pressed, then lit, then marked in a lighter line as
-pressed so far; a dot going round each stick's dashed circle as it turns; a histogram's bars rising;
-and two boxes of a solid hairline, as tall as the tiles' two rows, each with three traces in three
-greys, mixed as a real pad's are and drifting slowly, a sketch of the Motion card's traces rather
-than readings. The four are as tall as the tallest, so a line that runs to two in one leaves the row
-even. They play the demo's three rounds with it and rest with it, on what it showed them: the tiles
-it pressed marked and the histogram's bars up, their third round stopping a tenth short of its end,
-before the loop would clear the marks and lower the bars. The demo's button pauses them with it, and
-with reduced motion they stand still. Under the four, chips name what else padbench tests once a pad
-comes: Vibration, Lights and PS5 adaptive triggers.
+Before any pad connects on the website, the standby workbench shows an auto-cycling sliding
+preview of real Xbox Series X|S, PS5 DualSense and Switch Pro Controller drawings in a fixed-height
+slot with click-to-highlight buttons beside four standby diagnostic cards; in the desktop app, the
+compact empty state plays the animated demo over the empty pad outline and waiting cards.
 
 ### Details panel
 
-Which source reads a pad is said in its tools, by the segments where there is a choice (see Pad
-tools), and in What it is, in its Controller tab, with what can be done about it: never under its
-name or at the panel's head. The panel shows no name either, since the stage's heading names the
-pad: its own heading, the pad's name, with the source where several read pads, is for screen
-readers alone.
+The Raw panel is a single scrollable drawer (no tab bar or header), hidden by default and docked on
+the right beside the stage from 45em (or over the stage on narrower screens) when opened by the
+`Raw` toggle or the pad's name; a phone holds it under the `Raw` tab of its menu. Its own heading,
+the pad's reported name (with the source where several read pads), is for screen readers alone since
+the stage already heads the pad. A line stands between each two of its sections:
 
-Its tabs, in order, each an icon over its name in small type, so the names fit the panel's width in
-more languages; where the row has no room for them, as a language's long words can leave it, the
-icons alone, each named in its tooltip and for screen readers; a phone has no details panel, its
-menu holding the same tabs, before Settings (see Layout):
-
-- **Controller:** the pad itself, one part under another, in this order. The pad's name on the stage
-  opens it at the top.
-  - **What it is,** under no heading but one for screen readers, since it starts the tab: its
-    model, or failing one its maker, where its ids are its own, and its family; what it presents
-    as, and in which mode; its name; its ids, with whose they are by name, as "054c:0ce6 (Sony
-    DualSense)": the one pad whose record lists them as its own, or else the lists' name for them,
-    or else the maker behind the vendor id (see Model matching); under the ids, the source reading
-    a pad, as "Read through": WebHID, with Forget, which forgets the pad in WebHID, after which the
-    Gamepad API reads it again where the browser lists it (see WebHID: opt-in, pad by pad); the
-    Gamepad API, with Use WebHID where WebHID could read the pad, which chooses WebHID on it as its
-    segment does; the engine, in the app; or for a pad played back, "Recorded through" its source,
-    and from which recording. Under the source, for a Bluetooth Sony pad WebHID reads in its reduced
-    report, "Switch to its full report", which says so when the pad did not switch; and where the
-    Gamepad API reads a pad with controls it leaves out, a line naming them and where WebHID reads
-    them instead. Then its connection; its report rate, wherever its source counts one, through
-    WebHID and the app's engine, for an XInput pad in the app its state changes a second, and
-    elsewhere "Not measurable here", but for the keyboard, which sends no reports, with a "?" that
-    says what the source counts, by the contract's value (see Help center); its battery, lights,
-    and the colours a Switch Pro Controller stores, in hexadecimal, which a copy may not; its Stick
-    calibration, with its "?", where its stick axes say whose range they are measured against (see
-    Engine messages): "Read from the pad", "None read, so the sticks' figures are estimates", as
-    the Sticks card marks them, or read for one stick alone, which Copy details says too, and
-    nothing for a pad whose reports fix its sticks' range; "Which pad is this?" or "Not this pad?"
-    (see Model matching); its layout, on a pad that has a Layout (see Pad tools), as "Pad · Xbox"
-    with Change, which opens the choices the stage's Layout does, whatever proposed the layout and
-    whether or not the stage has a notice about it; for an XInput pad (`045e:028e`, or no ids and
-    Chrome's name for an XInput pad) whose layout nobody has chosen, a line under it asks "A stick
-    or a leverless board? Choose its layout.", which goes once one is chosen, Pad too, since a
-    GP2040-CE board in its default mode says nothing of what it is; its spec sheet, with Load specs
-    (see Spec sheets), or "No specs yet · Tell us", which opens Feedback; and what padbench can play
-    or set on the pad, by what it presents as, each under its pad tool's name with what it is on
-    that pad (see Pad tools): on a DualSense, Vibrate, "A voice coil in each grip", Light, "Light
-    bar and player lights", Triggers, "Adaptive L2 and R2", and Calibrate, "Stick centre and
-    range, kept in the pad"; on a DualShock 4, Vibrate, "A motor in each grip", Light, "Light
-    bar", and the same Calibrate; on a Switch Pro Controller, Vibrate, "A linear actuator
-    in each grip", and Light, "Player lights and Home ring"; on a Switch 2 Pro Controller, the same
-    Vibrate, and Light, "Player lights"; on an Xbox pad with trigger motors, Vibrate alone, "A motor
-    in each grip and in each trigger", since Windows runs its light (see Light test); and on any
-    other pad, Vibrate alone, "Each motor on its own, then both". Each is listed where the source
-    reading the pad plays or sets it, as the pad tools do, and where the Gamepad API reads the pad
-    and WebHID would, "through WebHID", which the source's Use WebHID reaches, with no button of its
-    own. What neither reaches is left out, with no reason given, and so is everything for a pad
-    played back, since nothing can be sent to a recording. For the keyboard, its test area and key
-    mapping follow (see Keyboard source), unless it plays from a recording. Its rows read as a
-    table: each over a faint line, the label muted and in smaller type, the value heavier, in the
-    text's colour.
-  - **Its details, to send:** Copy details, and Check every control, which records the pad while it
-    walks through each control in its guide, then shares or saves the file, the pad's details
-    inside it (see Sending a pad's details).
-  - **Opposite directions (SOCD),** once something is known of them: what the pad does with left and
-    right, and with up and down, held together: both reported, neutral, last or first pressed wins,
-    or one direction that always wins, with Check again, which opens the check; until then nothing,
-    since Games has the check, and a leverless layout or the keyboard the Opposite directions card
-    (see The cards). Watching alone proves only that both were reported, which is counted while the
-    pad is used and stands until a later check. The rest takes the SOCD check, in a dialog of its
-    own, which Games and the card open: a guided check of eight steps, each holding a direction,
-    adding or letting go of its opposite, and pressing an attack button as a marker. The check is
-    handed a report at a time, once all of its changes are in, since a source hands a report's
-    changes over one by one, the attack buttons before the d-pad: a marker is read with the
-    directions its report brought, and one direction swapped for the other in a report is never
-    both. A step counts only if its first direction was pressed alone before it, reported on its own
-    straight after neither or both, and the other not since, and each step that adds is followed by
-    one that lets go of the first and keeps the other, which reads the other alone on every board if
-    the player held it, so a direction never added is caught; both still reported there asks for the
-    first to be let go. One let go too early cannot be caught, so any result but both reported and
-    neutral is said to be read as the player held them. The check starts as its dialog opens and
-    runs only while it is open: closing it stops it. A screen reader hears each step, why a press
-    did not count, even the same reason again, and the results from one live region that is always
-    there, and the dialog's one button keeps focus as it turns from Stop checking to Check again and
-    back. The keyboard's test area moves into the dialog while the check runs (see Keyboard source).
-    Neutral comes with a note that where a pad, or the way it is read, cannot report both at once,
-    as a hat cannot (the DualSense's d-pad, Chrome's and Firefox's hat conversion, Apple's
-    GameController), neither is what a game receives too. Results last for the connection.
-- **Raw,** for every pad, a phone's included: the pad as its source reports it, before padbench
-  reads it. In order: what the source reported (the id, the mapping, the buttons and axes; for a HID
-  pad its product name and its collections, laid out to be read: each one's usage, as `0001:0005`,
-  named where it is a controller's or its maker's own, the input reports it declares, as the raw
-  report view captions them, and its items, folded away under their count, in a table of their
-  report, size in bits, count, usages, logical range and the flags that set them apart, scrolling
-  sideways where the panel is narrower; the device key and the model it is recognised as, whether
-  button changes are complete or sampled, and what the polling rate counts, each with a "?" chosen
-  by the source's value), the pad's touchpad and battery as read, and whether its motion is read,
-  and calibrated by the pad's own calibration or so approximate, its values being in the tab's
-  motion section, the first of the three not read, or read only once the pad is switched to its
-  full report, with a "?" that says why, by that value (see Help center); for a pad with touch
-  sensors, those touched, by name, or that none is; and for an engine pad the axis rows and the
-  motion rows the page receives a second, beside "Send every sample (no thinning)" (see Engine
-  messages), counts that through WebHID, where every row reaches the page, would only repeat the
-  report rate; Record, which records the pad to a file, unless it plays from
-  a recording, and Open recording, which plays one back (see Recordings); the buttons and axes live,
-  as the source reports them, each control by its label beside where it sits in the pad's report
-  ("B6", "[7].5", "A0", "sThumbLX"), which shows nowhere else, and under them, where the source
-  counts chatter and a control bounced, "Every bounce" (see The cards); each axis live, with the
-  lowest and highest it reached and its raw value, any axis that is no stick's or trigger's among
-  them, a numbered one once it has moved, those that have not named on one line, "Not moved yet", as
-  a browser lists slots a pad never moves (see Model matching); where the source reads the motion
-  sensors, the motion as padbench reads it: the tilt, its pitch, roll and yaw, as the Motion card's
-  pad is turned, the gyroscope's three values with its drift at rest once the pad has lain still,
-  and the accelerometer's with the gravity they add up to, as figures alone, since the Motion card
-  draws their traces; for a pad two sources read, how its two readings compare (see Comparison
-  view); and where the source passes on raw reports, the raw report view, with the guided capture at
-  its end (see WebHID: opt-in, pad by pad). None of it waits for A B X Y Y B A (see Hidden things).
-  A line stands between each two of its sections.
+- **What the source reported:** the source reading the pad ("Read through": WebHID with `Forget`,
+  Gamepad API with `Use WebHID` where WebHID could read it, the engine in the app, or "Recorded
+  through" for a played-back file, plus "Switch to its full report" for a Bluetooth Sony pad in
+  reduced mode); the raw id, mapping, buttons/axes counts or HID product name and collections
+  (usages, declared reports, and folded item table); the device key and recognised model, with
+  `Which pad is this?` / `Not this pad?` for ambiguous or misidentified models; stick calibration
+  status; touchpad, motion and battery as reported (with a single `?` on the first unread extra);
+  touch sensors where present; and for an engine pad the live axis/motion sample rates beside "Send
+  every sample (no thinning)".
+- **Help improve (`Send its details`):** shown for unmapped devices, after a control check, or with
+  debugging details enabled: `Copy details` and `Check every control` (see Sending a pad's details),
+  followed by any details embedded in a played-back recording.
+- **Keyboard test area & key mapping** when reading the keyboard (unless playing a recording).
+- **Opposite directions (SOCD),** once something is known of them, with `Check again` to reopen the
+  guided SOCD dialog (see Pad tools).
+- **Live, as reported:** buttons and axes by label beside their raw report positions (`B6`, `[7].5`,
+  `A0`, `sThumbLX`), plus `Every bounce` listing recent chatter events when the source measures
+  chatter; each axis with its lowest, highest and raw values; motion figures (tilt, gyro with rest
+  drift, accelerometer with gravity sum) when the source reads motion; side-by-side comparison when
+  two sources read the same pad; and raw HID reports when available.
+- **Record & Open recording,** at the bottom of the panel behind the debugging details toggle
+  (`A B X Y Y B A`, see Hidden things): `Record` and `Open recording` side by side on one row (plus
+  the guided capture under raw reports).
 
 ### Status bar
 
@@ -4391,10 +4177,10 @@ is sent anywhere. It is built on Recordings: the same recorder records the pad, 
 it, and the same Open recording plays it back; what it adds is the guide, automatic upload on
 padbench.com, optional sharing/saving, and the pad's details in the file.
 
-- **Under what the pad is,** in its Controller tab, where anyone can find it: a line explaining
-  that Check every control sends the result and controller details to padbench.com automatically
-  (or records and gathers details locally off padbench.com), over Copy details and Check every
-  control.
+- **Under what the source reported,** in the Raw panel (shown for unmapped devices, after a check, or
+  when debugging details are enabled): a line explaining that Check every control sends the result
+  and controller details to padbench.com automatically (or records and gathers details locally off
+  padbench.com), over Copy details and Check every control.
 - **Copy details** copies the test details, as Feedback attaches them (see Feedback), with what the
   source reported, as the Raw tab lists it: the buttons and axes the Gamepad API counts, a HID pad's
   product name and its collections whole, as JSON, and whether its touchpad, motion and battery are
@@ -4445,7 +4231,7 @@ padbench.com, optional sharing/saving, and the pad's details in the file.
   padbench.com.`, or a fallback note if offline). Done is the primary action once uploaded, while
   Share (where the browser shares files), Save the recording, and Copy details stay available as
   optional secondary actions. Off padbench.com, nothing is sent and Share/Save stays primary. The
-  Controller tab keeps what the check found, its upload status, and Share/Save once the guide is
+  Raw panel keeps what the check found, its upload status, and Share/Save once the guide is
   closed. Browsers share only some kinds of file, Chrome text but not JSON lines, so where a
   `.jsonl` cannot be shared, the same lines go as a `.txt` file, which Open recording opens as
   well.
@@ -4454,11 +4240,11 @@ padbench.com, optional sharing/saving, and the pad's details in the file.
   controls in this browser, where one does (see Recordings), from the check, from Record and from
   the stage's notice alike, so the file alone says which pad, browser and system it came from, how
   the check went, and which numbered control is which.
-- **Reading it:** the developer opens the file with Open recording, in a pad's Raw tab or among the
-  debugging details (see Hidden things), which plays the pad back as it was read, every panel
-  measuring it as the friend's did (see Recordings); a recording saved with a map, from a check or a
-  guided capture, plays back named by it; and the played-back pad's Controller tab shows the details
-  it was saved with, under "Details sent with the recording".
+- **Reading it:** the developer opens the file with Open recording, in the Raw panel (under
+  debugging details) or the status bar's debugging chip (see Hidden things), which plays the pad
+  back as it was read, every panel measuring it as the friend's did (see Recordings); a recording
+  saved with a map, from a check or a guided capture, plays back named by it; and the played-back
+  pad's Raw panel shows the details it was saved with, under "Details sent with the recording".
 - **Not offered** for a pad played back from a recording, which has nothing new to record; not
   started, with the reason, for a pad whose drawing shows nothing to ask for; and waiting, with the
   reason, while a recording is being made of another pad or of this one from its Raw tab, since
@@ -5094,7 +4880,7 @@ Details:
   round trip. `tests/head.test.ts` checks the order on every page.
 - **Saved** in local storage, in the app too, because a `<head>` script cannot read a file before
   the first paint. The app draws its own title bar, so the mode needs nothing from the host.
-- **The same in every window:** a mode or High contrast chosen in one of padbench's pages shows at
+- **The same in every window:** a mode chosen in one of padbench's pages shows at
   once in its others open beside it, the app's two windows, the tester's and Help's, and the
   website's tabs, such as Help's beside the tester's: the `<head>` script puts the saved choice
   on the page again on the `storage` event another page's change fires, and the pickers follow.

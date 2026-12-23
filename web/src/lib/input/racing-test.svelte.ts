@@ -5,13 +5,13 @@
 // this browser, once changed. The game comes with the test's dialog, a chunk of its own loaded as it first opens
 // (docs/plan.md, Performance), so only its types are imported here.
 
-import type { DeviceId, DeviceInfo } from './contract';
+import type { DeviceId } from './contract';
 import type { Curve } from '$lib/model/response';
 import type { RacingGame } from '$lib/model/racing/game';
 import type { RacingReadings } from '$lib/model/racing/readings';
 import type { SpeedUnit } from '$lib/model/racing/speed';
 import type { SteeringSettings } from '$lib/model/racing/steering';
-import { hasLeftStick } from './dodge-test.svelte';
+export { takesRacingTest } from './game-checks';
 
 /** Where the page remembers the settings. */
 export const RACING_KEY = 'padbench.racing';
@@ -28,18 +28,6 @@ const DEFAULTS: RacingSettings = { lock: 90, curve: 'linear', speed: 'kmh' };
 const LOCK_RANGE = { least: 30, most: 180, step: 10 };
 const CURVES: readonly Curve[] = ['linear', 'exponential', 'dynamic'];
 const SPEED_UNITS: readonly SpeedUnit[] = ['kmh', 'mph'];
-
-/** Whether a device can take the test: it has a left stick, which steers where its turn is not
- * read, and triggers or shoulders, which drive and brake. */
-export function takesRacingTest(info: DeviceInfo): boolean {
-  const has = (id: string) =>
-    info.axes.some((axis) => axis.id === id) || info.buttons.some((button) => button.id === id);
-  return (
-    hasLeftStick(info) &&
-    ((has('left_trigger') && has('right_trigger')) ||
-      (has('left_shoulder') && has('right_shoulder')))
-  );
-}
 
 export class RacingTest {
   /** The pad the test watches, while its dialog is open. */

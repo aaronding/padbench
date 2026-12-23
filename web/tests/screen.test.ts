@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { WHERE_TOOLS_WORK } from '../src/lib/help/entries';
 import { phoneBrowser } from './phone';
 
 // The screen's frame (docs/plan.md, The screen): the controller tabs, "+N" and All, choosing
@@ -122,16 +121,14 @@ function layout(page: Page) {
 }
 
 /** Draws the chosen pad as a layout, from Layout's choices, and with a label set where one is
- * given, from the label sets on the drawing. */
+ * given, from the same menu. */
 async function pickLayout(page: Page, name: string, labels?: string): Promise<void> {
   await layout(page).click();
   await page.locator('.menu:visible').getByRole('button', { name, exact: true }).click();
-  if (labels) await labelSets(page).getByRole('button', { name: labels, exact: true }).click();
-}
-
-/** The label sets on the chosen pad's drawing. */
-function labelSets(page: Page) {
-  return page.locator('#stage .frame').getByRole('group', { name: 'Labels', exact: true });
+  if (labels) {
+    await layout(page).click();
+    await page.locator('.menu:visible').getByRole('button', { name: labels, exact: true }).click();
+  }
 }
 
 /** Runs `check`, which compares boxes on the stage, until it passes. The stage sizes the drawing
@@ -295,11 +292,13 @@ test('All draws every controller at once, with no details, and a caption goes ba
   await page.goto('/');
   await connect(page, [DUALSENSE, XBOX]);
   await expect(page.locator('.stage .live-pad')).toHaveCount(1);
-  const panel = page.getByRole('complementary', { name: 'Details' });
-  const button = page.getByRole('button', { name: 'Details panel' });
-  // Hidden by its button before All, the panel comes back with a pad chosen from its caption.
-  await button.click();
+  const panel = page.getByRole('complementary', { name: 'Raw' });
+  const button = page.getByRole('button', { name: 'Raw', exact: true });
+  // Hidden by default; opened by its button before All, the panel comes back with a pad chosen from
+  // its caption.
   await expect(panel).toBeHidden();
+  await button.click();
+  await expect(panel).toBeVisible();
 
   await page.getByRole('button', { name: 'All 2' }).click();
   await expect(page.getByRole('button', { name: 'All 2' })).toHaveAttribute('aria-pressed', 'true');
@@ -380,23 +379,20 @@ for (const [name, width, height] of [
   });
 }
 
-test('the stick circles are in the Sticks card, under the drawing, never one at each side', async ({
+test('the stick circles are in the Sticks card, never one at each side of the drawing', async ({
   page
 }) => {
   await fakeGamepads(page);
-  // A pad with only Sticks and Buttons, as the Gamepad API reads every pad, has them under the
-  // drawing: two to a row where two fit side by side, Sticks beside Buttons and as tall, its circles
-  // over its figures; one under another, at the figures' sides. Beside the drawing is for a pad
-  // with Polling rate or Motion too (controllers.test.ts).
-  for (const [viewport, place] of [
-    [{ width: 1366, height: 768 }, 'paired'],
-    [{ width: 1024, height: 1300 }, 'paired'],
-    [{ width: 900, height: 1000 }, 'under']
+  // In the page-view layout, Sticks holds both stick circles side-by-side over its figures (beside
+  // the drawing on wide viewports, or stacked below it on narrow ones), while Buttons sits below
+  // the drawing.
+  for (const [viewport, sideBySide] of [
+    [{ width: 1366, height: 768 }, true],
+    [{ width: 900, height: 1000 }, false]
   ] as const) {
     await page.setViewportSize(viewport);
     await page.goto('/');
     await connect(page, [XBOX]);
-    await page.locator('[data-focus-toggle]').click();
     const card = page.locator('#stage [data-tile="sticks"]');
     const circles = card.locator('.stick-circle');
     await expect(circles).toHaveCount(2);
@@ -407,57 +403,19 @@ test('the stick circles are in the Sticks card, under the drawing, never one at 
       page.locator('#stage [data-tile="buttons"]').boundingBox()
     ]);
     const [left, right] = await Promise.all((await circles.all()).map((c) => c.boundingBox()));
+    // Both circles stay inside the Sticks card above its figures, never flanking the drawing.
     for (const circle of [left!, right!]) {
-      expect(circle.y).toBeGreaterThanOrEqual(drawing!.y + drawing!.height - 1);
-      if (place !== 'under') expect(circle.y + circle.height).toBeLessThanOrEqual(figures!.y + 1);
+      expect(circle.x).toBeGreaterThanOrEqual(sticks!.x - 1);
+      expect(circle.x + circle.width).toBeLessThanOrEqual(sticks!.x + sticks!.width + 1);
+      expect(circle.y + circle.height).toBeLessThanOrEqual(figures!.y + 1);
     }
-    if (place === 'paired') {
-      expect(sticks!.x + sticks!.width).toBeLessThanOrEqual(buttons!.x);
-      expect(Math.abs(sticks!.y - buttons!.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(sticks!.height - buttons!.height)).toBeLessThanOrEqual(1);
-      // In the stage's middle, each card 19rem wide at the scale the cards stand at, rather than
-      // stretched to its ends, the drawing's room reaching down to them, the gap between the
-      // stage's rows apart, and the drawing no wider than the two. At the stage's foot, where the
-      // drawing takes all the height they leave; or where the stage has room to spare, as on the
-      // tall window, with the cards grown, here as far as the stage's width lets them, and what
-      // is left as much over the drawing as under them.
-      const room = (await page.locator('.stage .drawing').boundingBox())!;
-      const frame = (await page.locator('.stage .frame').boundingBox())!;
-      expect(sticks!.y - (room.y + room.height)).toBeCloseTo(10, 0);
-      expect(frame.width).toBeLessThanOrEqual(buttons!.x + buttons!.width - sticks!.x + 1);
-      const stage = await page.locator('#stage').evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
-        return {
-          middle: box.x + box.width / 2,
-          bottom: box.bottom,
-          foot: box.bottom - parseFloat(style.paddingBlockEnd),
-          head: element.querySelector(':scope > .head')!.getBoundingClientRect().bottom,
-          scale: Number(style.getPropertyValue('--scale')) || 1,
-          scrolls: element.scrollHeight > element.clientHeight
-        };
-      });
-      expect(stage.scrolls).toBe(false);
-      expect(sticks!.width / stage.scale).toBeCloseTo(19 * 16, 0);
-      expect(buttons!.width / stage.scale).toBeCloseTo(19 * 16, 0);
-      if (viewport.height === 768) {
-        expect(stage.scale).toBeCloseTo(1, 1);
-      } else {
-        expect(stage.scale).toBeGreaterThan(1);
-        const over = room.y - stage.head;
-        const under = stage.bottom - (sticks!.y + sticks!.height);
-        expect(over).toBeGreaterThan(20);
-        expect(Math.abs(over - under)).toBeLessThanOrEqual(2);
-      }
-      expect(Math.abs((sticks!.x + buttons!.x + buttons!.width) / 2 - stage.middle)).toBeLessThan(
-        2
-      );
-    } else if (place === 'under') {
-      expect(left!.x + left!.width).toBeLessThanOrEqual(figures!.x + 1);
-      expect(right!.x).toBeGreaterThanOrEqual(figures!.x + figures!.width - 1);
-    }
-    // The left stick's on the left, as on the pad.
     expect(left!.x).toBeLessThan(right!.x);
+    expect(buttons!.y).toBeGreaterThanOrEqual(drawing!.y + drawing!.height - 1);
+    if (sideBySide) {
+      expect(drawing!.x + drawing!.width).toBeLessThanOrEqual(sticks!.x + 1);
+    } else {
+      expect(sticks!.y).toBeGreaterThanOrEqual(drawing!.y + drawing!.height - 1);
+    }
   }
 });
 
@@ -557,80 +515,41 @@ test('the drawing and the controls are not selected with the text around them', 
   expect(await selectable(page.locator('#stage ul.buttons'))).toBe(true);
 });
 
-test("from 45em the details panel is docked beside the stage, headed by the pad's name and tools", async ({
+test("from 45em the Raw panel docks beside the stage when opened, headed by the pad's name and tools", async ({
   page
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE]);
+  const panel = page.getByRole('complementary', { name: 'Raw' });
+  await expect(panel).toBeHidden();
   await page.locator('[data-focus-toggle]').click();
-  const panel = page.getByRole('complementary', { name: 'Details' });
   await expect(panel).toBeVisible();
   // Beside the stage, level with it, not over it.
   const box = (await panel.boundingBox())!;
   const stage = (await page.locator('#stage').boundingBox())!;
   expect(box.y).toBe(stage.y);
   expect(stage.x + stage.width).toBeLessThanOrEqual(box.x + 1);
-  // The pad's name heads the stage, with nothing under it that the drawing or What it is says
-  // already, and its tools at the heading's end, in a small bar no wider than what it holds.
+  // The pad's name heads the stage with its USB IDs under it, and its tools at the heading's end.
   await expect(heading(page).locator('.name')).toHaveText('Sony DualSense');
-  await expect(heading(page).locator('.about')).toHaveCount(0);
+  await expect(heading(page).locator('[data-ids]')).toHaveText('054c:0ce6');
   const bar = page.locator('#stage .pad-tools');
-  await expect(bar.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
+  await expect(bar.getByRole('group', { name: 'Read through' })).toBeVisible();
   const name = (await heading(page).boundingBox())!;
   const tools = (await bar.boundingBox())!;
   expect(tools.x).toBeGreaterThan(name.x + name.width);
-  expect(Math.abs(tools.x + tools.width - (stage.x + stage.width))).toBeLessThan(24);
   expect(tools.width).toBeLessThan(stage.width * 0.6);
-  // The name opens the Controller tab at what the pad is, at the tab's top.
-  const controller = page.getByRole('tab', { name: 'Controller' });
-  const body = panel.locator('#details-tab');
-  const scrolled = () => body.evaluate((element) => element.scrollTop);
-  await page.getByRole('tab', { name: 'Raw' }).click();
+  // Clicking the pad's name opens the Raw panel when closed.
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  await expect(panel).toBeHidden();
   await heading(page).getByRole('button', { name: 'Sony DualSense' }).click();
-  await expect(controller).toHaveAttribute('aria-selected', 'true');
-  await expect.poll(scrolled).toBe(0);
-  // The top bar's button hides it; it has no close button of its own.
+  await expect(panel).toBeVisible();
+  // The Raw button hides it; it has no close button of its own.
   await expect(panel.getByRole('button', { name: /Close/ })).toHaveCount(0);
 });
 
-test("the details' tabs show their names, or where those have no room, their icons alone", async ({
-  page
-}) => {
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await fakeGamepads(page);
-  await page.goto('/');
-  await connect(page, [DUALSENSE]);
-  await page.locator('[data-focus-toggle]').click();
-  const tabs = page.getByRole('tablist', { name: 'Details' }).getByRole('tab');
-  const names = ['Controller', 'Raw'];
-  // Both have room for their names, each under its icon.
-  await expect(tabs).toHaveText(names);
-  for (const tab of await tabs.all()) await expect(tab.locator('svg')).toHaveCount(1);
-
-  // Names as long as some languages' leave the icons alone, each still named, in its tooltip too.
-  // The rule goes in through the CSSOM, which the page's security policy allows, unlike a tag.
-  await page.evaluate(() => {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync('#details .tab, #details [role="tab"] { font-size: 72px }');
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-  });
-  await expect(tabs).toHaveText(names.map(() => ''));
-  for (const [i, name] of names.entries()) {
-    await expect(tabs.nth(i)).toHaveAccessibleName(name);
-    await expect(tabs.nth(i)).toHaveAttribute('title', name);
-  }
-  const row = (await page.locator('#details .tabs').boundingBox())!;
-  const last = (await tabs.last().boundingBox())!;
-  expect(last.x + last.width).toBeLessThanOrEqual(row.x + row.width);
-  await page.getByRole('tab', { name: 'Raw' }).click();
-  await expect(page.getByRole('tab', { name: 'Raw' })).toHaveAttribute('aria-selected', 'true');
-});
-
-test("a phone's menu holds the details' tabs and the settings, over the drawing", async ({
-  page
-}) => {
+test("a phone's menu holds Raw and Settings, over the drawing", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await phoneBrowser(page);
   await fakeGamepads(page);
@@ -651,28 +570,22 @@ test("a phone's menu holds the details' tabs and the settings, over the drawing"
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
 
   await connect(page, [DUALSENSE, XBOX]);
-  // No status bar, no details panel and no panel button: what they would hold is in the menu.
+  // No status bar, no details panel and no Raw toggle button: what they would hold is in the menu.
   await expect(page.locator('footer.status')).toBeHidden();
   await expect(page.getByRole('complementary', { name: 'Details' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Details panel' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Raw', exact: true })).toBeHidden();
   await expect(page.locator('.stage .live-pad')).toBeVisible();
   // The menu's button stands in the middle of the top bar's height.
   const [bar, button] = await Promise.all(
     [page.locator('header.top'), menu].map(async (locator) => (await locator.boundingBox())!)
   );
   expect(Math.abs(button.y + button.height / 2 - (bar.y + bar.height / 2))).toBeLessThan(1);
-  // The pad's tools stand beside its name, as icons, where they fit.
-  const light = page.locator('#stage').getByRole('button', { name: 'Light', exact: true });
-  const name = (await heading(page).boundingBox())!;
-  const tools = (await light.boundingBox())!;
-  expect(tools.y).toBeLessThan(name.y + name.height);
-  expect(tools.width).toBeLessThan(48);
 
-  // With a controller, three tabs of one width, each an icon beside its name: the details'
-  // Controller and Raw, then Settings; it opens at Controller, over the drawing.
+  // With a controller, two tabs of one width, each an icon beside its name: Raw and Settings; it
+  // opens at Raw, over the drawing.
   await menu.click();
-  await expect(tablist.getByRole('tab')).toHaveText(['Controller', 'Raw', 'Settings']);
-  await expect(tab('Controller')).toHaveAttribute('aria-selected', 'true');
+  await expect(tablist.getByRole('tab')).toHaveText(['Raw', 'Settings']);
+  await expect(tab('Raw')).toHaveAttribute('aria-selected', 'true');
   await expect(drawer.getByRole('tabpanel')).toContainText('054c:0ce6');
   const widths = await tablist
     .getByRole('tab')
@@ -702,10 +615,10 @@ test("a phone's menu holds the details' tabs and the settings, over the drawing"
   await tab('Settings').click();
   await page.mouse.click(4, 700);
   await expect(drawer).toBeHidden();
-  // The pad's name opens it at Controller, as it opens the docked panel's.
+  // The pad's name opens it at Raw, as it opens the docked panel.
   await heading(page).locator('.name').click();
   await expect(drawer).toBeVisible();
-  await expect(tab('Controller')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('Raw')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
 
@@ -729,7 +642,7 @@ test("a phone's menu holds the details' tabs and the settings, over the drawing"
     .getByRole('button', { name: /XInput/ })
     .click();
   await menu.click();
-  await expect(tab('Controller')).toBeVisible();
+  await expect(tab('Raw')).toBeVisible();
 
   // Settings: the mode and the language, and the rest, ordinary rows where the pointer is a mouse.
   await tab('Settings').click();
@@ -818,14 +731,24 @@ test("on a phone, the pad tools' menus stay on the screen, however large its tex
   expect(right).toBeLessThanOrEqual(375 - 8 + 0.5);
 });
 
-test("a narrow window on a computer keeps the pad's tools, the source's segments among them, on the screen", async ({
+test("a narrow window on a computer keeps the pad's tools, the source's segments, and top-bar Games on the screen", async ({
   page
 }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setViewportSize({ width: 800, height: 768 });
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE]);
-  await expect(page.locator('#stage').getByRole('button', { name: 'WebHID' })).toBeVisible();
+  // Below 58em on desktop, Tester/Polling rate collapse into the switcher while Games and Help stay
+  // accessible in the top bar.
+  const top = page.getByRole('banner');
+  await expect(top.locator('[data-mobile-nav]')).toBeVisible();
+  await expect(top.getByRole('button', { name: 'Games', exact: true })).toBeVisible();
+  await expect(top.getByRole('link', { name: 'Help', exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(
+    page.locator('#stage .pad-tools').getByRole('button', { name: 'WebHID', exact: true })
+  ).toBeVisible();
   const across = await page.evaluate(() => {
     const root = document.documentElement;
     return root.scrollWidth - root.clientWidth;
@@ -942,11 +865,11 @@ test.describe('on a phone held sideways', () => {
     }
     expect(motors.x).toBeGreaterThanOrEqual(after.x + after.width);
 
-    // The name opens the menu at Controller, over the drawing, scrolling inside where it is taller
+    // The name opens the menu at Raw, over the drawing, scrolling inside where it is taller
     // than the screen leaves, so the page stays one screen.
     await heading(page).locator('.name').tap();
     const drawer = page.locator('.phone-menu .drawer');
-    await expect(drawer.getByRole('tab', { name: 'Controller', exact: true })).toHaveAttribute(
+    await expect(drawer.getByRole('tab', { name: 'Raw', exact: true })).toHaveAttribute(
       'aria-selected',
       'true'
     );
@@ -1149,7 +1072,7 @@ test('a pad drawn by a guess says so, and "Not now" hides it from then on', asyn
   await expect(notice).toHaveCount(0);
   await page.reload();
   await connect(page, [UNKNOWN]);
-  await expect(chosen(page)).toBeVisible();
+  await expect(heading(page)).toBeVisible();
   await expect(page.locator('.screen')).toHaveAttribute('data-models', 'read');
   await expect(page.locator('[data-notice]')).toHaveCount(0);
 });
@@ -1167,59 +1090,6 @@ test('a pad padbench can place, or one the player chose a drawing for, has no su
   await expect(page.locator('[data-notice="layout"]')).toBeVisible();
   await pickLayout(page, 'Fight pad', 'PlayStation');
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
-});
-
-test('What it is says how the pad is drawn, and its Change opens the choices Layout does', async ({
-  page
-}) => {
-  await fakeGamepads(page);
-  await page.goto('/');
-  await connect(page, [UNKNOWN, DUALSENSE]);
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  const row = page.locator('article.controller [data-layout]');
-  const name = row.locator('[data-layout-name]');
-  await expect(name).toHaveText('Pad · Xbox');
-
-  // A choice there draws the pad so on the stage too, as one in the pad tools' Layout does.
-  const change = row.getByRole('button', { name: 'Change layout' });
-  await change.click();
-  await page
-    .locator('.menu:visible')
-    .getByRole('button', { name: 'Fight pad', exact: true })
-    .click();
-  await expect(name).toHaveText('Fight pad · Xbox');
-  await expect(layout(page)).toHaveAttribute('title', 'Fight pad · Xbox');
-  // The label sets are on the drawing, not among the choices, and the row names the one chosen.
-  await change.click();
-  await expect(page.locator('.menu:visible').getByRole('group', { name: 'Labels' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await labelSets(page).getByRole('button', { name: 'PlayStation', exact: true }).click();
-  await expect(name).toHaveText('Fight pad · PlayStation');
-  await expect(layout(page)).toHaveAttribute('title', 'Fight pad · PlayStation');
-
-  // A pad drawn as itself has no Layout, here as in the pad tools.
-  await tabs(page).nth(1).click();
-  await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
-  await expect(page.locator('article.controller [data-layout]')).toHaveCount(0);
-});
-
-test('an XInput pad nobody chose a layout for is asked which it is, until one is chosen', async ({
-  page
-}) => {
-  await fakeGamepads(page);
-  await page.goto('/');
-  await connect(page, [XBOX]);
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  const ask = page.locator('article.controller [data-layout-ask]');
-  await expect(ask).toHaveText('A stick or a leverless board? Choose its layout.');
-  // Pad, as it is drawn already, answers it too.
-  await page
-    .locator('article.controller [data-layout]')
-    .getByRole('button', { name: 'Change layout' })
-    .click();
-  await page.locator('.menu:visible').getByRole('button', { name: 'Pad', exact: true }).click();
-  await expect(ask).toHaveCount(0);
-  await expect(page.locator('article.controller [data-layout-name]')).toHaveText('Pad · Xbox');
 });
 
 test('a pad whose ids padbench knows is drawn as they say, with their labels', async ({ page }) => {
@@ -1258,51 +1128,31 @@ test('a pad is drawn as a guess, and says so, when the models cannot be read', a
   );
 });
 
-test('Vibrate is offered where it can run, and the Controller tab lists what padbench reaches', async ({
+test('Vibrate plays each motor where the browser rumbles the pad, and DualSense cards offer WebHID', async ({
   page
 }) => {
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE, XBOX]);
-  const toolbar = page.locator('#stage .pad-tools');
-  const vibrate = toolbar.getByRole('button', { name: 'Vibrate' });
-  const tab = page.locator('article.controller');
-  const feature = (name: string) => tab.locator(`[data-feature="${name}"]`);
-  const useWebHid = tab.locator('[data-source]').getByRole('button', { name: 'Use WebHID' });
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  // The fakes have no actuator, as a browser without one. On the PlayStation stage, where the
-  // browser has WebHID, which could rumble a DualSense and set its lights and triggers, Vibrate is
-  // there to choose it, as Light is, and the tab lists all three through WebHID, which Use WebHID,
-  // beside the source, reaches; where the browser has no WebHID, it lists none of them.
+  // Without a browser actuator on DualSense, the Light, Triggers and Vibrate cards sit on the stage
+  // offering Use WebHID where the browser has it, and Raw's source row offers Use WebHID too.
   const hid = await page.evaluate(() => 'hid' in navigator);
-  await expect(toolbar.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
-  if (hid) {
-    await expect(vibrate).toHaveAttribute('aria-pressed', 'false');
-    await expect(feature('vibrate')).toHaveText('A voice coil in each grip, through WebHID');
-    await expect(feature('light')).toHaveText('Light bar and player lights, through WebHID');
-    await expect(feature('triggers')).toHaveText('Adaptive L2 and R2, through WebHID');
-    await expect(useWebHid).toHaveText('Use WebHID');
-  } else {
-    await expect(vibrate).toHaveCount(0);
-    await expect(tab.locator('[data-feature]')).toHaveCount(0);
-    await expect(useWebHid).toHaveCount(0);
-  }
-  // WebHID cannot rumble an Xbox pad either, so for one the browser cannot rumble, nothing is
-  // listed: no Vibrate, and no Light, since Windows runs an Xbox pad's light.
-  await tabs(page).nth(1).click();
-  await expect(vibrate).toHaveCount(0);
-  // Under the list, a link to Help's table of which tests and tools work where, in a new tab, so
-  // what is left out can be looked up.
-  const where = tab.locator('[data-what-works-where]');
-  await expect(where).toHaveText('What works where');
-  await expect(where).toHaveAttribute('target', '_blank');
-  expect(await where.evaluate((a) => (a as HTMLAnchorElement).href)).toMatch(
-    new RegExp(`${WHERE_TOOLS_WORK}$`)
-  );
-  await expect(toolbar.getByRole('button', { name: 'Light' })).toHaveCount(0);
-  await expect(tab.locator('[data-feature]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-light-panel]')).toBeVisible();
+  await expect(page.locator('#stage [data-trigger-card]')).toBeVisible();
+  await expect(page.locator('#stage [data-motor-test]')).toBeVisible();
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  const useWebHid = page
+    .locator('article.controller [data-source]')
+    .getByRole('button', { name: 'Use WebHID' });
+  if (hid) await expect(useWebHid).toHaveText('Use WebHID');
+  else await expect(useWebHid).toHaveCount(0);
 
-  // The Xbox pad gets an actuator that lists the rumble among its effects, as Chrome gives one.
+  // On Xbox 360 without an actuator, there is no Light or Vibrate card until an actuator appears.
+  await tabs(page).nth(1).click();
+  await expect(page.locator('#stage [data-light-panel]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-motor-test]')).toHaveCount(0);
+
+  // The Xbox pad gets an actuator that lists dual-rumble among its effects, as Chrome gives one.
   const actuator = (effects: string[], result: string) =>
     page.evaluate(
       ([effects, result]) => {
@@ -1315,6 +1165,10 @@ test('Vibrate is offered where it can run, and the Controller tab lists what pad
           playEffect(type: string, params: unknown) {
             rumbled.push([type, params]);
             return Promise.resolve(result);
+          },
+          reset() {
+            rumbled.push(['reset']);
+            return Promise.resolve('complete');
           }
         };
       },
@@ -1323,35 +1177,28 @@ test('Vibrate is offered where it can run, and the Controller tab lists what pad
   await actuator(['dual-rumble'], 'complete');
   await tabs(page).nth(0).click();
   await tabs(page).nth(1).click();
-  await expect(feature('vibrate')).toHaveText('Each motor on its own, then both');
-  await expect(feature('vibrate')).toHaveAttribute('data-reach', 'here');
-  await vibrate.click();
-  // The vibration test: the left motor alone, the strong one, then the right, the weak one, then
-  // both, each for half a second.
-  const effect = (strongMagnitude: number, weakMagnitude: number) => [
-    'dual-rumble',
-    { duration: 500, startDelay: 0, strongMagnitude, weakMagnitude }
-  ];
+  const card = page.locator('#stage [data-motor-test]');
+  const left = card.locator('[data-motor-row="left"] [data-play]');
+  const right = card.locator('[data-motor-row="right"] [data-play]');
+  await left.click();
+  const rumble = { duration: 1000, startDelay: 0 };
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { rumbled: unknown[] }).rumbled))
-    .toEqual([effect(0.8, 0), effect(0, 0.8), effect(0.8, 0.8)]);
-  await expect(toolbar.locator('.said')).toBeEmpty();
+    .poll(() => page.evaluate(() => (window as unknown as { rumbled: unknown[] }).rumbled[0]))
+    .toEqual(['dual-rumble', { ...rumble, strongMagnitude: 0.5, weakMagnitude: 0 }]);
+  await right.click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { rumbled: unknown[] }).rumbled.at(-1)))
+    .toEqual(['dual-rumble', { ...rumble, strongMagnitude: 0, weakMagnitude: 0.5 }]);
+  await right.click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { rumbled: unknown[] }).rumbled.at(-1)))
+    .toEqual(['reset']);
 
-  // An actuator that lists no rumble cannot vibrate the pad, and nor can one that refuses to: a
-  // refusal takes Vibrate away, says the rumble did not take, and the tab no longer lists it.
+  // An actuator that lists no rumble removes the motor test.
   await actuator([], 'complete');
   await tabs(page).nth(0).click();
   await tabs(page).nth(1).click();
-  await expect(vibrate).toHaveCount(0);
-  await actuator(['dual-rumble'], 'not-supported');
-  await tabs(page).nth(0).click();
-  await tabs(page).nth(1).click();
-  await vibrate.click();
-  await expect(vibrate).toHaveCount(0);
-  await expect(toolbar.locator('.failed[role="status"]')).toHaveText(
-    'The controller did not take the rumble. Try again, or reconnect it.'
-  );
-  await expect(feature('vibrate')).toHaveCount(0);
+  await expect(card).toHaveCount(0);
 });
 
 test('on the PlayStation stage, the motor test plays through the browser where it rumbles the pad', async ({
@@ -1378,14 +1225,9 @@ test('on the PlayStation stage, the motor test plays through the browser where i
   });
   await page.goto('/');
   await connect(page, [DUALSENSE]);
-  const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
   const played = () => page.evaluate(() => (window as unknown as { played: unknown[] }).played);
-  // Read now through the Gamepad API, which can rumble it: Vibrate opens the motor test there,
+  // Read now through the Gamepad API, which can rumble it: the motor test card sits on the stage,
   // with no switch to WebHID.
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
-  await vibrate.click();
-  await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
   const left = page.locator('[data-motor-test] [data-motor-row="left"]');
   await expect(left).toBeVisible();
   await left.locator('[data-play]').click();
@@ -1399,7 +1241,6 @@ test('on the PlayStation stage, the motor test plays through the browser where i
   await left.locator('[data-play]').click();
   await expect.poll(async () => (await played()).at(-1)).toEqual(['reset']);
   await expect(left.locator('[data-play]')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#stage .pad-tools .said')).toBeEmpty();
 });
 
 test('Play plays a motor for four seconds, counted again from each move of its strength', async ({
@@ -1440,7 +1281,6 @@ test('Play plays a motor for four seconds, counted again from each move of its s
   });
   await page.goto('/');
   await connect(page, [DUALSENSE]);
-  await page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' }).click();
   const card = page.locator('[data-motor-test]');
   const play = card.locator('[data-motor-row="left"] [data-play]');
   await play.click();
@@ -1490,15 +1330,11 @@ test("Xbox's stage plays each grip's motor and each trigger's through the browse
   // Chrome on Windows reads a wired one as an XInput pad with no ids, which only its actuator
   // tells from an Xbox 360 pad.
   await connect(page, [XBOX]);
-  const tools = page.locator('#stage .pad-tools');
-  const vibrate = tools.getByRole('button', { name: 'Vibrate' });
   const played = () => page.evaluate(() => (window as unknown as { played: unknown[] }).played);
   // No light card, since Windows runs the guide light.
-  await expect(tools.getByRole('button', { name: 'Light' })).toHaveCount(0);
-  await vibrate.click();
-  await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
-  // One card, a row for each grip's motor and each trigger's, the triggers named by the pad's
-  // labels.
+  await expect(page.locator('#stage [data-light-panel]')).toHaveCount(0);
+  // One card on the stage, a row for each grip's motor and each trigger's, the triggers named by
+  // the pad's labels.
   const card = page.locator('[data-motor-test]');
   const grip = card.getByRole('group', { name: 'Left grip', exact: true });
   const trigger = card.getByRole('group', { name: 'LT', exact: true });
@@ -1524,12 +1360,9 @@ test("Xbox's stage plays each grip's motor and each trigger's through the browse
   await grip.locator('[data-play]').click();
   await expect.poll(async () => (await played()).at(-1)).toEqual(['reset']);
 
-  // In a window as narrow as a phone's, the same card, first under the drawing, over the other
-  // cards.
+  // In a window as narrow as a phone's, the same card remains visible and plays the trigger motor.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(card).toBeVisible();
-  const top = async (locator: Locator) => (await locator.boundingBox())!.y;
-  expect(await top(card)).toBeLessThan(await top(page.locator('#stage [data-tile="buttons"]')));
   await card.getByRole('group', { name: 'RT', exact: true }).locator('[data-play]').click();
   await expect
     .poll(async () => (await played()).at(-1))
@@ -1560,8 +1393,6 @@ test("Xbox's trigger motors say why they cannot run: Bluetooth on Windows, or a 
   });
   await page.goto('/');
   await connect(page, ['Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)']);
-  const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
-  await vibrate.click();
   // Said once, in the triggers' rows' place, the grips' playing as on a cable.
   const card = page.locator('[data-motor-test]');
   await expect(card.locator('[data-no-triggers="bluetooth"]')).toHaveText(
@@ -1582,7 +1413,6 @@ test("Xbox's trigger motors say why they cannot run: Bluetooth on Windows, or a 
   });
   await plain.goto('/');
   await connect(plain, ['Xbox One Controller (STANDARD GAMEPAD Vendor: 045e Product: 02ea)']);
-  await plain.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' }).click();
   await expect(plain.locator('[data-motor-test] [data-no-triggers="browser"]')).toHaveText(
     'This browser cannot play the trigger motors. Chrome and Edge play them, on Windows and on a Mac.'
   );
@@ -1590,39 +1420,37 @@ test("Xbox's trigger motors say why they cannot run: Bluetooth on Windows, or a 
   await other.close();
 });
 
-test("the details panel's button hides and shows it at every width", async ({ page }) => {
+test("the Raw panel's button hides and shows it at every width", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE]);
-  await page.locator('[data-focus-toggle]').click();
   const panel = page.locator('aside.panel');
-  const toggle = page.locator('header.top').getByRole('button', { name: 'Details panel' });
+  await expect(panel).toBeHidden();
+  await page.locator('[data-focus-toggle]').click();
+  const toggle = page.locator('header.top').getByRole('button', { name: 'Raw', exact: true });
+  // Entering Focus mode on a docked screen opens Raw automatically.
   await expect(panel).toBeVisible();
-  const narrow = (await page.locator('#stage').boundingBox())!.width;
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const docked = (await page.locator('#stage').boundingBox())!.width;
   await toggle.click();
   await expect(panel).toBeHidden();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  // The stage takes the panel's column.
-  expect((await page.locator('#stage').boundingBox())!.width).toBeGreaterThan(narrow + 200);
+  const wide = (await page.locator('#stage').boundingBox())!.width;
+  expect(docked).toBeLessThan(wide - 200);
   await toggle.click();
   await expect(panel).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // The docked Raw panel takes its column beside the stage.
+  expect((await page.locator('#stage').boundingBox())!.width).toBeLessThan(wide - 200);
 
-  // Narrower than 45em, the computer's layout stays with no page scroll, and the stage keeps the
-  // window's width: the panel shows over the stage's end, which keeps its width, only once its
-  // button, or the pad's name, asks.
+  // Narrower than 45em, the stage keeps the window's width and the Raw panel opens over its end.
   await page.setViewportSize({ width: 600, height: 800 });
   const stage = page.locator('#stage');
   await expect(panel).toBeHidden();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   expect((await stage.boundingBox())!.width).toBe(600);
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeHidden();
-  const scroll = () =>
-    page.evaluate(() => {
-      const root = document.documentElement;
-      return [root.scrollWidth - root.clientWidth, root.scrollHeight - root.clientHeight];
-    });
-  expect(await scroll()).toEqual([0, 0]);
   await toggle.click();
   await expect(panel).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -1633,38 +1461,33 @@ test("the details panel's button hides and shows it at every width", async ({ pa
   await expect(panel).toBeHidden();
   await heading(page).getByRole('button', { name: 'Sony DualSense' }).click();
   await expect(panel).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Controller', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  );
-  expect(await scroll()).toEqual([0, 0]);
-  // Wider again, it is docked as its button left it there.
+  // Wider again, it stays docked as left open.
   await page.setViewportSize({ width: 1366, height: 768 });
   await expect(panel).toBeVisible();
   expect((await stage.boundingBox())!.width).toBeLessThan(1366 - 200);
 });
 
-test('the tools that read a pad stand apart from those that write to it, where both show', async ({
+test('the pad tools show the source switcher and Layout where appropriate, while write tests live as cards and Games sits in the top bar', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE, UNKNOWN]);
-  // A DualSense has no Layout (drawn as itself), so its pad tools hold Light and Triggers with no
-  // divider before them; Games lives in the top bar.
+  // A DualSense has no Layout (drawn as itself); its write controls (Light, Triggers, Vibrate) live
+  // directly as cards on the stage, and Games lives in the top bar.
   const tools = page.locator('#stage .pad-tools');
-  const line = tools.locator('.divider');
-  await expect(line).toHaveCount(0);
-  await expect(tools.getByRole('button', { name: 'Light', exact: true })).toBeVisible();
+  await expect(tools.getByRole('button', { name: 'Layout', exact: true })).toHaveCount(0);
+  await expect(tools.getByRole('group', { name: 'Read through' })).toBeVisible();
+  await expect(page.locator('#stage [data-light-panel]')).toBeVisible();
+  await expect(page.locator('#stage [data-trigger-card]')).toBeVisible();
   await expect(
     page.getByRole('banner').getByRole('button', { name: 'Games', exact: true })
   ).toBeVisible();
-  // A pad nothing here writes to has Layout alone, with no line after it.
+  // A generic pad offers Layout in its pad tools.
   await tabs(page).nth(1).click();
   await expect(chosen(page)).toHaveText('USB Gamepad');
   await expect(tools.getByRole('button', { name: 'Layout', exact: true })).toBeVisible();
-  await expect(line).toHaveCount(0);
 });
 
 test("a pad drawn as a leverless board has the Opposite directions card in Sticks' place, whose Check opens the SOCD check", async ({
@@ -1676,23 +1499,16 @@ test("a pad drawn as a leverless board has the Opposite directions card in Stick
   await connect(page, [EDGE]);
   const card = page.locator('#stage [data-tile="socd"]');
   const sticks = page.locator('#stage [data-tile="sticks"]');
-  // Drawn as a pad, it has none, and its sticks have their card: Games has the check, under its
-  // heading, after the games.
+  // Drawn as a pad, it has none, and its sticks have their card beside the drawing: Games has the
+  // check, under its heading, after the games.
   await expect(page.locator('#stage [data-tile="buttons"]')).toBeVisible();
   await expect(card).toHaveCount(0);
   await expect(sticks).toBeVisible();
-  const buttons = page.locator('#stage [data-tile="buttons"]');
-  /** Whether a card stands in the Sticks card's place: at Buttons' start, level with it and as
-   * wide, the two as large as the stage lets them be. */
+  const sticksBox = (await sticks.boundingBox())!;
   const inPlace = async (part: Locator) => {
-    const [at, beside] = await Promise.all([part.boundingBox(), buttons.boundingBox()]);
-    return (
-      at!.x + at!.width <= beside!.x &&
-      Math.abs(at!.y - beside!.y) < 2 &&
-      Math.abs(at!.width - beside!.width) < 2
-    );
+    const at = (await part.boundingBox())!;
+    return Math.abs(at.x - sticksBox.x) < 2 && Math.abs(at.y - sticksBox.y) < 2;
   };
-  expect(await inPlace(sticks)).toBe(true);
   await page.getByRole('button', { name: 'Games', exact: true }).click();
   await expect(
     page
@@ -1745,46 +1561,29 @@ test("a down direction's press times stand below it, the way it points, on an ar
   }
 });
 
-test('the label sets stand on the drawing, centred on its top edge, on a pad as on a board, not in Layout', async ({
-  page
-}) => {
+test('the label sets live inside Layout, not on the drawing', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [UNKNOWN, DUALSENSE]);
   const frame = page.locator('#stage .frame');
-  const sets = labelSets(page);
-  // Drawn as a pad, its label sets stand above its body, the one drawn chosen, and Layout lists
-  // only the layouts.
-  await expect(sets.getByRole('button', { name: 'Xbox', exact: true })).toHaveAttribute(
+  // No floating Labels group on the drawing: Labels live inside Layout's menu.
+  await expect(frame.getByRole('group', { name: 'Labels', exact: true })).toHaveCount(0);
+  await layout(page).click();
+  const menu = page.locator('.menu:visible');
+  await expect(menu.getByRole('button', { name: 'Xbox', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true'
   );
-  await layout(page).click();
-  await expect(page.locator('.menu:visible').getByRole('group', { name: 'Labels' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  const onTop = () =>
-    settled(async () => {
-      const drawing = (await frame.boundingBox())!;
-      const at = (await sets.boundingBox())!;
-      expect(Math.abs(at.x + at.width / 2 - (drawing.x + drawing.width / 2))).toBeLessThan(2);
-      expect(Math.abs(at.y - drawing.y)).toBeLessThan(1);
-    });
-  await onTop();
-
   // A set chosen draws the pad with its labels, which Layout names.
-  await sets.getByRole('button', { name: 'PlayStation', exact: true }).click();
+  await menu.getByRole('button', { name: 'PlayStation', exact: true }).click();
   await expect(firstLabel(page)).toHaveText('✕');
   await expect(layout(page)).toHaveAttribute('title', 'Pad · PlayStation');
 
-  // On a board, on its case's rim, above its small buttons.
-  await pickLayout(page, 'Arcade stick');
-  await onTop();
-
-  // A pad drawn as itself prints its own labels, and has none.
+  // A pad drawn as itself prints its own labels, and has no Layout button.
   await tabs(page).nth(1).click();
   await expect(chosen(page)).toHaveText('DualSense Wireless Controller');
-  await expect(sets).toHaveCount(0);
+  await expect(layout(page)).toHaveCount(0);
 });
 
 test("Layout lists Leverless once, and a leverless board's drawing draws its directions as round buttons or keyboard keys", async ({
@@ -1871,15 +1670,13 @@ test("a board's connection stands in its top left corner, level with the small b
   }
 });
 
-test("the details panel's edge sets its width, and its button moves it to the stage's other side, both kept", async ({
-  page
-}) => {
+test("the Raw panel's edge sets its width, kept across reloads", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await fakeGamepads(page);
   await page.goto('/');
   await connect(page, [DUALSENSE]);
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
   const panel = page.locator('aside.panel');
-  const stage = page.locator('#stage');
   const edge = page.getByRole('separator', { name: 'Resize the details panel' });
   const width = async () => Math.round((await panel.boundingBox())!.width);
   const own = await width();
@@ -1905,28 +1702,15 @@ test("the details panel's edge sets its width, and its button moves it to the st
   // Kept in this browser.
   await page.reload();
   await connect(page, [DUALSENSE]);
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
   await expect.poll(width).toBe(256);
   // A double-click gives it back its own width.
   await edge.dblclick();
   await expect.poll(width).toBe(own);
-  // Moved to the stage's start, its edge beside the stage again: dragged to the right, it widens.
-  await page.getByRole('button', { name: 'Move the panel to the left' }).click();
-  const [moved, beside] = await Promise.all([panel.boundingBox(), stage.boundingBox()]);
-  expect(moved!.x + moved!.width).toBeLessThanOrEqual(beside!.x + 1);
-  await drag(60);
-  await expect.poll(width).toBe(own + 60);
-  // Kept too, its button now moving it back.
-  await page.reload();
-  await connect(page, [DUALSENSE]);
-  await expect(page.getByRole('button', { name: 'Move the panel to the right' })).toBeVisible();
-  expect((await panel.boundingBox())!.x).toBeLessThan((await stage.boundingBox())!.x);
-  expect(await width()).toBe(own + 60);
-  // Narrower than 45em, shown over the stage, it stands on the side it was moved to, and has no
-  // edge to drag.
+  // Narrower than 45em, shown over the stage, it has no edge to drag.
   await page.setViewportSize({ width: 600, height: 768 });
-  await page.getByRole('button', { name: 'Details panel' }).click();
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
   await expect(panel).toBeVisible();
-  expect((await panel.boundingBox())!.x).toBe(0);
   await expect(edge).toBeHidden();
 });
 
@@ -1968,24 +1752,25 @@ test('with no controller, the website says what padbench is, over an empty pad p
     'true'
   );
   await switcher.getByRole('button', { name: 'Switch' }).click();
-  await expect(empty.locator('.pad-frame')).toBeVisible();
+  await expect(empty.locator('.pad-frame').last()).toBeVisible();
   await switcher.getByRole('button', { name: 'Xbox' }).click();
   // The four standby diagnostic cards sit beside the controller workbench.
   await expect(landing.locator('.wb-side .inst')).toHaveCount(4);
   await expect(heading(page)).toHaveCount(0);
-  // With no pad there are no details, so neither the panel nor its button shows.
+  // With no pad there are no details, so neither the panel nor its Raw button shows.
   await expect(page.locator('#details')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Details panel' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Raw', exact: true })).toHaveCount(0);
   // It goes as a pad comes, named at the stage's head, the website header stays steady,
-  // and the cards fill in: Buttons and Sticks; the details show beside them.
+  // and the workbench cards fill in; Raw starts hidden until toggled.
   await connect(page, [DUALSENSE]);
   await expect(empty).toHaveCount(0);
   await expect(landing).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   await expect(heading(page)).toBeVisible();
-  await expect(page.locator('#stage [data-tile]')).toHaveCount(2);
-  await expect(page.locator('#details')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Details panel' })).toBeVisible();
+  await expect(page.locator('#stage [data-tile="buttons"]')).toBeVisible();
+  await expect(page.locator('#stage [data-tile="sticks"]')).toBeVisible();
+  await expect(page.locator('#details')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Raw', exact: true })).toBeVisible();
   // One pad: no All.
   await expect(page.getByRole('button', { name: /^All/ })).toHaveCount(0);
 });

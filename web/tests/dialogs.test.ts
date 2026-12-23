@@ -169,6 +169,13 @@ test('Feedback opens on a shallow route: the address stays, and Back closes it',
 });
 
 test('Feedback posts exactly what it shows, and only when Send is pressed', async ({ page }) => {
+  // Isolate from any real controller plugged into the test machine.
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [null, null, null, null]
+    });
+  });
   // The Worker's endpoint, played by the test: what reaches it, and every other post.
   const sent: unknown[] = [];
   const posts: string[] = [];

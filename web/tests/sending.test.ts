@@ -78,7 +78,7 @@ async function connectPad(page: Page): Promise<void> {
   });
   await page.goto('/');
   await page.evaluate(() => (window as unknown as { fakePad: Pad }).fakePad.connect());
-  await expect(page.getByRole('heading', { name: 'DualSense' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
 }
 
 function fake(page: Page) {
@@ -96,16 +96,26 @@ function fake(page: Page) {
   };
 }
 
-/** The pad's Controller tab, at its details to send. */
+/** Opens the Raw panel and returns it. */
+async function openRaw(page: Page) {
+  const details = page.locator('#details');
+  if (!(await details.isVisible())) {
+    await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  }
+  await expect(details).toBeVisible();
+  return page.locator('article.controller');
+}
+
+/** The pad's Raw panel, at its Help improve section. */
 async function sendSection(page: Page) {
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  return page.locator('article.controller [data-send]');
+  const panel = await openRaw(page);
+  return panel.locator('[data-send]');
 }
 
 /** What Copy details put on the clipboard, with Windows' line endings read as the others'. */
-async function copied(page: Page, section: Awaited<ReturnType<typeof sendSection>>) {
-  await section.getByRole('button', { name: 'Copy details' }).click();
-  await expect(section.getByRole('button', { name: 'Copied' })).toBeVisible();
+async function copied(page: Page, panel: Locator) {
+  await panel.getByRole('button', { name: 'Copy details' }).click();
+  await expect(panel.getByRole('button', { name: 'Copied' })).toBeVisible();
   return (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
 }
 
@@ -113,19 +123,17 @@ test.beforeEach(async ({ context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 });
 
-test('the Controller tab copies a pad’s details, naming the controls not seen yet', async ({
-  page
-}) => {
+test('the Raw panel copies a pad’s details, naming the controls not seen yet', async ({ page }) => {
   await connectPad(page);
   const pad = fake(page);
   await pad.press(0, true);
-  const section = await sendSection(page);
+  const panel = await openRaw(page);
   await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
     'data-pressed',
     'true'
   );
   await pad.press(0, false);
-  const text = await copied(page, section);
+  const text = await copied(page, panel);
   expect(text).toContain('Controller: DualSense');
   expect(text).toContain(
     'Reported id: DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
@@ -295,8 +303,8 @@ test('Check every control guides the pad through each control in a dialog, and r
     `The recording ${name} has ended.`,
     { timeout: 20_000 }
   );
-  await expect(page.getByRole('heading', { name: 'DualSense' })).toBeVisible();
-  const played = await sendSection(page);
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
+  const played = await openRaw(page);
   // A pad played back has nothing new to record, so no check is offered.
   await expect(played.getByRole('button', { name: 'Check every control' })).toHaveCount(0);
   await played.getByText('Details sent with the recording').click();
@@ -306,6 +314,7 @@ test('Check every control guides the pad through each control in a dialog, and r
 });
 
 test('Back in the check undoes its latest step, and asks for it again', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await connectPad(page);
   const pad = fake(page);
   const { dialog } = await startCheck(page);
@@ -339,9 +348,10 @@ test('Back in the check undoes its latest step, and asks for it again', async ({
   await expect(dialog.locator('[data-check-over]')).toContainText('Check over: 1 of');
 });
 
-test('closing the guide ends the check, whose recording the Controller tab offers', async ({
+test('closing the guide ends the check, whose recording the Raw panel offers', async ({
   page
 }, info) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await connectPad(page);
   const pad = fake(page);
   const { section, dialog } = await startCheck(page);
@@ -371,15 +381,10 @@ test('a recording saved from Record carries the pad’s details, which its playb
   // The debugging details shown, for Open recording in the status bar of the page it plays in.
   await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await connectPad(page);
-  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
-  // The Raw tab opens recordings too, beside Record.
-  await expect(
-    page.locator('article.controller').getByRole('button', { name: 'Open recording' })
-  ).toBeVisible();
-  await page
-    .locator('article.controller')
-    .getByRole('button', { name: 'Record', exact: true })
-    .click();
+  const raw = await openRaw(page);
+  // The Raw panel opens recordings too, beside Record, when debug details are on.
+  await expect(raw.getByRole('button', { name: 'Open recording' })).toBeVisible();
+  await raw.getByRole('button', { name: 'Record', exact: true }).click();
   const notice = page.locator('[data-notice="recording"]');
   const { path, name, header } = await saveFrom(
     page,
@@ -400,20 +405,18 @@ test('a recording saved from Record carries the pad’s details, which its playb
     `The recording ${name} has ended.`,
     { timeout: 20_000 }
   );
-  const played = await sendSection(page);
+  const played = await openRaw(page);
   await played.getByText('Details sent with the recording').click();
   await expect(played.locator('[data-recorded-details]')).toContainText('Controller: DualSense');
 });
 
 test('a check waits while the pad is being recorded already', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('padbench.details', '1'));
   await connectPad(page);
-  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
-  await page
-    .locator('article.controller')
-    .getByRole('button', { name: 'Record', exact: true })
-    .click();
-  const section = await sendSection(page);
-  // The same pad, recorded from its Raw tab: one pad is recorded at a time.
+  const raw = await openRaw(page);
+  await raw.getByRole('button', { name: 'Record', exact: true }).click();
+  const section = raw.locator('[data-send]');
+  // The same pad, recorded from its Raw panel: one pad is recorded at a time.
   await expect(section.getByRole('button', { name: 'Check every control' })).toBeDisabled();
 });
 
@@ -600,7 +603,7 @@ test('a pad the browser gives no standard layout is mapped by the check, which n
     `The recording ${name} has ended.`,
     { timeout: 20_000 }
   );
-  await sendSection(page);
+  await openRaw(page);
   await expect(grid.locator('li[data-control="south"]')).toBeVisible();
   await expect(grid.locator('li[data-control="button1"]')).toHaveCount(0);
 });

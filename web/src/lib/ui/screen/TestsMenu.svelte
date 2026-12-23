@@ -10,10 +10,12 @@
   controller is connected, the menu still opens with a connect hint and the games disabled.
 -->
 <script lang="ts" module>
-  import { takesDodgeTest } from '$lib/input/dodge-test.svelte';
-  import { takesFightingTest } from '$lib/input/fighting-test.svelte';
-  import { takesRacingTest } from '$lib/input/racing-test.svelte';
-  import { takesShooterTest } from '$lib/input/shooter-test.svelte';
+  import {
+    takesDodgeTest,
+    takesFightingTest,
+    takesRacingTest,
+    takesShooterTest
+  } from '$lib/input/game-checks';
   import { m } from '$lib/paraglide/messages.js';
 
   /** Each game, in the list's order: its dialog, which pads take it, its icon and its name. */

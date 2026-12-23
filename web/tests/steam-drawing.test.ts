@@ -79,6 +79,7 @@ test('the Steam Controller is drawn as itself, with no Layout, its triggers fill
   await expect(
     drawing(page).locator('[data-control="touchpad"], [data-control="misc2"]')
   ).toHaveCount(2);
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
   await expect(
     page.getByText(/cannot report Quick Access, Left trackpad, Right trackpad/)
   ).toBeVisible();

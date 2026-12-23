@@ -86,7 +86,7 @@ async function openPlaying(page: Page, path = '/'): Promise<void> {
     player.connect();
     player.play();
   });
-  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name]')).toBeAttached();
 }
 
 test('nothing goes anywhere but the page itself, and nothing is posted or remembered by cookie', async ({
@@ -137,13 +137,13 @@ test('nothing goes anywhere but the page itself, and nothing is posted or rememb
   // A B X Y Y B A showed the debugging details.
   await expect(page.getByRole('contentinfo').getByText('Debugging details on')).toBeVisible();
 
-  // Every tab of the details, as the pad plays on.
-  for (const name of ['Raw', 'Controller']) {
-    const tab = page.getByRole('tab', { name, exact: true });
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
-  }
+  // Open the Raw panel and copy details as the pad plays on.
+  const rawToggle = page.getByRole('button', { name: 'Raw', exact: true });
+  await rawToggle.click();
+  await expect(page.locator('#details')).toBeVisible();
   await page.getByRole('button', { name: 'Copy details' }).click();
+  await rawToggle.click();
+  await expect(page.locator('#details')).toBeHidden();
 
   // The dialogs, the mode and High contrast.
   await page.getByRole('button', { name: 'Games', exact: true }).click();

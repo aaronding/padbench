@@ -166,8 +166,12 @@ async function pressAt(page: Page, box: Locator): Promise<void> {
   await page.mouse.click(x + width / 2, y + height / 2);
 }
 
-async function openTab(page: Page, name: string): Promise<void> {
-  await page.getByRole('tab', { name, exact: true }).click();
+async function openRaw(page: Page): Promise<void> {
+  const details = page.locator('#details');
+  if (!(await details.isVisible())) {
+    await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  }
+  await expect(details).toBeVisible();
 }
 
 test('a "?" opens two or three sentences in place, which Escape, a press beside them and the "?" again close', async ({
@@ -268,7 +272,7 @@ test('Read more opens Help at the part it names, in a new tab beside the tester,
   await expect(page.locator('#stage [data-tile="sticks"]')).toBeVisible();
 });
 
-test('each term has one "?" in each view, the stage, the Controller tab and the Raw tab, which says it is not read only once', async ({
+test('each term has one "?" in each view, the stage and the Raw panel, which says it is not read only once', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -281,7 +285,8 @@ test('each term has one "?" in each view, the stage, the Controller tab and the 
       HELP.help_explain_buttons_q,
       HELP.help_explain_sticks_q,
       HELP.help_explain_drift_q,
-      HELP.help_explain_edge_q
+      HELP.help_explain_edge_q,
+      HELP.help_explain_rate_q
     ])
   );
   expect(new Set(asked).size).toBe(asked.length);
@@ -299,20 +304,12 @@ test('each term has one "?" in each view, the stage, the Controller tab and the 
   await expect(sticks.getByRole('heading')).toHaveAccessibleName('Sticks');
   await expect(sticks.getByRole('heading').locator('[data-explain]')).toHaveCount(0);
 
-  const details = page.locator('article.controller');
-  await openTab(page, 'Controller');
-  const listed = await questions(details);
-  expect(listed).toContain(HELP.help_explain_report_rate_q);
-  expect(new Set(listed).size).toBe(listed.length);
-
   // The browser's Gamepad API reads none of the touchpad, motion and battery: the first to say so
   // has the "?", and the two after it none.
-  await openTab(page, 'Raw');
+  const details = page.locator('article.controller');
+  await openRaw(page);
   const raw = await questions(details);
   expect(raw.filter((question) => question === HELP.help_explain_extra_none_q)).toHaveLength(1);
-  expect(raw).toEqual(
-    expect.arrayContaining([HELP.help_explain_changes_q, HELP.help_explain_measured_rate_q])
-  );
   expect(new Set(raw).size).toBe(raw.length);
   await expect(details.locator('[data-touch] [data-explain]')).toHaveCount(1);
   await expect(details.locator('[data-motion] [data-explain]')).toHaveCount(0);
@@ -339,22 +336,19 @@ test('a source\'s "?" says what its values say: through the browser\'s Gamepad A
   );
   await page.keyboard.press('Escape');
 
-  // The Controller tab says it is not measurable here, and why.
-  const details = page.locator('article.controller');
-  await openTab(page, 'Controller');
-  await expect(details.locator('[data-rate]')).toHaveText('Not measurable here');
-  await explain(details, HELP.help_explain_report_rate_q).click();
-  shown = explanation(page, HELP.help_explain_report_rate_q);
-  await expect(shown).toHaveAccessibleDescription(HELP.help_explain_rate_none);
+  // The Polling rate card says it is not measurable here, and its "?" explains why.
+  const rate = page.locator('#stage [data-tile="rate"]');
+  await expect(rate.locator('[data-rate-unavailable]')).toContainText('Not measurable here');
+  await explain(rate, HELP.help_explain_rate_q).click();
+  shown = explanation(page, HELP.help_explain_rate_q);
+  await expect(shown).toHaveAccessibleDescription(
+    `${HELP.help_explain_rate} ${HELP.help_explain_rate_none}`
+  );
   await page.keyboard.press('Escape');
 
-  // The Raw tab's lines on what the source measures, each by its value.
-  await openTab(page, 'Raw');
-  await explain(details, HELP.help_explain_changes_q).click();
-  shown = explanation(page, HELP.help_explain_changes_q);
-  await expect(shown).toHaveAccessibleDescription(HELP.help_explain_changes_sampled);
-  await expect(shown.getByRole('link')).toHaveAttribute('href', /\/help\/buttons#readings$/);
-  await page.keyboard.press('Escape');
+  // The Raw panel's unread-extras "?" explains why touchpad, motion and battery are not read here.
+  const details = page.locator('article.controller');
+  await openRaw(page);
   await explain(details, HELP.help_explain_extra_none_q).click();
   shown = explanation(page, HELP.help_explain_extra_none_q);
   await expect(shown).toHaveAccessibleDescription(HELP.help_explain_extra_none);

@@ -88,7 +88,7 @@ const meter = (page: Page, trigger: string) => page.locator(`#stage [data-meter=
  * meters stand (sony.ts). */
 const MARGIN = 0.08;
 
-test('a DualSense is drawn as itself, with no Layout, and Light and Triggers in its tools', async ({
+test('a DualSense is drawn as itself, with no Layout, and Light and Triggers cards on the stage', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -121,24 +121,20 @@ test('a DualSense is drawn as itself, with no Layout, and Light and Triggers in 
     '0.5'
   );
 
-  // Through the Gamepad API, which sets neither, Light and Triggers are not pressed, and no panel
-  // shows; the stick circles are in the Sticks card.
-  for (const name of ['Light', 'Triggers']) {
-    await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
-  }
-  await expect(page.locator('[data-light-panel]')).toHaveCount(0);
-  await expect(page.locator('#stage [data-trigger-test], #stage [data-trigger-card]')).toHaveCount(
-    0
+  // Through the Gamepad API, which sets neither, Light and Triggers cards sit on the stage in
+  // their WebHID-required state, and the stick circles are in the Sticks card.
+  const hid = await page.evaluate(() => 'hid' in navigator);
+  await expect(page.locator('#stage [data-light-panel]')).toBeVisible();
+  await expect(page.locator('#stage [data-trigger-card]')).toBeVisible();
+  await expect(page.locator('#stage [data-light-panel] [data-panel-source]')).toHaveAttribute(
+    'data-panel-source',
+    hid ? 'webhid' : 'later'
+  );
+  await expect(page.locator('#stage [data-trigger-card] [data-panel-source]')).toHaveAttribute(
+    'data-panel-source',
+    hid ? 'webhid' : 'later'
   );
   await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
-  // The Controller tab lists the light and the triggers, which WebHID sets, where the browser has it.
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  const feature = (name: string) => page.locator(`article.controller [data-feature="${name}"]`);
-  const hid = await page.evaluate(() => 'hid' in navigator);
-  for (const name of ['light', 'triggers']) {
-    if (hid) await expect(feature(name)).toHaveAttribute('data-reach', 'webhid');
-    else await expect(feature(name)).toHaveCount(0);
-  }
 });
 
 test('a pad presenting as a DualShock 4 is drawn as one, until it is answered as another pad', async ({
@@ -149,23 +145,23 @@ test('a pad presenting as a DualShock 4 is drawn as one, until it is answered as
   await connect(page, DS4);
   await expect(drawing(page)).toHaveAttribute('data-skin', 'dualshock-4');
   await expect(tool(page, 'Layout')).toHaveCount(0);
-  await expect(tool(page, 'Light')).toBeVisible();
-  // Its triggers have no motors: no Triggers, and the meters alone.
-  await expect(tool(page, 'Triggers')).toHaveCount(0);
+  await expect(page.locator('#stage [data-light-panel]')).toBeVisible();
+  // Its triggers have no motors: no Triggers card, and the meters alone.
+  await expect(page.locator('#stage [data-trigger-card]')).toHaveCount(0);
   await expect(page.locator('#stage [data-meter]')).toHaveCount(2);
   // No notice that it may be drawn wrong: "Which pad is this?" under its name asks instead.
   await expect(page.locator('[data-notice="layout"]')).toHaveCount(0);
 
   // Answered as the Tarantula Pro in its PS4 mode: its own drawing, and Layout back, on the
   // same stage, since it still presents as a DualShock 4.
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
   await page
     .locator('[data-question="which-pad"] button[data-model="gamesir-tarantula-pro"]')
     .click();
   await expect(drawing(page)).not.toHaveAttribute('data-skin');
   await expect(drawing(page)).toHaveAttribute('data-layout', 'pad');
   await expect(tool(page, 'Layout')).toBeVisible();
-  await expect(tool(page, 'Light')).toBeVisible();
+  await expect(page.locator('#stage [data-light-panel]')).toBeVisible();
   await expect(meter(page, 'right_trigger')).toBeVisible();
 });
 
@@ -314,9 +310,8 @@ test("a DualSense Chrome on a Mac gives no ids lights its touchpad, named by its
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(17, 0));
   await expect(touchpad).not.toHaveClass(/pressed/);
 
-  // With none of its buttons left only numbered, the Controller tab says the browser leaves Mute
-  // out.
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  // With none of its buttons left only numbered, the Raw panel says the browser leaves Mute out.
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
   await expect(page.locator('article.controller')).toContainText(
     "The browser's Gamepad API cannot report Mute on this controller."
   );
@@ -331,17 +326,17 @@ test('a DualShock 4 Chrome on a Mac gives no ids presents as one, until answered
   // could be: it is drawn as one, with the PlayStation stage, and its button 17, by Sony's use of
   // it, is the touchpad's click, which lights the drawn touchpad.
   await expect(drawing(page)).toHaveAttribute('data-skin', 'dualshock-4');
-  await expect(tool(page, 'Light')).toBeVisible();
+  await expect(page.locator('#stage [data-light-panel]')).toBeVisible();
   await expect(page.locator('ul.buttons li[data-control="button17"]')).toHaveCount(0);
   const touchpad = drawing(page).locator('[data-control="touchpad"]');
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(17, 1));
   await expect(touchpad).toHaveClass(/pressed/);
 
-  // The Controller tab says what it presents as, and still asks which pad it is.
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  await expect(page.locator('article.controller [data-presents-as]')).toHaveText(
-    'Sony DualShock 4'
+  // The stage heading says what it presents as, and Raw still asks which pad it is.
+  await expect(page.locator('#stage [data-pad-name] [data-presents-as]')).toHaveText(
+    'Presents as Sony DualShock 4'
   );
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
   const which = page.locator('[data-question="which-pad"]');
   await expect(which.locator('button[data-model="sony-dualshock-4"]')).toBeVisible();
   // Answered "None of these", it is none of them: drawn as a pad, with Layout.
@@ -355,7 +350,7 @@ test('every other pad keeps the shared stage, with Layout and no Light', async (
   await connect(page, XBOX);
   await expect(drawing(page)).not.toHaveAttribute('data-skin');
   await expect(tool(page, 'Layout')).toBeVisible();
-  await expect(tool(page, 'Light')).toHaveCount(0);
+  await expect(page.locator('#stage [data-light-panel]')).toHaveCount(0);
   await expect(page.locator('#stage [data-trigger-column]')).toHaveCount(0);
   await expect(page.locator('#stage .meters')).toHaveCount(1);
 });
@@ -396,8 +391,10 @@ test('on a phone or tablet, the pad tools offer no source to choose, and keep th
     await onDevice(on, agent, touchPoints);
     await fakeGamepads(on);
     await connect(on, DUALSENSE);
-    await expect(tool(on, 'Light')).toBeVisible();
+    await expect(on.locator('#stage [data-tile="buttons"]')).toBeVisible();
+    await expect(on.locator('#stage [data-tile="sticks"]')).toBeVisible();
     await expect(tools(on).getByRole('group', { name: 'Read through' })).toHaveCount(0);
+    await expect(on.locator('#stage [data-light-panel]')).toHaveCount(0);
     await on.close();
   }
   // On a computer, the choice stays.

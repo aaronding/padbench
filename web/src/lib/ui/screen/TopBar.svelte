@@ -111,30 +111,6 @@
 
     <!-- Steady website navigation: stays identical whether disconnected or connected. -->
     {#if !screen.focusMode && !(screen.phone && connected)}
-      <nav class="site-nav web-only" aria-label={m.nav_label()}>
-        {#each toolLinks as item (item.href)}
-          <a
-            class="nav-link"
-            href={resolve(localizeHref(item.href) as Pathname)}
-            aria-current={screen.view === item.view ? 'page' : undefined}
-          >
-            {item.label()}
-          </a>
-        {/each}
-        {#if !app}
-          <TestsMenu info={gamePad} nav />
-        {/if}
-        <a
-          class="nav-link"
-          href={resolve(localizeHref('/help') as Pathname)}
-          target="_blank"
-          rel="noopener"
-          onclick={intoHelp}
-        >
-          {m.help_title()}
-        </a>
-      </nav>
-
       <div class="mobile-switcher web-only">
         <Menu class="switcher-trigger" label={m.nav_label()} data-mobile-nav="">
           {#snippet button()}
@@ -156,6 +132,32 @@
           {/snippet}
         </Menu>
       </div>
+
+      <nav class="site-nav web-only" aria-label={m.nav_label()}>
+        <div class="tool-links">
+          {#each toolLinks as item (item.href)}
+            <a
+              class="nav-link"
+              href={resolve(localizeHref(item.href) as Pathname)}
+              aria-current={screen.view === item.view ? 'page' : undefined}
+            >
+              {item.label()}
+            </a>
+          {/each}
+        </div>
+        {#if !app}
+          <TestsMenu info={gamePad} nav />
+        {/if}
+        <a
+          class="nav-link"
+          href={resolve(localizeHref('/help') as Pathname)}
+          target="_blank"
+          rel="noopener"
+          onclick={intoHelp}
+        >
+          {m.help_title()}
+        </a>
+      </nav>
     {/if}
 
     <!-- In the desktop app, Focus mode, or on a phone, ControllerTabs sit directly in the top bar.
@@ -301,6 +303,10 @@
       align-items: center;
       gap: 2px;
       min-inline-size: 0;
+    }
+
+    .tool-links {
+      display: contents;
     }
 
     .nav-link {
@@ -512,7 +518,7 @@
     }
 
     @media (max-width: 58em) {
-      .site-nav {
+      .tool-links {
         display: none;
       }
 
@@ -525,6 +531,11 @@
       :global(:root:not([data-app]):not([data-phone])) .top:not(.focus) .bar-inner {
         padding-inline: 10px;
         gap: 6px;
+      }
+
+      .nav-link,
+      .site-nav :global(.nav-link.games-trigger) {
+        padding-inline: 6px;
       }
 
       .divider {
@@ -547,6 +558,14 @@
       }
 
       .top :global(.add.labelled span) {
+        display: none;
+      }
+    }
+
+    /* In very narrow desktop windows, keep the logo mark alone (the wordmark stays available to
+       screen readers) so the page switcher, Games, Help, Add and theme toggle fit with no overflow. */
+    @media (max-width: 34em) {
+      :global(:root:not([data-app]):not([data-phone])) .top:not(.focus) :global(.brand .name) {
         display: none;
       }
     }

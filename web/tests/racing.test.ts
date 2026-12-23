@@ -193,7 +193,7 @@ test('the racing test draws its circuit, steers by the pad turned like a wheel, 
   await fakeEngine(page);
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'live');
-  await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
 
   await page.getByRole('button', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: 'Racing', exact: true }).click();
@@ -371,7 +371,7 @@ test('through the Gamepad API the racing test steers by the left stick, and says
 test('the racing test keeps its settings in this browser once changed @games', async ({ page }) => {
   await fakeEngine(page);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
   const open = async () => {
     await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: 'Racing', exact: true }).click();
@@ -405,7 +405,7 @@ test('the racing test keeps its settings in this browser once changed @games', a
   ).toEqual({ lock: 60, curve: 'exponential', speed: 'mph' });
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
   await open();
   await expect(settings.locator('output')).toHaveText('60°');
   await expect(unit).toHaveText('mph');
@@ -423,9 +423,7 @@ test.describe('in a browser speaking US English', () => {
   }) => {
     await fakeEngine(page);
     await page.goto('/');
-    await expect(
-      page.getByRole('heading', { name: 'DualSense Wireless Controller' })
-    ).toBeVisible();
+    await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
     await page.getByRole('button', { name: 'Games', exact: true }).click();
     await page.getByRole('button', { name: 'Racing', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Racing test' });

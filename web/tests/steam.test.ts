@@ -179,12 +179,21 @@ async function add(page: Page): Promise<void> {
     .click();
 }
 
-/** What Copy details, in the pad's Controller tab, puts on the clipboard. */
+/** Opens the Raw panel if it is hidden. */
+async function openRaw(page: Page): Promise<void> {
+  const details = page.locator('#details');
+  if (!(await details.isVisible())) {
+    await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  }
+  await expect(details).toBeVisible();
+}
+
+/** What Copy details, in the pad's Raw panel, puts on the clipboard. */
 async function copied(page: Page): Promise<string> {
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  const section = page.locator('article.controller [data-send]');
-  await section.getByRole('button', { name: 'Copy details' }).click();
-  await expect(section.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await openRaw(page);
+  const panel = page.locator('article.controller');
+  await panel.getByRole('button', { name: 'Copy details' }).click();
+  await expect(panel.getByRole('button', { name: 'Copied' })).toBeVisible();
   return (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
 }
 
@@ -251,7 +260,7 @@ test("a Steam Controller's motion, which its link turns on, reads 1 g up while i
   await open(page);
   await add(page);
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
-  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+  await openRaw(page);
   // Its accelerometer's z, up from its face, as the DualSense's y, at 2 g full scale.
   const card = page.locator('article.controller');
   await expect(card.locator('[data-motion-accel] dd')).toHaveText(['0.00', '1.00', '0.00']);
@@ -276,7 +285,7 @@ test("a Steam Controller's touch sensors light its sticks' tops and its grips as
   await expect(sensor('right_stick')).not.toHaveClass(/touched/);
   await expect(sensor('left_grip')).not.toHaveClass(/touched/);
   await expect(drawn(page, '[data-control="left_stick"]')).not.toHaveClass(/pressed/);
-  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+  await openRaw(page);
   const named = page.locator('article.controller [data-capsense]');
   await expect(named.locator('.sensor')).toHaveText(['Left stick', 'Right grip']);
   // Let go.
@@ -296,7 +305,7 @@ test("a Steam Controller's touch sensors play back from its recording as they we
   await open(page);
   await add(page);
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
-  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+  await openRaw(page);
   await page
     .locator('article.controller')
     .getByRole('button', { name: 'Record', exact: true })
@@ -333,7 +342,7 @@ test("a Steam Controller's trackpads each show their finger in its Raw tab", asy
   await open(page);
   await add(page);
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
-  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+  await openRaw(page);
   const touch = page.locator('article.controller [data-touch]');
   await expect(touch).toHaveText('No finger');
   // A finger on each trackpad, by the touch bits, the left's at its top left and the right's a
@@ -398,7 +407,7 @@ test("a finger on each of a Steam Controller's trackpads shows on that trackpad 
   await expect(right).toHaveAttribute('visibility', 'visible');
 });
 
-test("Vibrate plays a Steam Controller's motors through report 0x80, each alone, then both", async ({
+test("Vibrate plays a Steam Controller's motors through report 0x80, each alone", async ({
   page
 }) => {
   await fakeSteam(page);
@@ -406,19 +415,21 @@ test("Vibrate plays a Steam Controller's motors through report 0x80, each alone,
   await open(page);
   await add(page);
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
-  await page
-    .locator('#stage .pad-tools')
-    .getByRole('button', { name: 'Vibrate', exact: true })
-    .click();
-  // Each motor at 0.8 of its most, the left's speed after the report's third byte and the right's
-  // after its sixth, then at rest, as the vibration test steps through them: what report 0x80
-  // carries, each change once.
+  const left = page.locator('[data-motor-test] [data-motor-row="left"] [data-play]');
+  const right = page.locator('[data-motor-test] [data-motor-row="right"] [data-play]');
+  // Each motor at 50% strength (0x80 -> 0x8080), the left's speed after the report's third byte
+  // and the right's after its sixth, then at rest once stopped.
   const played = async () =>
     (await pad.sent())
       .filter(([id]) => id === 0x80)
       .map(([, hex]) => hex)
       .filter((hex, i, all) => hex !== all[i - 1]);
-  await expect
-    .poll(played, { timeout: 5_000 })
-    .toEqual(['000000cccc', '', '000000000000cccc', '', '000000cccc00cccc', '']);
+  await left.click();
+  await expect.poll(played, { timeout: 5_000 }).toEqual(['0000008080']);
+  await left.click();
+  await expect.poll(played, { timeout: 5_000 }).toEqual(['0000008080', '']);
+  await right.click();
+  await expect.poll(played, { timeout: 5_000 }).toEqual(['0000008080', '', '0000000000008080']);
+  await right.click();
+  await expect.poll(played, { timeout: 5_000 }).toEqual(['0000008080', '', '0000000000008080', '']);
 });

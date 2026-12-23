@@ -44,6 +44,7 @@
   import RawReports from '../RawReports.svelte';
   import { getScreen } from '../screen/screen-state.svelte';
   import SocdResults from '../SocdResults.svelte';
+  import WhichPad from '../WhichPad.svelte';
   import BounceList from './BounceList.svelte';
   import CompareReadings from './CompareReadings.svelte';
   import { detailsText, toClipboard } from './copy-details';
@@ -66,7 +67,7 @@
   const recorder = getRecorder();
   const recorded = getRecorded();
   const id = $props.id();
-  let file: HTMLInputElement;
+  let file = $state<HTMLInputElement>();
   const info = $derived(controller.info);
   const known = $derived(screen.recognise(info));
 
@@ -303,7 +304,7 @@
       <dt>{m.details_key()}</dt>
       <dd><code>{info.key}</code></dd>
       <dt>{m.details_model()}</dt>
-      <dd><code>{known.model?.id ?? '—'}</code></dd>
+      <dd data-model={known.model?.id}><code>{known.model?.id ?? '—'}</code></dd>
       <ExtrasReadout {controller} />
       {#if lights}
         <dt>{m.device_player_lights()}</dt>
@@ -337,6 +338,7 @@
         {/if}
       {/if}
     </dl>
+    <WhichPad {controller} />
     {#if info.stream && !info.recording}
       <label class="stream">
         <input type="checkbox" checked={info.stream === 'full'} onchange={askStream} />
@@ -351,7 +353,7 @@
     {/if}
   </section>
 
-  {#if !info.recording && (unmapped || hasCheck)}
+  {#if !info.recording && (unmapped || hasCheck || controllers.details)}
     <SendDetails {controller} />
   {/if}
 
@@ -400,13 +402,13 @@
             {recording ? m.recording_stop() : m.debug_record()}
           </button>
         {/if}
-        <button type="button" onclick={() => file.click()}>{m.open_recording()}</button>
+        <button type="button" onclick={() => file?.click()}>{m.open_recording()}</button>
         <input
           type="file"
           accept={RECORDING_TYPES}
           hidden
           bind:this={file}
-          onchange={() => playChosen(file, recorded)}
+          onchange={() => file && playChosen(file, recorded)}
         />
       </div>
       <p class="record-status" id="{id}-record" role="status">{recordText}</p>

@@ -143,16 +143,13 @@ test('controls have cut corners, a segment row is cut as one, and tabs stay squa
   expect(
     await corners(page.getByRole('button', { name: 'Add a controller through WebHID…' }))
   ).toEqual(['6px', '6px']);
-  // Lines of text stay square: the footer's links, and once a pad shows, the details' tabs.
+  // Lines of text stay square: the footer's links, and once a pad shows, the pad's name button.
   expect(await corners(bar.getByRole('button', { name: 'Feedback' }))).toEqual(['0px', '0px']);
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await page.evaluate(() => (window as unknown as { connectPad(): void }).connectPad());
-  expect(await corners(page.getByRole('tab', { name: 'Controller' }))).toEqual(['0px', '0px']);
-  // A row of segments, as the pad's source is, is cut as one, at its outer corners. The label sets'
-  // three on the drawing show a middle one square too.
+  expect(await corners(page.locator('#stage [data-pad-name] .name'))).toEqual(['none']);
+  // A row of segments, as the pad's source is, is cut as one, at its outer corners.
   const source = page.getByRole('group', { name: 'Read through' }).getByRole('button');
   expect(await corners(source.first())).toEqual(['6px', '0px']);
   expect(await corners(source.last())).toEqual(['0px', '6px']);
-  const labels = page.getByRole('group', { name: 'Labels' }).getByRole('button');
-  expect(await corners(labels.nth(1))).toEqual(['0px', '0px']);
 });
