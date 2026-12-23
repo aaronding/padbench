@@ -378,34 +378,25 @@ test('a key let go and pressed again within 10 ms is a bounce, ringed in its til
   });
   await expect(tile(page, 'south')).toHaveClass(/chattered/);
   await expect(tile(page, 'south').locator('[data-said]')).toContainText('A, chattered');
-  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
   const every = page.locator('#details [data-bounces]');
   await every.getByText('Every bounce').click();
   await expect(every.locator('li')).toHaveCount(1);
   await expect(every.locator('li')).toContainText(/A released for \d(\.\d)? ms/);
 });
 
-test("the keyboard's Controller tab says what it is and copies its details, and its Raw tab reads its keys live", async ({
+test("the keyboard's Raw panel says what it is, copies its details, and reads its keys live", async ({
   page,
   context
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const area = await keyboardOn(page);
   const card = page.locator('article.controller');
-  // No name, ids or source to choose of its own, since it is every keyboard at once, and no
-  // battery; how it is drawn; and its key mapping and test area under it.
-  await expect(card.locator('dl dt')).toHaveText([
-    'Name',
-    'IDs',
-    'Connection',
-    'Battery',
-    'Layout'
-  ]);
-  await expect(card.locator('dl dd').nth(0)).toHaveText('—');
+  // Key mapping and test area sit above what the source reported: no source switch or "Which pad
+  // is this?", and touchpad/motion/battery not read through this source.
+  await expect(card.locator('dl dt')).toHaveText(['Key', 'Model', 'Touchpad', 'Motion', 'Battery']);
+  await expect(card.locator('dl dd').nth(0)).toHaveText('keyboard');
   await expect(card.locator('dl dd').nth(1)).toHaveText('—');
-  await expect(card.locator('dl dd').nth(2)).toHaveText('Not reported by this source');
-  await expect(card.locator('dl dd').nth(3)).toHaveText('Not read through this source');
-  await expect(card.locator('[data-layout]')).toContainText('Pad · Xbox');
+  await expect(card.locator('dl dd').nth(4)).toHaveText('Not read through this source');
   await expect(card.locator('[data-source]')).toHaveCount(0);
   await expect(card.locator('[data-question="which-pad"]')).toHaveCount(0);
   await expect(card.getByText('Key mapping')).toBeVisible();
@@ -413,9 +404,8 @@ test("the keyboard's Controller tab says what it is and copies its details, and 
   // Copy details says what it is and what it measures, and names what is not seen yet.
   await area.focus();
   await tap(page, 'ShiftLeft');
-  const send = card.locator('[data-send]');
-  await send.getByRole('button', { name: 'Copy details' }).click();
-  await expect(send.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await card.getByRole('button', { name: 'Copy details' }).click();
+  await expect(card.getByRole('button', { name: 'Copied' })).toBeVisible();
   const copied = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll(
     '\r\n',
     '\n'
@@ -429,11 +419,7 @@ test("the keyboard's Controller tab says what it is and copies its details, and 
   expect(copied).toMatch(/^Not seen yet: B \(east\), /m);
   expect(copied).not.toContain('(south)');
 
-  // The Raw tab says what the source measures, and has the test area over the buttons live, so a
-  // key held there shows as its source reports it.
-  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
-  await expect(card).toContainText('Button changes: every one');
-  await expect(card).toContainText('Polling rate: not measurable');
+  // Live raw buttons follow keys held in the test area.
   const south = card.locator('[data-raw-buttons] [data-control="south"]');
   await expect(south.locator('[data-raw]')).toHaveText('B0');
   await expect(south.locator('.value')).toHaveText('0');
@@ -464,9 +450,9 @@ test('the keyboard is drawn as a pad until a layout is chosen for it, which it k
     .click();
   await expect(page.locator('#stage .pad-drawing')).toHaveAttribute('data-layout', 'leverless');
   await expect(notice).toHaveCount(0);
+  await layout.click();
   await page
-    .locator('#stage .frame')
-    .getByRole('group', { name: 'Labels', exact: true })
+    .locator('.menu:visible')
     .getByRole('button', { name: 'PlayStation', exact: true })
     .click();
   await expect(layout).toHaveAttribute('title', 'Leverless · PlayStation');

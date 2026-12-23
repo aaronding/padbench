@@ -189,41 +189,45 @@ async function measure(
   };
 }
 
-test('a fast pad streams into the screen within the budget, its cards drawing, with each tab open', async ({
+test('a fast pad streams into the screen within the budget, its cards drawing, with Raw closed and open', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await fakeStreamingEngine(page);
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'live');
-  await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
   await page.evaluate(() => (window as unknown as { stream: () => void }).stream());
-  const tabs = ['Controller', 'Raw'];
-  const open = (tab: string) => page.getByRole('tab', { name: tab, exact: true }).click();
+  const rawButton = page.getByRole('button', { name: 'Raw', exact: true });
+  const states = ['closed', 'Raw'] as const;
+  const setRaw = async (want: (typeof states)[number]) => {
+    const open = (await rawButton.getAttribute('aria-expanded')) === 'true';
+    if ((want === 'Raw') !== open) await rawButton.click();
+  };
 
-  // Warmed up: the stream started, and every tab opened once.
-  for (const tab of tabs) {
-    await open(tab);
+  // Warmed up: the stream started, and Raw opened and closed once.
+  for (const state of ['Raw', 'closed'] as const) {
+    await setRaw(state);
     await page.waitForTimeout(400);
   }
-  for (const [i, tab] of tabs.entries()) {
-    // Each window opens the tab from another, so that its opening is judged too.
+  for (const [i, state] of states.entries()) {
+    // Each window toggles into the state from the other, so opening or closing Raw is judged too.
     const windows = [];
     for (let j = 0; j < 3; j++) {
       if (j > 0) {
-        await open(tabs[(i + 1) % tabs.length]);
+        await setRaw(states[(i + 1) % states.length]);
         await page.waitForTimeout(400);
       }
-      windows.push(await measure(page, 1500, () => open(tab)));
+      windows.push(await measure(page, 1500, () => setRaw(state)));
     }
     const ownMs = Math.min(...windows.map((w) => w.ownMs));
     const longest = Math.min(...windows.map((w) => w.longest));
     console.log(
-      `${tab}: ${windows.map((w) => w.ownMs.toFixed(2)).join(', ')} ms a frame of padbench's own, ` +
+      `${state}: ${windows.map((w) => w.ownMs.toFixed(2)).join(', ')} ms a frame of padbench's own, ` +
         `${windows.map((w) => w.allMs.toFixed(2)).join(', ')} ms with painting; longest task ` +
         `${longest} ms`
     );
-    expect(longest, `a long task with the ${tab} tab opened`).toBeLessThanOrEqual(50);
-    expect(ownMs, `padbench's own work a frame with the ${tab} tab open`).toBeLessThan(4);
+    expect(longest, `a long task with Raw ${state}`).toBeLessThanOrEqual(50);
+    expect(ownMs, `padbench's own work a frame with Raw ${state}`).toBeLessThan(4);
   }
 });

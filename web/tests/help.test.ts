@@ -569,10 +569,13 @@ test("in the app, the tester's links into Help open Help's own window, and the t
   // Help in the status bar, at Help's home.
   await status.getByRole('link', { name: HELP.help_title, exact: true }).click();
   await expect.poll(opened).toEqual(['help_open /help']);
-  // What works where, under what the Controller tab lists, at its table.
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  await page.locator('[data-what-works-where]').click();
-  await expect.poll(opened).toEqual(['help_open /help', `help_open ${WHERE_TOOLS_WORK}`]);
+  // Read more from a card's "?" opens Help's window at that article.
+  await page.locator('#stage [data-tile="sticks"] [data-explain]').first().click();
+  await page
+    .locator('[data-explanation]')
+    .getByRole('link', { name: HELP.help_explain_more })
+    .click();
+  await expect.poll(opened).toEqual(['help_open /help', 'help_open /help/sticks']);
 
   // The tester stays as it was, in its window, still reading its pad; nothing opened beside it.
   await expect(page).toHaveURL(/\/$/);

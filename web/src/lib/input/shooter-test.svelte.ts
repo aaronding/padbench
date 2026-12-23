@@ -6,11 +6,11 @@
 // a chunk of its own loaded as it first opens (docs/plan.md, Performance), so only its types are
 // imported here.
 
-import type { DeviceId, DeviceInfo } from './contract';
+import type { DeviceId } from './contract';
 import type { ShooterGame } from '$lib/model/shooter/game';
 import type { LookSettings } from '$lib/model/shooter/player';
 import type { ShooterReadings } from '$lib/model/shooter/readings';
-import { hasLeftStick, hasRightStick } from './dodge-test.svelte';
+export { takesShooterTest } from './game-checks';
 
 /** Where the page remembers the look settings. */
 export const SHOOTER_KEY = 'padbench.shooter';
@@ -18,12 +18,6 @@ export const SHOOTER_KEY = 'padbench.shooter';
 /** The look settings until changed: as model/shooter/player.ts's DEFAULT_LOOK, which comes with
  * the game. */
 const DEFAULTS: LookSettings = { sensitivity: 5, curve: 'linear', gyro: 'off' };
-
-/** Whether a device can take the test: it has both sticks, the left to move and the right to
- * look. */
-export function takesShooterTest(info: DeviceInfo): boolean {
-  return hasLeftStick(info) && hasRightStick(info);
-}
 
 export class ShooterTest {
   /** The pad the test watches, while its dialog is open. */

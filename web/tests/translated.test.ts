@@ -200,7 +200,7 @@ for (const [language, named] of Object.entries(LANGUAGES) as [Language, string][
           await page.getByRole('tab', { name: words.tab_raw }).click();
           await checked(page, 'the menu, raw');
         } else {
-          await page.getByRole('tab', { name: words.tab_raw }).click();
+          await page.getByRole('button', { name: words.tab_raw, exact: true }).click();
           await checked(page, 'the raw tab');
           await page.getByRole('button', { name: words.toolbar_games, exact: true }).click();
           await checked(page, 'the games menu');

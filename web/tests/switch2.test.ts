@@ -281,12 +281,15 @@ async function add(page: Page): Promise<void> {
     .click();
 }
 
-/** What Copy details, in the pad's Controller tab, puts on the clipboard. */
+/** What Copy details, in the pad's Raw panel, puts on the clipboard. */
 async function copied(page: Page): Promise<string> {
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  const section = page.locator('article.controller [data-send]');
-  await section.getByRole('button', { name: 'Copy details' }).click();
-  await expect(section.getByRole('button', { name: 'Copied' })).toBeVisible();
+  const details = page.locator('#details');
+  if (!(await details.isVisible())) {
+    await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  }
+  const panel = page.locator('article.controller');
+  await panel.getByRole('button', { name: 'Copy details' }).click();
+  await expect(panel.getByRole('button', { name: 'Copied' })).toBeVisible();
   return (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
 }
 
@@ -353,7 +356,7 @@ test('a Switch 2 Pro Controller added through "+" is set up through WebUSB, and 
   await expect(drawn(page, '[data-control="misc2"]')).toHaveClass(/pressed/);
   await pad.set({ buttons: [0, 0, 0, 0] });
   const details = await copied(page);
-  await expect(page.locator('article.controller [data-rate]')).toHaveText(/\d Hz$/);
+  await expect(page.locator('#stage [data-timing-rate]')).toHaveText(/\d Hz$/);
   expect(details).toContain(
     'Setup through WebUSB: reports came after 0x03 0x0D; 17 of 17 requests answered'
   );
@@ -499,8 +502,6 @@ test('a Switch 2 Pro Controller set up before it was opened, and not approved th
   expect(details).toContain("Stick calibration: none read, so the sticks' figures are estimates\n");
   const calibration = page.locator('article.controller [data-calibration]');
   await expect(calibration).toHaveText("None read, so the sticks' figures are estimates");
-  const tools = page.locator('#stage .pad-tools');
-  await tools.getByRole('button', { name: 'Light', exact: true }).click();
   const panel = page.locator('[data-light-panel="switch-2-pro"]');
   await expect(panel.locator('[data-light-reach]')).toHaveText(
     "PadBench sets this pad's lights through WebUSB, which the browser asks you to allow."
@@ -549,8 +550,6 @@ test('a Switch 2 Pro Controller set up already whose memory cannot be read says 
     'Setup through WebUSB: none needed, it was sending reports; reading its memory, ' +
       'claimInterface(1) failed: NetworkError: Unable to claim interface.'
   );
-  const tools = page.locator('#stage .pad-tools');
-  await tools.getByRole('button', { name: 'Light', exact: true }).click();
   const panel = page.locator('[data-light-panel="switch-2-pro"]');
   await expect(panel.locator('[data-light-reach]')).toHaveText(
     "PadBench couldn't reach this pad through WebUSB to set its lights. Another program, such " +
@@ -574,10 +573,6 @@ test("Nintendo's motor test plays its actuators by strength alone through report
   const pad = fake(page);
   await open(page);
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
-  await page
-    .locator('#stage .pad-tools')
-    .getByRole('button', { name: 'Vibrate', exact: true })
-    .click();
   // One card, a row for each actuator, and in the frequency's place why there is none.
   const motors = page.locator('[data-motor-test]');
   await expect(motors.locator('[data-strengths-alone]')).toHaveText(
@@ -608,8 +603,6 @@ test("Nintendo's light card sets its player lights through WebUSB, though the pa
   const pad = fake(page);
   await open(page);
   await expect(drawn(page, '[data-control="south"]')).toBeVisible();
-  const tools = page.locator('#stage .pad-tools');
-  await tools.getByRole('button', { name: 'Light', exact: true }).click();
   const panel = page.locator('[data-light-panel="switch-2-pro"]');
   // Its player lights alone, since its Home button has no light; none pressed, since the pad
   // cannot say what they show.
@@ -634,18 +627,4 @@ test("Nintendo's light card sets its player lights through WebUSB, though the pa
   await expect
     .poll(() => since(test), { timeout: 8000 })
     .toEqual([0b0001, 0b0011, 0b0111, 0b1111, 0b0010].map(command));
-
-  // Closing the card leaves them as set, since the pad never said what they showed before.
-  const close = (await pad.written()).length;
-  await tools.getByRole('button', { name: 'Light', exact: true }).click();
-  await expect(panel).toHaveCount(0);
-  expect(await since(close)).toEqual([]);
-
-  // The Controller tab lists both, through the source reading the pad.
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  const tab = page.locator('article.controller');
-  await expect(tab.locator('[data-feature="light"]')).toHaveText('Player lights');
-  await expect(tab.locator('[data-feature="vibrate"]')).toHaveText(
-    'A linear actuator in each grip'
-  );
 });

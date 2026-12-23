@@ -135,7 +135,7 @@ test('the press that reveals a pad is seen like any other', async ({ page }) => 
   );
   const pad = fake(page);
   await pad.reveal([0]);
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
   const south = page.locator('#stage ul.buttons li[data-control="south"]');
   await expect(south).toHaveAttribute('data-pressed', 'true');
   await expect(south).toHaveAttribute('data-seen', 'true');
@@ -179,7 +179,6 @@ test.describe('in Safari', () => {
       };
       fake.stampAt(at + 12.3);
     }, pressed);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
     await expect(page.locator('#stage [data-press-times="south"] .time')).toHaveText('12 ms');
   });
 
@@ -215,7 +214,7 @@ test.describe('in Safari', () => {
     // for, so its buttons stay as Safari numbers them.
     await fakeBrowser(page, 'safari', 'USB Gamepad', { mapping: '', buttons: 12 });
     await fake(page).reveal([0]);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
     await expect(page.locator('#stage ul.buttons li[data-control="button0"]')).toHaveAttribute(
       'data-pressed',
       'true'
@@ -235,9 +234,7 @@ test.describe('in Safari', () => {
     await fakeBrowser(page, 'safari', 'DualSense Wireless Controller Extended Gamepad');
     const pad = fake(page);
     await pad.reveal([0]);
-    await expect(
-      page.getByRole('heading', { name: 'DualSense Wireless Controller' })
-    ).toBeVisible();
+    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
     const focus = (focused: boolean) =>
       page.evaluate((focused) => {
         document.hasFocus = () => focused;
@@ -273,7 +270,7 @@ test.describe('in Chrome on Windows', () => {
     });
     const pad = fake(page);
     await pad.reveal([0]);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
     const button = (control: string) =>
       page.locator(`#stage ul.buttons li[data-control="${control}"]`);
     await expect(button('south')).toHaveAttribute('data-pressed', 'true');
@@ -305,7 +302,6 @@ test.describe('in Chrome on Windows', () => {
 
     // Its touchpad's button, and the rest its record's map names, in the Buttons card; L2 and
     // R2's buttons, which repeat their axes, are left out, so nothing stays numbered.
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
     const button = (control: string) =>
       page.locator(`#stage ul.buttons li[data-control="${control}"]`);
     await expect(button('touchpad')).toHaveAttribute('data-pressed', 'true');
@@ -337,7 +333,6 @@ test.describe('in Chrome on Windows', () => {
     // Options, and the trigger's click, which repeats the trigger and so names nothing.
     await pad.press(9, true);
     await pad.press(7, true);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
     await expect(page.locator('#stage ul.buttons li[data-control="start"]')).toHaveAttribute(
       'data-pressed',
       'true'
@@ -508,7 +503,7 @@ test.describe('in Chrome on Windows', () => {
     });
     const pad = fake(page);
     await pad.reveal([0]);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
     const button = (control: string) =>
       page.locator(`#stage ul.buttons li[data-control="${control}"]`);
     // Right and down, at the hat's fourth position from up.
@@ -519,10 +514,10 @@ test.describe('in Chrome on Windows', () => {
     await pad.tilt(9, 23 / 7);
     await expect(button('dpad_right')).toHaveAttribute('data-pressed', 'false');
 
-    // In the Raw tab, the hat is the d-pad's, not an axis, and X and Y are the left stick, as the
+    // In the Raw panel, the hat is the d-pad's, not an axis, and X and Y are the left stick, as the
     // guess takes them; each other axis waits on one line until it moves, the trigger until it is
     // pulled, and then reads from 0 at rest.
-    await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+    await page.getByRole('button', { name: 'Raw', exact: true }).click();
     await expect(page.locator('[data-raw-buttons] [data-control="dpad_up"] [data-raw]')).toHaveText(
       'A9'
     );
@@ -555,7 +550,7 @@ test.describe('in Chrome on Windows', () => {
     });
     const pad = fake(page);
     await pad.reveal([0]);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
     const button = (control: string) =>
       page.locator(`#stage ul.buttons li[data-control="${control}"]`);
     await expect(button('south')).toHaveAttribute('data-pressed', 'true');
@@ -580,7 +575,6 @@ test.describe('in Chrome on Windows', () => {
     const pad = fake(page);
     await pad.reveal([0]);
     await pad.press(17, true);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
     await expect(page.locator('#stage ul.buttons li[data-control="button17"]')).toHaveAttribute(
       'data-pressed',
       'true'
@@ -601,11 +595,8 @@ test.describe('in Chrome on Windows', () => {
     await fake(page).reveal([]);
     const played = () =>
       page.evaluate(() => (window as unknown as { played: { count: number } }).played.count);
-    // On the PlayStation stage Vibrate opens the motor test, through the browser, which rumbles
-    // the pad; nothing plays until the player asks.
-    const vibrate = page.locator('#stage .pad-tools').getByRole('button', { name: 'Vibrate' });
-    await vibrate.click();
-    await expect(vibrate).toHaveAttribute('aria-pressed', 'true');
+    // On the PlayStation stage the motor test card sits on the stage, through the browser, which
+    // rumbles the pad; nothing plays until the player asks.
     const left = page.locator('[data-motor-test] [data-motor-row="left"] [data-play]');
     const right = page.locator('[data-motor-test] [data-motor-row="right"] [data-play]');
     await left.click();
@@ -685,7 +676,7 @@ test.describe('in Chrome on Linux', () => {
     });
     const pad = fake(page);
     await pad.reveal([0]);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
     const button = (control: string) =>
       page.locator(`#stage ul.buttons li[data-control="${control}"]`);
     await expect(button('dpad_up')).toHaveCount(0);
@@ -702,7 +693,7 @@ test.describe('in Chrome on Linux', () => {
     await expect(button('dpad_up')).toHaveAttribute('data-pressed', 'false');
     await pad.tilt(5, -1);
     await expect(button('dpad_up')).toHaveAttribute('data-pressed', 'true');
-    await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+    await page.getByRole('button', { name: 'Raw', exact: true }).click();
     await expect(page.locator('[data-raw-axes] [data-control^="axis"]')).toHaveCount(4);
   });
 
@@ -782,7 +773,7 @@ test.describe('in Firefox on the Mac', () => {
     });
     const pad = fake(page);
     await pad.reveal([0]);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
     const button = (control: string) =>
       page.locator(`#stage ul.buttons li[data-control="${control}"]`);
     await expect(button('south')).toHaveAttribute('data-pressed', 'true');
@@ -790,7 +781,7 @@ test.describe('in Firefox on the Mac', () => {
     await expect(button('misc2')).toHaveAttribute('data-pressed', 'true');
     await expect(page.locator('#stage ul.buttons li[data-control^="button"]')).toHaveCount(0);
     // Each stick's axes where Firefox puts them.
-    await page.getByRole('tab', { name: 'Raw', exact: true }).click();
+    await page.getByRole('button', { name: 'Raw', exact: true }).click();
     const raw = (control: string) =>
       page.locator(`[data-raw-axes] [data-control="${control}"] [data-raw]`);
     await expect(raw('leftx')).toHaveText('A0');
@@ -843,7 +834,7 @@ test.describe('in Firefox on the Mac', () => {
     });
     const pad = fake(page);
     await pad.reveal([0]);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
     const button = (control: string) =>
       page.locator(`#stage ul.buttons li[data-control="${control}"]`);
     await expect(button('south')).toHaveAttribute('data-pressed', 'true');
@@ -882,7 +873,7 @@ test.describe('in Firefox on the Mac', () => {
     });
     const pad = fake(page);
     await pad.reveal([0]);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
     // Its buttons by its mapping, its left stick on X and Y, and its right stick on Z and Rz, where
     // the mapping places one axis of it, which the guess places whole.
     await expect(page.locator('#stage ul.buttons li[data-control="south"]')).toHaveAttribute(
@@ -913,7 +904,7 @@ test.describe('in Firefox on the Mac', () => {
     });
     const pad = fake(page);
     await pad.reveal([]);
-    await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
     // Its first two axes are its left stick; of the others, the two resting in their middle are
     // its right, and the two resting at -1 its triggers; its buttons stay numbered until it is
     // pressed for.

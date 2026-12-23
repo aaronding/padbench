@@ -6,7 +6,7 @@
 // the device. The matcher and the game come with the test's dialog, a chunk of its own loaded as
 // it first opens (docs/plan.md, Performance), so only their types are imported here.
 
-import type { DeviceId, DeviceInfo } from './contract';
+import type { DeviceId } from './contract';
 import { MOTIONS, type Motion } from '$lib/model/fighting';
 import type { DummySettings } from '$lib/model/fight/dummy';
 import type { FightGame } from '$lib/model/fight/game';
@@ -35,14 +35,7 @@ export interface LatestFind extends Find {
   id: number;
 }
 
-/** Whether a device can take the test: it has a d-pad or a left stick to move and make motions
- * with. */
-export function takesFightingTest(info: DeviceInfo): boolean {
-  const has = (id: string) => info.axes.some((axis) => axis.id === id);
-  return (
-    info.buttons.some((button) => button.id.startsWith('dpad_')) || (has('leftx') && has('lefty'))
-  );
-}
+export { takesFightingTest } from './game-checks';
 
 /** What the pad's matcher gives the test: its history, and the version that moves on with it. */
 interface Matcher {

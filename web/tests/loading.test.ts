@@ -188,7 +188,7 @@ test('the later parts load once the page has painted, and a pad that comes first
 
   letGo = true;
   for (const route of held.splice(0)) await route.continue();
-  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toBeVisible();
   await expect(page.locator('#stage [data-empty-pad]')).toHaveCount(0);
   await expect(page.locator('#stage .pad-drawing')).toBeVisible();
   await expect(page.locator('#stage')).not.toContainText("Getting the controller's view ready…");

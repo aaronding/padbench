@@ -49,11 +49,15 @@ async function connect(page: Page, id: string): Promise<void> {
 }
 
 function device(page: Page) {
-  return page.getByRole('tabpanel');
+  return page.locator('#details article.controller');
 }
 
 async function openDevice(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  const details = page.locator('#details');
+  if (!(await details.isVisible())) {
+    await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  }
+  await expect(details).toBeVisible();
 }
 
 const question = (page: Page) => page.locator('[data-question="which-pad"]');
@@ -68,18 +72,11 @@ test('a pad its ids settle is named by its model, with no question', async ({ pa
     'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)'
   );
   await expect(heading(page).locator('.name')).toHaveText('Sony DualSense');
+  await expect(heading(page).locator('[data-ids]')).toHaveText('054c:0ce6');
   await openDevice(page);
   await expect(device(page).locator('dd[data-model="sony-dualsense"]')).toHaveText(
-    'Sony DualSense'
+    'sony-dualsense'
   );
-  // Its ids say whose they are, and the source reading it follows them.
-  await expect(device(page).locator('dd[data-ids]')).toHaveText('054c:0ce6 (Sony DualSense)');
-  const rows = await device(page).locator('section').first().locator('dt').allInnerTexts();
-  expect(rows.slice(rows.indexOf('IDs'), rows.indexOf('IDs') + 3)).toEqual([
-    'IDs',
-    'Read through',
-    'Connection'
-  ]);
   await expect(question(page)).toHaveCount(0);
   await expect(device(page).getByRole('button', { name: 'Not this pad?' })).toBeVisible();
 });
@@ -88,21 +85,14 @@ test('a copied id says what the pad presents as, and asks which pad it is', asyn
   await fakeGamepads(page);
   // What every XInput pad presents over USB in Chrome on Linux, and GP2040-CE's XInput mode too.
   await connect(page, 'Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)');
-  // The stage's heading warns what it presents as, and leaves the question to the Controller tab,
+  // The stage's heading warns what it presents as, and leaves the question to the Raw panel,
   // which its name opens.
-  await expect(heading(page).locator('.about')).toHaveText(
+  await expect(heading(page).locator('[data-ids]')).toHaveText('045e:028e');
+  await expect(heading(page).locator('[data-presents-as]')).toHaveText(
     'Presents as Microsoft Xbox 360 Controller'
   );
   await expect(heading(page)).not.toContainText('Which pad is this?');
   await heading(page).getByRole('button', { name: 'Controller' }).click();
-  await expect(device(page).locator('dd[data-presents-as]')).toHaveText(
-    'Microsoft Xbox 360 Controller'
-  );
-  // Microsoft's ids say whose they are, not who made this pad.
-  await expect(device(page).locator('dt', { hasText: 'Maker' })).toHaveCount(0);
-  await expect(device(page).locator('dd[data-ids]')).toHaveText(
-    '045e:028e (Microsoft Xbox 360 Controller)'
-  );
   await expect(question(page)).toBeVisible();
   const offered = question(page).locator('.models button');
   await expect(offered.first()).toBeVisible();
@@ -110,15 +100,15 @@ test('a copied id says what the pad presents as, and asks which pad it is', asyn
   await expect(question(page).locator('button[data-model="gp2040-ce"]')).toBeVisible();
 
   // The answer names the pad, in the mode it presents, and is kept for its device key; focus
-  // stays in the tab, on the way to ask again.
+  // stays in the panel, on the way to ask again.
   await question(page).locator('button[data-model="gp2040-ce"]').click();
   await expect(question(page)).toHaveCount(0);
   await expect(device(page).getByRole('button', { name: 'Not this pad?' })).toBeFocused();
   await expect(device(page).locator('dd[data-model="gp2040-ce"]')).toBeVisible();
-  await expect(device(page).locator('dd[data-presents-as]')).toHaveText(
-    'Microsoft Xbox 360 Controller'
+  await expect(heading(page).locator('[data-presents-as]')).toHaveText(
+    'Presents as Microsoft Xbox 360 Controller'
   );
-  await expect(device(page)).toContainText('Xbox 360 (XInput)');
+  await expect(heading(page).locator('.about')).toContainText('Xbox 360 (XInput)');
   await expect(heading(page).locator('.name')).toHaveText('Open Stick Community GP2040-CE');
 
   await connect(page, 'Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)');
@@ -136,7 +126,7 @@ test('a copied id says what the pad presents as, and asks which pad it is', asyn
     device(page).locator('dd[data-model="microsoft-xbox-360-controller"]')
   ).toBeVisible();
   // Its own ids: what it is, not what it presents as.
-  await expect(device(page).locator('dd[data-presents-as]')).toHaveCount(0);
+  await expect(heading(page).locator('[data-presents-as]')).toHaveCount(0);
 });
 
 test('"None of these" asks no more, until asked again', async ({ page }) => {
@@ -145,7 +135,7 @@ test('"None of these" asks no more, until asked again', async ({ page }) => {
   await openDevice(page);
   await question(page).getByRole('button', { name: 'None of these' }).click();
   await expect(question(page)).toHaveCount(0);
-  await expect(device(page).locator('dd[data-presents-as]')).toBeVisible();
+  await expect(heading(page).locator('[data-presents-as]')).toBeVisible();
   await device(page).getByRole('button', { name: 'Which pad is this?' }).click();
   await expect(question(page)).toBeVisible();
   // The models that fit it, not the first of every model.
@@ -184,8 +174,10 @@ test('a multi-mode board is named by its name, as presenting as the pad whose id
   await connect(page, 'GP2040-CE (PS4) (STANDARD GAMEPAD Vendor: 1532 Product: 0401)');
   await openDevice(page);
   await expect(device(page).locator('dd[data-model="gp2040-ce"]')).toBeVisible();
-  await expect(device(page).locator('dd[data-presents-as]')).toHaveText('Razer Panthera');
-  await expect(device(page)).toContainText('PlayStation 4');
+  await expect(heading(page).locator('[data-presents-as]')).toHaveText(
+    'Presents as Razer Panthera'
+  );
+  await expect(heading(page).locator('.about')).toContainText('PlayStation 4');
   await expect(question(page)).toHaveCount(0);
   // Its PS4 mode prints PlayStation's labels; a board goes into any case, so its layout is a
   // guess, and says so.

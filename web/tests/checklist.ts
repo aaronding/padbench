@@ -109,7 +109,7 @@ export const CHECKLIST: Checklist = {
         gamepad: [
           'controllers.test.ts › the controller drawing follows a press, a stick and a trigger',
           'xbox.test.ts › the xbox-series is drawn as itself, with no Layout, its triggers filling as they are pulled',
-          'nintendo.test.ts › a Switch Pro Controller is drawn as itself, with no Layout, and Light and Vibrate in its tools',
+          'nintendo.test.ts › a Switch Pro Controller is drawn as itself, with no Layout, and Light and Vibrate cards on the stage',
           'steam-drawing.test.ts › the Steam Controller is drawn as itself, with no Layout, its triggers filling as they are pulled'
         ],
         webhid: [
@@ -147,7 +147,7 @@ export const CHECKLIST: Checklist = {
           "screen.test.ts › a board's connection stands in its top left corner, level with the small buttons along its top"
         ],
         webhid: [
-          'webhid.test.ts › a Bluetooth DualSense switches to its full report from its Controller tab, after the warning'
+          'webhid.test.ts › a Bluetooth DualSense switches to its full report from its Raw panel, after the warning'
         ],
         engine: [
           "controllers.test.ts › a DualSense read by the engine's HID reader shows its bus, rate and raw reports"
@@ -167,7 +167,7 @@ export const CHECKLIST: Checklist = {
           ]
         },
         webhid: [
-          'webhid.test.ts › a Bluetooth DualSense switches to its full report from its Controller tab, after the warning',
+          'webhid.test.ts › a Bluetooth DualSense switches to its full report from its Raw panel, after the warning',
           'webhid.test.ts › a DualShock 4 is read by its own decoder, with its touchpad, motion and battery',
           'steam.test.ts › a Steam Controller added through "+" has its mouse and keyboard turned off, and is read'
         ],
@@ -339,7 +339,7 @@ export const CHECKLIST: Checklist = {
       },
       'The trigger meters': {
         gamepad: [
-          'playstation.test.ts › a DualSense is drawn as itself, with no Layout, and Light and Triggers in its tools',
+          'playstation.test.ts › a DualSense is drawn as itself, with no Layout, and Light and Triggers cards on the stage',
           'controllers.test.ts › the Raw tab says the lowest and highest each axis reached, as the trigger meters do'
         ],
         webhid: [
@@ -362,11 +362,11 @@ export const CHECKLIST: Checklist = {
         gamepad: {
           not: { reportRate: 'none' },
           shownBy: [
-            'webhid.test.ts › Polling rate and Motion show where WebHID reads the pad, and the drawing makes room for them'
+            'webhid.test.ts › Polling rate and Motion offer Use WebHID on the Gamepad API, and read live through WebHID'
           ]
         },
         webhid: [
-          'webhid.test.ts › Polling rate and Motion show where WebHID reads the pad, and the drawing makes room for them',
+          'webhid.test.ts › Polling rate and Motion offer Use WebHID on the Gamepad API, and read live through WebHID',
           'webhid.test.ts › a pad read through WebHID shows the time between its reports in the Polling rate card'
         ],
         engine: [
@@ -438,7 +438,7 @@ export const CHECKLIST: Checklist = {
       'What it is, and the source reading it': {
         gamepad: [
           'recognition.test.ts › a pad its ids settle is named by its model, with no question',
-          'screen.test.ts › Vibrate is offered where it can run, and the Controller tab lists what padbench reaches'
+          'screen.test.ts › Vibrate plays each motor where the browser rumbles the pad, and DualSense cards offer WebHID'
         ],
         webhid: [
           'webhid.test.ts › a DualSense read through WebHID shows its presses, its rate and its reports',
@@ -446,10 +446,10 @@ export const CHECKLIST: Checklist = {
         ],
         engine: [
           'controllers.test.ts › an XInput pad read through the engine shows its rate as state changes',
-          'controllers.test.ts › the Controller tab says a stick the engine read the calibration of is measured against it'
+          'controllers.test.ts › the Raw panel says a stick the engine read the calibration of is measured against it'
         ],
         keyboard: [
-          "keyboard.test.ts › the keyboard's Controller tab says what it is and copies its details, and its Raw tab reads its keys live"
+          "keyboard.test.ts › the keyboard's Raw panel says what it is, copies its details, and reads its keys live"
         ],
         recording: [
           'recordings.test.ts › a pad read through the Gamepad API plays back from its recording as it was read',
@@ -506,9 +506,7 @@ export const CHECKLIST: Checklist = {
       'Layout and the label sets': {
         gamepad: [
           'screen.test.ts › the layout and labels chosen for a pad draw it so, and are kept for it',
-          'screen.test.ts › What it is says how the pad is drawn, and its Change opens the choices Layout does',
-          'screen.test.ts › an XInput pad nobody chose a layout for is asked which it is, until one is chosen',
-          'screen.test.ts › the label sets stand on the drawing, centred on its top edge, on a pad as on a board, not in Layout',
+          'screen.test.ts › the label sets live inside Layout, not on the drawing',
           "screen.test.ts › Layout lists Leverless once, and a leverless board's drawing draws its directions as round buttons or keyboard keys"
         ],
         webhid: [
@@ -527,7 +525,7 @@ export const CHECKLIST: Checklist = {
       },
       'Copy details': {
         gamepad: [
-          'sending.test.ts › the Controller tab copies a pad’s details, naming the controls not seen yet'
+          'sending.test.ts › the Raw panel copies a pad’s details, naming the controls not seen yet'
         ],
         webhid: [
           'switch2.test.ts › a Switch 2 Pro Controller added through "+" is set up through WebUSB, and read once its reports come'
@@ -536,7 +534,7 @@ export const CHECKLIST: Checklist = {
           'controllers.test.ts › an XInput pad the engine reads is asked which pad it is, drawn in the layout chosen, kept for it, and copies its details'
         ],
         keyboard: [
-          "keyboard.test.ts › the keyboard's Controller tab says what it is and copies its details, and its Raw tab reads its keys live"
+          "keyboard.test.ts › the keyboard's Raw panel says what it is, copies its details, and reads its keys live"
         ],
         recording: [
           "recordings.test.ts › a pad at an XInput pad's ids played back is asked which pad it is, drawn in the layout chosen, and copies its details"
@@ -573,7 +571,7 @@ export const CHECKLIST: Checklist = {
         keyboard: [
           'keyboard.test.ts › a keyboard is read as a controller inside its test area',
           "keyboard.test.ts › Check every control walks the keyboard through each of its keys, read in the guide's test area",
-          "keyboard.test.ts › the keyboard's Controller tab says what it is and copies its details, and its Raw tab reads its keys live"
+          "keyboard.test.ts › the keyboard's Raw panel says what it is, copies its details, and reads its keys live"
         ],
         recording: {
           not: 'Nothing is read from a recording, so a keyboard played back has no test area or mapping.',
@@ -589,18 +587,18 @@ export const CHECKLIST: Checklist = {
         gamepad: [
           'controllers.test.ts › a stick moved through the Gamepad API shows how far, with its raw values, and up is up',
           'controllers.test.ts › the Raw tab says the lowest and highest each axis reached, as the trigger meters do',
-          "webhid.test.ts › the Raw tab says what the source measures, and how a pad's two readings compare"
+          "webhid.test.ts › the Raw panel shows each source's readings, and how a pad's two readings compare"
         ],
         webhid: [
           'webhid.test.ts › a generic pad is read through its descriptor, and named and drawn as its record says',
-          "webhid.test.ts › the Raw tab says what the source measures, and how a pad's two readings compare"
+          "webhid.test.ts › the Raw panel shows each source's readings, and how a pad's two readings compare"
         ],
         engine: [
           'controllers.test.ts › an axis row from the engine shows how far, with its raw integers, and up is up',
           "controllers.test.ts › the Raw tab counts an engine pad's samples and turns its thinning off"
         ],
         keyboard: [
-          "keyboard.test.ts › the keyboard's Controller tab says what it is and copies its details, and its Raw tab reads its keys live"
+          "keyboard.test.ts › the keyboard's Raw panel says what it is, copies its details, and reads its keys live"
         ],
         recording: [
           'recordings.test.ts › a DualSense played back says in its Raw tab what its source reported and measures, and each control and axis as it ended'
@@ -641,11 +639,11 @@ export const CHECKLIST: Checklist = {
       },
       "Comparing a pad's two readings": {
         gamepad: [
-          "webhid.test.ts › the Raw tab says what the source measures, and how a pad's two readings compare"
+          "webhid.test.ts › the Raw panel shows each source's readings, and how a pad's two readings compare"
         ],
         webhid: [
-          "webhid.test.ts › the Raw tab says what the source measures, and how a pad's two readings compare",
-          'webhid.test.ts › a Bluetooth DualSense switches to its full report from its Controller tab, after the warning'
+          "webhid.test.ts › the Raw panel shows each source's readings, and how a pad's two readings compare",
+          'webhid.test.ts › a Bluetooth DualSense switches to its full report from its Raw panel, after the warning'
         ],
         engine: {
           not: "The app reads each pad once, through the engine: its comparison with the web view's Gamepad API comes with milestone 12."
@@ -658,10 +656,10 @@ export const CHECKLIST: Checklist = {
     'The pad tools': {
       "Vibrate's vibration test": {
         gamepad: [
-          'screen.test.ts › Vibrate is offered where it can run, and the Controller tab lists what padbench reaches'
+          'screen.test.ts › Vibrate plays each motor where the browser rumbles the pad, and DualSense cards offer WebHID'
         ],
         webhid: [
-          "steam.test.ts › Vibrate plays a Steam Controller's motors through report 0x80, each alone, then both"
+          "steam.test.ts › Vibrate plays a Steam Controller's motors through report 0x80, each alone"
         ],
         engine: [
           'controllers.test.ts › Vibrate rumbles a pad the engine can, and warns before switching a Bluetooth Sony pad'
@@ -682,7 +680,7 @@ export const CHECKLIST: Checklist = {
           "nintendo.test.ts › where the browser rumbles it, Nintendo's motor test plays each actuator's strength through it"
         ],
         webhid: [
-          'webhid.test.ts › on the PlayStation stage, Vibrate opens the motor test, choosing WebHID on a DualSense the browser cannot rumble',
+          'webhid.test.ts › on the PlayStation stage, the motor test chooses WebHID on a DualSense the browser cannot rumble',
           "webhid.test.ts › the motor test's Sweep climbs a motor's strength, its button showing how far",
           "webhid.test.ts › Nintendo's motor test plays a tone on one actuator, the other resting, and stops it"
         ],
@@ -697,7 +695,7 @@ export const CHECKLIST: Checklist = {
         gamepad: {
           not: { triggers: 'none' },
           shownBy: [
-            'webhid.test.ts › Light and Triggers on a pad the Gamepad API reads choose WebHID on it, then open their panels'
+            'webhid.test.ts › Light and Triggers on a pad the Gamepad API reads choose WebHID on it, then enable their controls'
           ]
         },
         webhid: [
@@ -718,7 +716,7 @@ export const CHECKLIST: Checklist = {
         gamepad: {
           not: { light: 'none', players: 'none', home: 'none' },
           shownBy: [
-            'webhid.test.ts › Light and Triggers on a pad the Gamepad API reads choose WebHID on it, then open their panels'
+            'webhid.test.ts › Light and Triggers on a pad the Gamepad API reads choose WebHID on it, then enable their controls'
           ]
         },
         webhid: [
@@ -923,7 +921,7 @@ export const CHECKLIST: Checklist = {
         ],
         webhid: [
           'webhid.test.ts › a Bluetooth DualSense in its reduced mode gets the warning before Light writes to it',
-          'webhid.test.ts › a Bluetooth DualSense switches to its full report from its Controller tab, after the warning'
+          'webhid.test.ts › a Bluetooth DualSense switches to its full report from its Raw panel, after the warning'
         ],
         engine: [
           'controllers.test.ts › Vibrate rumbles a pad the engine can, and warns before switching a Bluetooth Sony pad'
@@ -983,31 +981,28 @@ export const CHECKLIST: Checklist = {
     'The screen at each width': [
       'screen.test.ts › the screen fills the window with no page scroll, at desktop width',
       'screen.test.ts › the screen fills the window with no page scroll, at tablet width',
-      'screen.test.ts › the stick circles are in the Sticks card, under the drawing, never one at each side',
-      'controllers.test.ts › where the stage is too short for the cards at its foot, they stand together beside the drawing, in its middle',
-      'controllers.test.ts › where the stage is tall enough, the cards stand at its foot, in one row where they fit, or else two to a row',
-      'controllers.test.ts › on a very wide stage, the cards stand in one row under the drawing, all within 100rem',
+      'screen.test.ts › the stick circles are in the Sticks card, never one at each side of the drawing',
+      'controllers.test.ts › on a wide stage, diagnostic cards stand in a 2x2 grid beside the drawing and Buttons, with Light and Triggers below',
+      'controllers.test.ts › on a narrower stage, cards stack below the drawing and Buttons',
+      'controllers.test.ts › on a very wide stage, the drawing and cards stay centred within 100rem',
       'webhid.test.ts › at 1280x720, 100% › the trigger test and the light card never cover each other or the rest of the stage',
       'webhid.test.ts › the stage fits a DualSense through WebHID at every window size, the details panel docked',
       'webhid.test.ts › the stage fits a DualSense through WebHID at every window size, the details panel hidden',
       'webhid.test.ts › the stage fits a DualSense through WebHID at every window size, the details panel widened',
-      'webhid.test.ts › the stage fits a DualSense through WebHID with its trigger test open at every window size, the details panel docked',
-      'webhid.test.ts › the stage fits a DualSense through WebHID with its motor test open at every window size, the details panel docked',
       'webhid.test.ts › the stage fits a DualSense through the Gamepad API at every window size, the details panel docked',
       'webhid.test.ts › the stage fits an Xbox Wireless Controller at every window size, the details panel docked',
       'webhid.test.ts › the stage fits a Switch Pro Controller through WebHID at every window size, the details panel docked',
       'webhid.test.ts › the stage fits a leverless board through WebHID at every window size, the details panel docked',
       'webhid.test.ts › the stage fits a pad with no sticks at every window size, the details panel docked',
-      'webhid.test.ts › every card keeps its frame as the cards go from one row to two to a row and back'
+      'webhid.test.ts › every card keeps its frame as the stage narrows and widens again'
     ],
     'The details panel': [
-      "screen.test.ts › from 45em the details panel is docked beside the stage, headed by the pad's name and tools",
-      "screen.test.ts › the details' tabs show their names, or where those have no room, their icons alone",
-      "screen.test.ts › the details panel's button hides and shows it at every width",
-      "screen.test.ts › the details panel's edge sets its width, and its button moves it to the stage's other side, both kept"
+      "screen.test.ts › from 45em the Raw panel docks beside the stage when opened, headed by the pad's name and tools",
+      "screen.test.ts › the Raw panel's button hides and shows it at every width",
+      "screen.test.ts › the Raw panel's edge sets its width, kept across reloads"
     ],
     'The phone layouts': [
-      "screen.test.ts › a phone's menu holds the details' tabs and the settings, over the drawing",
+      "screen.test.ts › a phone's menu holds Raw and Settings, over the drawing",
       'screen.test.ts › a phone held upright scrolls as a page, the drawing, Buttons and Sticks one under another',
       "screen.test.ts › on a phone, the pad tools' menus stay on the screen, however large its text",
       "screen.test.ts › on a touch phone › the menu's controls and rows are a finger's size",
@@ -1029,7 +1024,7 @@ export const CHECKLIST: Checklist = {
       'explain.test.ts › a "?" opens two or three sentences in place, which Escape, a press beside them and the "?" again close',
       'explain.test.ts › a "?" opens from the keyboard: its explanation takes focus, Tab reaches Read more, and Escape gives it back',
       'explain.test.ts › Read more opens Help at the part it names, in a new tab beside the tester, and closes the explanation',
-      'explain.test.ts › each term has one "?" in each view, the stage, the Controller tab and the Raw tab, which says it is not read only once',
+      'explain.test.ts › each term has one "?" in each view, the stage and the Raw panel, which says it is not read only once',
       'explain.test.ts › a source\'s "?" says what its values say: through the browser\'s Gamepad API, the polling rate is not measurable here',
       'explain.test.ts › in the app, the Polling rate card\'s "?" says every report is counted, its figures have their own, and Read more opens Help\'s window',
       'explain.test.ts › on a phone, a "?" opens a sheet across the screen\'s foot, which Escape and a press beside it close',
@@ -1068,7 +1063,7 @@ export const CHECKLIST: Checklist = {
       "help.test.ts › the tester's top bar, and the menu on a phone, open Help in a new tab",
       "help.test.ts › the landing leads a controller that doesn't show to Help's article on it",
       "help.test.ts › in the app, the tester's links into Help open Help's own window, and the tester stays",
-      'screen.test.ts › Vibrate is offered where it can run, and the Controller tab lists what padbench reaches',
+      'screen.test.ts › Vibrate plays each motor where the browser rumbles the pad, and DualSense cards offer WebHID',
       'webhid.test.ts › each card\'s "?" says what it shows, and its Read more leads to Help\'s article on it, in a new tab'
     ],
     'The error notice': [
@@ -1078,7 +1073,7 @@ export const CHECKLIST: Checklist = {
       'privacy.test.ts › nothing goes anywhere but the page itself, and nothing is posted or remembered by cookie'
     ],
     'The budget test': [
-      'budget.test.ts › a fast pad streams into the screen within the budget, its cards drawing, with each tab open'
+      'budget.test.ts › a fast pad streams into the screen within the budget, its cards drawing, with Raw closed and open'
     ]
   }
 };

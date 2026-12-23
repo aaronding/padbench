@@ -21,8 +21,12 @@ function card(page: Page) {
   return page.locator('article.controller');
 }
 
-async function openTab(page: Page, name: string): Promise<void> {
-  await page.getByRole('tab', { name, exact: true }).click();
+async function openRaw(page: Page): Promise<void> {
+  const details = page.locator('#details');
+  if (!(await details.isVisible())) {
+    await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  }
+  await expect(details).toBeVisible();
 }
 
 /** The Buttons card's tiles, as the screen shows them: each control, whether it is held, and
@@ -46,7 +50,7 @@ async function record(
   info: TestInfo,
   play: () => Promise<void>
 ): Promise<{ path: string; name: string }> {
-  await openTab(page, 'Raw');
+  await openRaw(page);
   await card(page).getByRole('button', { name: 'Record', exact: true }).click();
   const notice = page.locator('[data-notice="recording"]');
   await expect(notice.locator('.message')).toHaveText(/^Recording .+: 0:\d\d\./);
@@ -350,13 +354,12 @@ test('a pad read through the Gamepad API plays back from its recording as it was
   await page.evaluate(() =>
     (window as unknown as { fakePad: { connect(): void } }).fakePad.connect()
   );
-  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
 
   const { path, name } = await record(page, info, async () => {
     const south = page.locator('#stage ul.buttons li[data-control="south"]');
     for (const down of [true, false, true, false]) {
       await press(0, down);
-      await openTab(page, 'Controller');
       await expect(south).toHaveAttribute('data-pressed', String(down));
     }
     await press(1, true);
@@ -372,18 +375,18 @@ test('a pad read through the Gamepad API plays back from its recording as it was
   const live = await buttons(page);
 
   await playBack(page, path, name);
-  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
   expect(await buttons(page)).toEqual(live);
+  await openRaw(page);
   await expect(card(page).locator('[data-source="gamepad"]')).toHaveText(
     `Recorded through the Gamepad API, from ${name}`
   );
   // A recording takes no writes and has no source to choose.
-  await expect(page.locator('#stage .pad-tools [data-vibrate]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-motor-test]')).toHaveCount(0);
   await expect(
     page.locator('#stage .pad-tools').getByRole('group', { name: 'Read through' })
   ).toHaveCount(0);
-  await openTab(page, 'Raw');
-  await expect(card(page).locator('[data-record]')).toHaveCount(0);
+  await expect(card(page).getByRole('button', { name: 'Record', exact: true })).toHaveCount(0);
   await close(page);
 });
 
@@ -449,17 +452,16 @@ test('a DualSense read through WebHID plays back with its reports and its rate',
       down
     );
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
 
   const { path, name } = await record(page, info, async () => {
     const south = page.locator('#stage ul.buttons li[data-control="south"]');
-    await openTab(page, 'Controller');
     for (const down of [true, false, true, false]) {
       await press(down);
       await expect(south).toHaveAttribute('data-pressed', String(down));
     }
     // Long enough for a rate, counted once a second.
-    await expect(card(page).locator('[data-rate]')).toHaveText(/^\d+ Hz$/);
+    await expect(page.locator('#stage [data-timing-rate]')).toHaveText(/^\d+ Hz$/);
     await page.waitForTimeout(1200);
   });
   const lines = readFileSync(path, 'utf8')
@@ -477,21 +479,21 @@ test('a DualSense read through WebHID plays back with its reports and its rate',
     Object.defineProperty(Navigator.prototype, 'hid', { configurable: true, get: () => undefined });
   });
   await playBack(page, path, name);
-  await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
   expect(await buttons(page)).toEqual(live);
-  await expect(card(page).locator('[data-rate]')).toHaveText(/^\d+ Hz$/);
+  await expect(page.locator('#stage [data-timing-rate]')).toHaveText(/^\d+ Hz$/);
   // Nothing of WebHID's own: no Forget, and no guided capture, with nobody holding the pad.
+  await openRaw(page);
   await expect(card(page).locator('[data-source="webhid"]')).toHaveText(/^Recorded through WebHID/);
   await expect(card(page).getByRole('button', { name: 'Forget' })).toHaveCount(0);
-  await openTab(page, 'Raw');
   await card(page).getByText('Raw reports').click();
   await expect(card(page).locator('.raw-reports table caption')).toHaveText(
     'Report 0x01: 63 bytes'
   );
   await expect(card(page).getByRole('button', { name: 'Start a guided capture' })).toHaveCount(0);
   // No light test or trigger effects for a recording, though it is drawn as a DualSense.
-  await expect(page.locator('#stage [data-tool="light"]')).toHaveCount(0);
-  await expect(page.locator('#stage [data-tool="triggers"]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-light-panel]')).toHaveCount(0);
+  await expect(page.locator('#stage [data-trigger-card]')).toHaveCount(0);
   await close(page);
 });
 
@@ -502,7 +504,6 @@ test('a keyboard read in its test area plays back by its controls', async ({ pag
   await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Keyboard');
 
   const { path, name } = await record(page, info, async () => {
-    await openTab(page, 'Controller');
     const area = page.getByRole('application', { name: 'Keyboard test area' });
     await area.focus();
     for (const key of ['ShiftLeft', 'KeyZ', 'ShiftLeft', 'ArrowUp']) {
@@ -655,17 +656,16 @@ test('a DualSense the app reads plays back on the website as the app showed it',
     );
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-engine', 'live');
-  await expect(page.getByRole('heading', { name: 'DualSense Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
 
   const { path, name } = await record(page, info, async () => {
-    await openTab(page, 'Controller');
     const south = page.locator('#stage ul.buttons li[data-control="south"]');
     // The HID reader's order, from the pad's report: south is its second button.
     for (const down of [true, false, true]) {
       await press(1, down);
       await expect(south).toHaveAttribute('data-pressed', String(down));
     }
-    await expect(card(page).locator('[data-rate]')).toHaveText('250 Hz');
+    await expect(page.locator('#stage [data-timing-rate]')).toHaveText('250 Hz');
   });
   expect(JSON.parse(readFileSync(path, 'utf8').split('\n')[0])).toMatchObject({ source: 'engine' });
   const live = await buttons(page);
@@ -674,7 +674,8 @@ test('a DualSense the app reads plays back on the website as the app showed it',
   const website = await page.context().newPage();
   await playBack(website, path, name);
   expect(await buttons(website)).toEqual(live);
-  await expect(card(website).locator('[data-rate]')).toHaveText('250 Hz');
+  await expect(website.locator('#stage [data-timing-rate]')).toHaveText('250 Hz');
+  await openRaw(website);
   await expect(card(website).locator('[data-source="engine"]')).toHaveText(
     `Recorded through the PadBench engine, from ${name}`
   );
@@ -683,7 +684,6 @@ test('a DualSense the app reads plays back on the website as the app showed it',
     'data-pressed',
     'true'
   );
-  await openTab(website, 'Raw');
   await expect(card(website).getByText('Send every sample (no thinning)')).toHaveCount(0);
 });
 
@@ -762,8 +762,8 @@ test('a DualSense played back is measured in its cards as it was read: press tim
   await expect(drift).toHaveText('3.9%');
   await expect(l2).toHaveAttribute('aria-valuetext', '50%');
 
-  // Every bounce, in the Raw tab, lists □'s.
-  await openTab(page, 'Raw');
+  // Every bounce, in the Raw panel, lists □'s.
+  await openRaw(page);
   const every = page.locator('#details [data-bounces]');
   await every.getByText('Every bounce').click();
   await expect(every.locator('li')).toHaveCount(1);
@@ -775,17 +775,13 @@ test('a DualSense played back says in its Raw tab what its source reported and m
 }, info) => {
   await showDetails(page);
   await playBack(page, dualSense(info), 'dualsense.jsonl');
-  await openTab(page, 'Raw');
+  await openRaw(page);
   const tab = card(page);
   // What the engine reported of it, and its touchpad, motion and battery as they ended.
   await expect(tab.locator('section.reported')).toContainText('"DualSense Wireless Controller"');
   await expect(tab.locator('[data-touch]')).toHaveText('Finger 4 at 960, 540');
   await expect(tab.locator('[data-motion]')).toHaveText('Uncalibrated, so values are approximate');
   await expect(tab.locator('[data-battery]')).toHaveText('Level 6 of 10, charging');
-  await expect(tab.locator('ul.measures li')).toHaveText([
-    'Button changes: every one',
-    'Polling rate: every report'
-  ]);
   // Each control and axis as it ended: ✕ and up held, the left stick resting off centre, the
   // right one pushed right, and L2 at half.
   const button = (id: string) => tab.locator(`[data-raw-buttons] [data-control="${id}"]`);
@@ -818,8 +814,8 @@ test("a pad at an XInput pad's ids played back is asked which pad it is, drawn i
     'Presents as Microsoft Xbox 360 Controller'
   );
 
-  // Its Controller tab asks which pad it is, and the answer names it.
-  await openTab(page, 'Controller');
+  // Its Raw panel asks which pad it is, and the answer names it.
+  await openRaw(page);
   const question = card(page).locator('[data-question="which-pad"]');
   await expect(question).toBeVisible();
   await question.locator('button[data-model="gp2040-ce"]').click();
@@ -827,7 +823,7 @@ test("a pad at an XInput pad's ids played back is asked which pad it is, drawn i
   await expect(card(page).locator('dd[data-model="gp2040-ce"]')).toBeVisible();
   await expect(heading.locator('.name')).toHaveText('Open Stick Community GP2040-CE');
 
-  // Layout draws it as chosen, with the labels chosen on the drawing.
+  // Layout draws it as chosen, with the labels chosen in its menu.
   const layout = page.locator('#stage').getByRole('button', { name: 'Layout', exact: true });
   await layout.click();
   await page
@@ -835,9 +831,9 @@ test("a pad at an XInput pad's ids played back is asked which pad it is, drawn i
     .getByRole('button', { name: 'Arcade stick', exact: true })
     .click();
   await expect(page.locator('.stage .pad-drawing')).toHaveAttribute('data-layout', 'arcade');
+  await layout.click();
   await page
-    .locator('#stage .frame')
-    .getByRole('group', { name: 'Labels', exact: true })
+    .locator('.menu:visible')
     .getByRole('button', { name: 'PlayStation', exact: true })
     .click();
   await expect(layout).toHaveAttribute('title', 'Arcade stick · PlayStation');
@@ -846,9 +842,8 @@ test("a pad at an XInput pad's ids played back is asked which pad it is, drawn i
   ).toHaveText('✕');
 
   // Copy details copies the pad played back, and says where it plays from.
-  const send = card(page).locator('[data-send]');
-  await send.getByRole('button', { name: 'Copy details' }).click();
-  await expect(send.getByRole('button', { name: 'Copied' })).toBeVisible();
+  await card(page).getByRole('button', { name: 'Copy details' }).click();
+  await expect(card(page).getByRole('button', { name: 'Copied' })).toBeVisible();
   const text = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
   expect(text).toMatch(/^Source: the PadBench engine$/m);
   expect(text).toMatch(/^Played from the recording xinput\.jsonl$/m);
@@ -954,7 +949,6 @@ test('a keyboard played back plays the SOCD check from its Opposite directions c
   // Three seconds at rest, which leave time to start the check as it plays back, then the check's
   // eight steps, each ended by the attack button, ✕, as the check asks.
   const { path, name } = await record(page, info, async () => {
-    await openTab(page, 'Controller');
     await page.getByRole('application', { name: 'Keyboard test area' }).focus();
     await page.waitForTimeout(3_000);
     const keys = page.keyboard;
@@ -1031,7 +1025,7 @@ test("a recording's notice stays first while it is open, a hidden page's or a gu
     }, state);
   await page.goto('/');
   await page.evaluate(() => (window as unknown as { connect: () => void }).connect());
-  await expect(page.getByRole('heading', { name: 'Wireless Controller' })).toBeVisible();
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
   const { path, name } = await record(page, info, async () => {
     await visibility('hidden');
     await page.waitForTimeout(1_200);

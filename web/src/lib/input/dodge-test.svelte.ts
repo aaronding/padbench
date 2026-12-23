@@ -4,32 +4,9 @@
 // them is kept on the device. The game comes with the test's dialog, a chunk of its own loaded as
 // it first opens (docs/plan.md, Performance), so only its types are imported here.
 
-import type { DeviceId, DeviceInfo } from './contract';
+import type { DeviceId } from './contract';
 import type { DodgeGame, DodgeReadings } from '$lib/model/dodge';
-import { DPAD_IDS } from '$lib/model/socd';
-
-/** Whether a device has all four of a d-pad's directions. */
-export function hasDpad(info: DeviceInfo): boolean {
-  return Object.values(DPAD_IDS).every((id) => info.buttons.some((button) => button.id === id));
-}
-
-/** Whether a device has the stick whose axes are named `x` and `y`. */
-function hasStick(info: DeviceInfo, x: string, y: string): boolean {
-  return info.axes.some((axis) => axis.id === x) && info.axes.some((axis) => axis.id === y);
-}
-
-export function hasLeftStick(info: DeviceInfo): boolean {
-  return hasStick(info, 'leftx', 'lefty');
-}
-
-export function hasRightStick(info: DeviceInfo): boolean {
-  return hasStick(info, 'rightx', 'righty');
-}
-
-/** Whether a device can take the test: it has a d-pad or a stick. */
-export function takesDodgeTest(info: DeviceInfo): boolean {
-  return hasDpad(info) || hasLeftStick(info) || hasRightStick(info);
-}
+export { hasDpad, hasLeftStick, hasRightStick, takesDodgeTest } from './game-checks';
 
 export class DodgeTest {
   /** The pad the test watches, while its dialog is open. */

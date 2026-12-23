@@ -74,7 +74,7 @@ const tools = (page: Page) => page.locator('#stage .pad-tools');
 const tool = (page: Page, name: string) => tools(page).getByRole('button', { name, exact: true });
 const drawing = (page: Page) => page.locator('#stage .pad-drawing');
 
-test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and Vibrate in its tools', async ({
+test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and Vibrate cards on the stage', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -86,28 +86,20 @@ test('a Switch Pro Controller is drawn as itself, with no Layout, and Light and 
   await expect(page.locator('#stage [data-meter]')).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(6, 1));
   await expect(drawing(page).locator('[data-control="left_trigger"]')).toHaveClass(/pressed/);
-  // Through the Gamepad API, which sets no lights, and here cannot rumble the pad, Light and
-  // Vibrate are not pressed, and no panel's card shows; the stick circles are in the Sticks card.
-  for (const name of ['Light', 'Vibrate']) {
-    await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
-  }
-  await expect(page.locator('[data-light-panel], [data-motor-test]')).toHaveCount(0);
+  // Through the Gamepad API, which sets no lights and here cannot rumble the pad, Light and
+  // Vibrate cards sit on the stage in their WebHID-required state; the stick circles are in Sticks.
+  const hid = await page.evaluate(() => 'hid' in navigator);
+  await expect(page.locator('#stage [data-light-panel="switch-pro"]')).toBeVisible();
+  await expect(page.locator('#stage [data-motor-test]')).toBeVisible();
+  await expect(
+    page.locator('#stage [data-light-panel="switch-pro"] [data-panel-source]')
+  ).toHaveAttribute('data-panel-source', hid ? 'webhid' : 'later');
   await expect(page.locator('#stage [data-stick-circle]')).toHaveCount(2);
-  // The Controller tab lists the lights WebHID can set, where the browser has it; the stage times
-  // ZL's press as a button's, and the Raw tab reads it as no axis.
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  const tab = page.locator('article.controller');
-  if (await page.evaluate(() => 'hid' in navigator)) {
-    await expect(tab.locator('[data-feature="light"]')).toHaveText(
-      'Player lights and Home ring, through WebHID'
-    );
-  } else {
-    await expect(tab.locator('[data-feature]')).toHaveCount(0);
-  }
+  // The stage times ZL's press as a button's, and the Raw panel reads it as no axis.
   await page.evaluate(() => (window as unknown as Fakes).fakePads.pull(6, 0));
   await expect(page.locator('#stage [data-press-times="left_trigger"] .time')).toHaveText(/ ms$/);
-  await page.getByRole('tab', { name: 'Raw', exact: true }).click();
-  await expect(tab.locator('[data-axis="left_trigger"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  await expect(page.locator('article.controller [data-axis="left_trigger"]')).toHaveCount(0);
 });
 
 test("where the browser rumbles it, Nintendo's motor test plays each actuator's strength through it", async ({
@@ -149,11 +141,10 @@ test("where the browser rumbles it, Nintendo's motor test plays each actuator's 
   });
   await connect(page, PRO);
   const played = () => page.evaluate(() => (window as unknown as { played: unknown[] }).played);
-  // Vibrate opens the motor test through the Gamepad API, with no switch to WebHID: a row for
-  // each actuator, by strength alone, the card saying what Chrome plays of each.
-  await tool(page, 'Vibrate').click();
-  await expect(tool(page, 'Vibrate')).toHaveAttribute('aria-pressed', 'true');
+  // The motor test card sits directly on the stage through the Gamepad API, with no switch to
+  // WebHID: a row for each actuator, by strength alone, the card saying what Chrome plays of each.
   const card = page.locator('[data-motor-test]');
+  await expect(card).toBeVisible();
   const left = card.locator('[data-motor-row="left"]');
   const right = card.locator('[data-motor-row="right"]');
   await expect(card.locator('[data-frequency]')).toHaveCount(0);
@@ -183,11 +174,11 @@ test("a pad presenting as a Switch Pro Controller keeps Nintendo's stage when an
   await expect(drawing(page)).toHaveAttribute('data-skin', 'switch-pro');
   // Answered as GameSir's G7 Pro 8K in its Switch mode: its own drawing and Layout back, and the
   // same stage, since it still presents as a Switch Pro Controller.
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
   await page.locator('[data-question="which-pad"] button[data-model="gamesir-g7-pro-8k"]').click();
   await expect(drawing(page)).not.toHaveAttribute('data-skin');
   await expect(tool(page, 'Layout')).toBeVisible();
-  await expect(tool(page, 'Vibrate')).toBeVisible();
+  await expect(page.locator('#stage [data-motor-test]')).toBeVisible();
 });
 
 test("a pad Safari names only Pro Controller presents as a Switch Pro Controller, with Nintendo's stage", async ({
@@ -197,23 +188,23 @@ test("a pad Safari names only Pro Controller presents as a Switch Pro Controller
   await fakeGamepads(page);
   await connect(page, SAFARI_PRO);
   // The only model its name could be: drawn as one, in Nintendo's labels, with Nintendo's stage,
-  // while the Controller tab says what it presents as and still asks which pad it is.
+  // while the stage heading says what it presents as and Raw still asks which pad it is.
   await expect(drawing(page)).toHaveAttribute('data-skin', 'switch-pro');
   await expect(tool(page, 'Layout')).toHaveCount(0);
-  await expect(tool(page, 'Vibrate')).toBeVisible();
+  await expect(page.locator('#stage [data-motor-test]')).toBeVisible();
   await expect(
     page.locator('#stage ul.buttons li[data-seen="false"] .control-label').first()
   ).toHaveText('B');
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
-  await expect(page.locator('article.controller [data-presents-as]')).toHaveText(
-    'Nintendo Switch Pro Controller'
+  await expect(page.locator('#stage [data-pad-name] [data-presents-as]')).toHaveText(
+    'Presents as Nintendo Switch Pro Controller'
   );
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
   await expect(
     page.locator('[data-question="which-pad"] button[data-model="nintendo-switch-pro-controller"]')
   ).toBeVisible();
 });
 
-test('a Switch Pro Controller fits a phone, with its tools as icons', async ({ page }) => {
+test('a Switch Pro Controller fits a phone, with its motor test card', async ({ page }) => {
   await phoneBrowser(page);
   // With no WebHID, it rumbles through the actuator a phone's browser may give it.
   await page.addInitScript(() => {
@@ -231,5 +222,5 @@ test('a Switch Pro Controller fits a phone, with its tools as icons', async ({ p
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
-  await expect(tool(page, 'Vibrate')).toBeVisible();
+  await expect(page.locator('#stage [data-motor-test]')).toBeVisible();
 });

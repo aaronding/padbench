@@ -83,7 +83,7 @@ test('padbench.com sends the kind of pad it sees, its source, how it read it and
   expect(sent).toEqual([]);
 
   await page.evaluate(() => (window as unknown as { reveal(): void }).reveal());
-  await expect(page.locator('article.controller h2')).toHaveText('DualSense Wireless Controller');
+  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
   await expect
     .poll(() => sent)
     .toEqual([
@@ -112,6 +112,7 @@ test('padbench.com uploads a standard check result automatically when the check 
   const checks: Sent[] = [];
   await asPadbench(page, baseURL, checks);
   await page.addInitScript(() => {
+    localStorage.setItem('padbench.details', '1');
     const button = (down: boolean) => ({ pressed: down, touched: down, value: down ? 1 : 0 });
     const pad = {
       id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)',
@@ -140,7 +141,7 @@ test('padbench.com uploads a standard check result automatically when the check 
     );
 
   await page.goto('https://padbench.com/');
-  await page.getByRole('tab', { name: 'Controller', exact: true }).click();
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
   await page
     .locator('article.controller [data-send]')
     .getByRole('button', { name: 'Check every control' })
