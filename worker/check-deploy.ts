@@ -3,6 +3,8 @@
 // comes back on by default. It also fails if www.padbench.com stops redirecting to padbench.com,
 // which is the zone's redirect rule and not the Worker's (see docs/plan.md, Hosting).
 
+import { INDEXNOW_KEY } from './indexnow.ts';
+
 const origin = 'https://padbench.com';
 
 // The home page; About, the one of them with an email address, the contact address, which is
@@ -72,6 +74,13 @@ for (const address of wwwAddresses) {
   } catch (error) {
     problems.push(`${url}: ${error instanceof Error ? error.message : error}`);
   }
+}
+
+const keyUrl = new URL(`/${INDEXNOW_KEY}.txt`, origin);
+const keyResponse = await fetch(keyUrl, { headers: { 'cache-control': 'no-cache' } });
+const keyBody = (await keyResponse.text()).trim();
+if (!keyResponse.ok || keyBody !== INDEXNOW_KEY) {
+  problems.push(`${keyUrl}: status ${keyResponse.status}, body ${JSON.stringify(keyBody)}`);
 }
 
 if (problems.length > 0) {

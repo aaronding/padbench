@@ -129,6 +129,7 @@ web/
                         every translation, and release.ts, which `just version-web` runs, with
                         its tests
   static/               files served as they are: robots.txt, which names the sitemap, the
+                        IndexNow verification key file, the
                         favicons, link-preview.png, the image a link to padbench.com shows,
                         and one for each other language, as link-preview-zh-Hans.png, which
                         `just link-preview` draws, language.js, which sends an English address
@@ -278,8 +279,10 @@ worker/
                         address holds and asking
   check-deploy.ts       run after every deploy: fails if the live pages, asked for as a browser
                         asks for them, carry an injected script, Speed Brain's header, a cookie
-                        or a script from another origin, or if www.padbench.com does not
-                        redirect to padbench.com
+                        or a script from another origin, if www.padbench.com does not
+                        redirect to padbench.com, or if the IndexNow key file is missing
+  indexnow.ts           `just indexnow`: checks the live key file and posts every address in
+                        padbench.com/sitemap.xml to IndexNow; with indexnow.test.ts, its tests
   tsconfig.json         type-checks the Worker's TypeScript, which Node runs without compiling
                         and wrangler bundles as it deploys
   eslint.config.js      its lint rules, the recommended ones the website's start from
