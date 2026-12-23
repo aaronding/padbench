@@ -288,11 +288,16 @@
       pointer-events: auto;
     }
 
-    /* Inside the desktop app, and on a phone while a pad is connected, hide below-the-fold SEO
-       content so the app window and mobile live tester keep their clean single-focus layout. */
+    /* Inside the desktop app hide all below-the-fold website content; on a phone while a pad is
+       connected, hide only the long SEO guide so the 1-line WebFooter (About, Privacy, Feedback)
+       stays reachable at the bottom in portrait without duplicating those links in the hamburger. */
     :global(:root[data-app]) .below,
-    :global(:root[data-phone]) .screen.connected .below {
+    :global(:root[data-phone]) .screen.connected .below > :global([data-seo-content]) {
       display: none;
+    }
+
+    :global(:root[data-phone]) .screen.connected .below {
+      border-block-start: 0;
     }
 
     /* Transparent wrapper in disconnected, Focus mode, desktop app, and phone modes so Stage and
@@ -560,10 +565,10 @@
       }
     }
 
-    /* A phone held upright: one column, scrolling naturally as a page. */
+    /* A phone held upright: one column, scrolling naturally as a page, with WebFooter at bottom. */
     @media (orientation: portrait) {
       :global(:where(:root[data-phone])) .screen,
-      :global(:where(:root[data-phone])) .screen.locked,
+      :global(:where(:root[data-phone])) .screen.connected,
       :global(:where(:root[data-phone])) .screen.panel-closed {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr) auto;
@@ -575,18 +580,23 @@
         overflow: visible;
       }
 
-      :global(:where(:root[data-phone])) .screen.locked,
-      :global(:where(:root[data-phone])) .screen.connected {
+      :global(:where(:root[data-phone])) .screen.locked {
         grid-template-rows: auto minmax(0, 1fr);
         grid-template-areas:
           'top'
           'stage';
+        block-size: auto;
+        overflow: visible;
       }
     }
 
     /* A phone held sideways: connected home tester fills one screen; disconnected landing and
        dedicated tool routes (/polling-rate-test) stay scrollable so taller workbenches never clip. */
     @media (orientation: landscape) {
+      :global(:where(:root[data-phone])) .screen.connected:not(.tool-route) .below {
+        display: none;
+      }
+
       :global(:where(:root[data-phone])) .screen.locked,
       :global(:where(:root[data-phone])) .screen.locked.panel-closed,
       :global(:where(:root[data-phone])) .screen.connected:not(.tool-route),

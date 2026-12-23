@@ -37,6 +37,7 @@ test('polling rate tool page shows standby workbench, prompts to switch a Gamepa
   await expect(page).toHaveTitle('Controller Polling Rate Test – WebHID Hz & Jitter · PadBench');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Controller Polling Rate Test');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await expect(page.getByText('Waiting for controller')).toBeVisible();
   await expect(page.locator('[data-tool-page="polling"] [data-empty-pad]')).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Common controller polling rates' })

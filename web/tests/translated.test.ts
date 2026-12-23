@@ -224,17 +224,11 @@ const dialogsIn = (language: Language): [string, (page: Page) => Promise<void>][
       async (page) => {
         await page.goto(`/${language}`);
         await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
-        // In the status bar, or on a phone among the links of the top bar's menu.
-        const bar = page.getByRole('contentinfo').getByRole('button', { name: words.feedback });
-        if (await bar.isVisible()) {
-          await bar.click();
-        } else {
-          await page.getByRole('button', { name: words.menu, exact: true }).click();
-          await page
-            .locator('.phone-settings .links')
-            .getByRole('button', { name: words.feedback, exact: true })
-            .click();
-        }
+        // In the footer (or app status bar), on desktop and upright phones alike.
+        await page
+          .getByRole('contentinfo')
+          .getByRole('button', { name: words.feedback, exact: true })
+          .click();
       }
     ],
     ...GAMES.map(

@@ -1,7 +1,8 @@
 <!--
   Minimal editorial footer shown at the bottom of scrollable website pages (never inside the
-  desktop app). Shows "© 2026 PadBench" on the left and About, Privacy, Feedback on the right,
-  plus the compact Language picker on mobile / narrow screens where it moves out of the top bar.
+  desktop app). Shows "© 2026 PadBench" on the left and About, Privacy, Feedback on the right
+  (plus the compact Language picker on narrow desktop windows below 45em where there is no phone
+  hamburger menu and it moves out of the top bar; on phones Language lives in the hamburger menu).
   When a source fails or debugging details are turned on, shows the source attention chip and the
   debug chip (with Open recording and Off) inline so desktop web keeps every diagnostic control.
 -->
@@ -215,13 +216,14 @@
     }
 
     @media (max-width: 44.99em) {
-      .foot-lang {
+      :global(:where(:root:not([data-phone]))) .foot-lang {
         display: inline-flex;
       }
     }
 
-    :global(:where(:root[data-phone])) .foot-lang {
-      display: inline-flex;
+    :global(:where(:root[data-phone])) .foot-inner {
+      padding-block: 12px 16px;
+      padding-inline: 14px;
     }
 
     :global(:where(:root[data-phone])) .debug {

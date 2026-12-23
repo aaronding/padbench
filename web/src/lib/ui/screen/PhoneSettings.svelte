@@ -1,12 +1,13 @@
 <!--
-  The phone's menu's Settings (docs/plan.md, Layout), what a wider screen's status bar holds: the
-  mode, High contrast and the language, at a finger's size on a touch device, with a mark under
-  them where no native speaker has reviewed the language, "AI-translated", which opens Feedback as
-  the status bar's does (the sentence itself is About's, which comes after the first paint); then Open
-  recording while the debugging details are shown, Help, Feedback, About and Privacy, each of which
-  closes the menu. Help opens Help's home as the status bar's does: in a new tab on the website, and in Help's
-  own window in the app. In two columns where the screen is wide enough, as on a phone held
-  sideways.
+  The phone's menu's Settings (docs/plan.md, Layout), what a wider screen's top bar holds: the
+  mode and the language, at a finger's size on a touch device, with a mark under them where no
+  native speaker has reviewed the language, "AI-translated", which opens Feedback as the top bar's
+  does (the sentence itself is About's, which comes after the first paint); then Open recording
+  while the debugging details are shown, page navigation (Tester, Polling rate), Games and Help,
+  each of which closes the menu. About, Privacy and Feedback live in the bottom footer instead so
+  links are not duplicated between the footer and the hamburger menu. Help opens Help's home in a
+  new tab on the website, and in Help's own window in the app. In two columns where the screen is
+  wide enough, as on a phone held sideways.
 -->
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
@@ -53,11 +54,6 @@
   /** A device whose main pointer is a finger: every row is a finger's height. A narrow window on a
    * computer keeps them an ordinary menu's. */
   const touch = new MediaQuery('pointer: coarse');
-  const LINKS = [
-    ['feedback', m.feedback],
-    ['about', m.about],
-    ['privacy', m.privacy_title]
-  ] as const;
 
   const PAGES = [
     ['/', m.nav_tester],
@@ -161,17 +157,6 @@
         }}>{m.help_title()}</button
       >
     </li>
-    {#each LINKS as [dialog, text] (dialog)}
-      <li>
-        <button
-          type="button"
-          onclick={() => (
-            done(),
-            openDialog(dialog, undefined, { shallow: screen.view !== 'home' })
-          )}>{text()}</button
-        >
-      </li>
-    {/each}
   </ul>
 </div>
 

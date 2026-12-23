@@ -253,9 +253,6 @@
               {m.feedback()}
             </button>
           </nav>
-          <span class="foot-lang">
-            <LanguagePicker compact />
-          </span>
         </div>
       </div>
     </footer>
@@ -578,11 +575,6 @@
       text-decoration: underline;
     }
 
-    .foot-lang {
-      display: none;
-      align-items: center;
-    }
-
     .drawer-pages {
       display: flex;
       gap: 8px;
@@ -700,10 +692,6 @@
       .lang-slot,
       .nav {
         display: none;
-      }
-
-      .foot-lang {
-        display: inline-flex;
       }
 
       .divider {
