@@ -38,3 +38,23 @@ test('every page names its own address on padbench.com as the canonical one', as
   await expect(title).toHaveAttribute('content', 'About · PadBench');
   for (const tag of [canonical, url, title]) await expect(tag).toHaveCount(1);
 });
+
+test('scrolling to the bottom of the home page holds steady while the landing preview cycles', async ({
+  page
+}) => {
+  await page.goto('/');
+  await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  const xbox = page.getByRole('button', { name: 'Xbox', exact: true });
+  const ps5 = page.getByRole('button', { name: 'PS5', exact: true });
+  await expect(xbox).toHaveAttribute('aria-pressed', 'true');
+
+  const bottom = await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    return window.scrollY;
+  });
+  expect(bottom).toBeGreaterThan(0);
+
+  // Wait for the 4s auto-carousel to transition from Xbox to PS5 while scrolled to the bottom.
+  await expect(ps5).toHaveAttribute('aria-pressed', 'true', { timeout: 6_000 });
+  expect(await page.evaluate(() => window.scrollY)).toBe(bottom);
+});

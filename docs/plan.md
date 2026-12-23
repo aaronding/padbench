@@ -397,16 +397,19 @@ The project can be developed and built from Windows, macOS or Linux.
   cell for each source, so a new source asks for its cells, and `checklist.test.ts` beside it, a
   unit test Vitest runs with the rest, fails when a test it names is no longer one Playwright
   lists, or a reason disagrees with what that source declares, and counts the gaps as its todos.
-- **Each commit runs the checks of what it changes,** and before its pull request a branch runs
-  every check of the parts it reaches: `just verify-web` for the website and the Worker, and
+- **Fast checks per change, full verification before PR.** Each change or commit runs only the fast
+  checks of the part it touches (`just lint check test` for `web/`, `just worker-check worker-test`
+  for `worker/`, and the engine's or host's own checks for `engine/` or `desktop/`), skipping
+  end-to-end tests while iterating, and before its pull request (and each later push to it) a branch
+  runs every check of the parts it reaches: `just verify-web` for the website and the Worker, and
   `just verify` once it reaches the engine or the host. A change to one part, or to its recipes in
   the `justfile`, needs nothing of the others, and a change to the docs needs no check at all, since
   nothing reads them. Within the website, the end-to-end tests take most of `just verify-web`'s
-  time, and measured by coverage, most of its code runs in nearly every one of them, so a change
-  there runs them all. A few modules run in only a few tests: the games, recordings' files,
-  Nintendo's, Xbox's and the arcade drawings, and About and Privacy. A change to one runs only
-  those, by file name, or by a tag in the tests' titles, such as `@games`, where they sit among
-  other tests. `CLAUDE.md` holds the table of what each change runs, since every session follows it.
+  time; when targeted end-to-end coverage is explicitly wanted for one module (the games,
+  recordings' files, Nintendo's, Xbox's, Steam's and the arcade drawings, or About and Privacy),
+  `just test-e2e` narrows by file name or by a tag in the tests' titles, such as `@games`.
+  `CLAUDE.md` and `AGENTS.md` hold the table of what each change runs, since every session follows
+  them.
   `just lint` keeps Prettier's and ESLint's caches in `web/node_modules/.cache/`, so it rechecks
   only the files that changed. Two of the Svelte rules read types from other files, which ESLint's
   cache does not follow, so `just verify-web`, and with it `just verify`, runs `just lint-full`,
@@ -449,7 +452,7 @@ The commands, run from the repository root:
 | `just seen` | For now, what padbench.com has seen, by visitor (see Privacy): how many rows since when, from how many visitors (new and returned), across how many devices and in how many countries; how many visitors each system, browser, country, referrer, controller and source counts; then the latest visitors, newest first, each marked new or returned, with its browsers and systems, city, country, network, address, referrer and controllers: 20, as many as given, or `all`. `--devices` groups by address, browser and system instead, in any view; `--rows` lists the latest rows instead, and `--csv` writes them to `dist/seen.csv`, every one unless a number is given, oldest first, each with its visitor's (or device's) number; `--days` shows the trend instead, how many visitors each UTC day saw, how many of them new and how many returned, and how many devices and rows, oldest first, every day unless a number gives the latest so many, and `--weeks` the same by week, each named by its Monday; with either, `--by=referrer`, or `country`, `system`, `browser`, `controller` or `source`, shows how many of each day's or week's visitors count each of the five that most visitors count, and the rest together; `--unmapped` lists the pads the page could not name, those most visitors showed first, 20, as many as given, or `all`, each with the browsers it was on and how the page read it, which is what to map next; `--since=7` keeps any of these to the latest 7 UTC days, today among them, visitors keeping their numbers; `--local` and signing in as `just feedback` |
 | `just checks` | For now, the results of Check every control and player-submitted maps sent from padbench.com (see Sending a pad's details and Privacy): how many checks since when, from how many visitors (or devices with `--devices`), how many count each kind, controller, source, system and browser, and the latest 10 (or as many as given, or `all`) with their skipped/absent controls, maps and indented details text; `--rows` prints a compact one-line summary per check, `--maps` aggregates unverified player maps with visitor agreement counts, `--since=7` limits to the latest 7 UTC days, and `--local` reads `just worker-dev`'s database |
 | `just forget` | For now, deletes every controller seen and check result from one IP address, as `just forget 203.0.113.7`, which is how the developer's own testing is taken out of what `just seen` and `just checks` count: it prints how many rows the address holds, from when to when, and the places and browsers they name, asks, deletes them, and checks none are left. `--yes` does not ask; `--local` and signing in as `just feedback`. Feedback keeps no address, so none of it can be chosen this way |
-| `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; each commit runs only the checks of what it changes. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
+| `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; individual changes run only the fast checks without end-to-end tests. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust, and before each release of the website |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
 | `just build-web` | The site, into `web/build/`: Tauri's `frontendDist`, and what wrangler deploys |
@@ -3200,7 +3203,7 @@ only keeps the door open.
 On the website, every tester route (`/`, `/polling-rate-test`) shares one
 scrollable website shell — steady top bar, above-the-fold workbench, below-the-fold
 technical reference and FAQ sections, and a minimal 1-line website footer (`© 2026 PadBench` with
-About, Privacy and Feedback, plus the language picker on mobile). Connecting a controller
+About, Privacy and Feedback, plus the language picker in narrow desktop windows below 45em). Connecting a controller
 replaces only the above-the-fold workbench with the live page-view tester and optional docked Raw
 panel (hidden by default; opened from the workbench bar's `Raw` button or the pad's name), keeping
 the header, guide/FAQ content and footer intact; Focus mode hides the below-the-fold content, locks
@@ -3274,9 +3277,12 @@ status bar.
   the page scrolls. The stage: its heading, the pad's name with its tools beside it where they
   fit (see Pad tools); the drawing, as tall as it is drawn across the stage and
   never taller than about a third of the screen; then Buttons, its tiles narrow enough that a
-  standard pad's take two rows, and Sticks, each across the stage. So an iPhone 15 holds all three
-  once Safari's bar is tucked away, and a smaller phone scrolls a little to Sticks. In All, the
-  drawings stand one under another, each across the stage.
+  standard pad's take two rows, and Sticks, each across the stage, followed by the compact 1-line
+  website footer (`© 2026 PadBench` with About, Privacy and Feedback; the long below-the-fold
+  reference guide stays hidden while a pad is connected). So an iPhone 15 holds the drawing, Buttons
+  and Sticks on the first screen once Safari's bar is tucked away, and a smaller phone scrolls a
+  little to Sticks and the footer. In All, the drawings stand one under another, each across the
+  stage.
 - **A phone held sideways,** in landscape: one screen, which nothing scrolls, with the top bar and
   its menu as upright and no status bar or panel: the stage's heading over the drawing, and beside
   them Sticks, as wide as its figures need to keep each to one line, its circles over them, then
@@ -3296,8 +3302,8 @@ status bar.
   width, the open one underlined in the accent and bold, staying at the panel's top as what it
   holds scrolls; with none, as with no controller or in All, it holds Settings alone, with no
   tabs. Settings holds the mode and the language, then Open recording while the
-  debugging details are shown, page links, Games, Help, Feedback, About and Privacy, in two columns
-  where the screen is wider than it is tall. The panel is as tall as its tab: one taller than the
+  debugging details are shown, page links (`Tester` and `Polling rate`), Games and Help, in two
+  columns where the screen is wider than it is tall. The panel is as tall as its tab: one taller than the
   screen leaves scrolls inside, and under a shorter one the stage shows. Its button is lit while it
   is open, and it closes on its button, on Escape, on a press beside it, on the stage under it, but
   in a dialog its tab opened, and once a link in Settings acts; it opens again at the tab last
@@ -3307,8 +3313,10 @@ status bar.
   the logo and name, page navigation (`Tester`, `Polling rate`, `Games`, `Help`), `+ Add a controller` where
   WebHID is available, the light/dark mode toggle, and (on desktop) the language picker; the compact
   web footer holds `© 2026 PadBench` and links to About, Privacy and Feedback, plus
-  conditional source-attention and debugging chips when active. On a phone, the language picker and
-  those links live in the phone menu's Settings and the footer. Inside the Windows app, the top bar
+  conditional source-attention and debugging chips when active (and the language picker in narrow
+  desktop windows below `45em`, which have no phone menu). On a phone, About, Privacy and Feedback
+  live in the footer alone, while page navigation, the mode, the language, Games and Help live in
+  the phone menu's Settings. Inside the Windows app, the top bar
   is the window's title bar for the controllers, and the bottom status bar holds Private by default,
   source and debugging chips, mode, language, Help, About and Feedback. High contrast is not
   offered as an in-app toggle; the default light and dark modes (alongside OS forced-colors support)
@@ -3338,20 +3346,21 @@ status bar.
 
 - **Steady website header, or app title bar.** On the website outside Focus mode, the top bar stays
   consistent whether a controller is connected or not: logo and name, top-level navigation (`Tester`,
-  `Polling rate`, `Games`, `Help` on desktop; below `58em`, `Tester` and `Polling rate` collapse
-  into a compact active-page dropdown while `Games` and `Help` stay directly reachable, and below
-  `34em` the logo mark stands alone so all controls fit with no overflow; on phones, the active-page
-  dropdown sits beside the logo while `Games` and `Help` live in the phone menu), `+ Add a
+  `Polling rate`, `Games`, `Help` on desktop; below `58em` on desktop, `Tester` and `Polling rate`
+  collapse into a compact active-page dropdown while `Games` and `Help` stay directly reachable, and
+  below `34em` the logo mark stands alone so all controls fit with no overflow; on phones, `Tester`,
+  `Polling rate`, `Games` and `Help` all live in the phone menu so the top bar keeps only the logo
+  and name, controller tabs when multiple pads connect, and the menu button), `+ Add a
   controller` where the browser has WebHID, a single-button light/dark mode toggle (defaulting to
-  the system theme and persisting the chosen state), and (above `45em`) the language picker.
+  the system theme and persisting the chosen state), and (above `45em` on desktop) the language picker.
   Controller tabs, the `Raw` toggle and Focus mode sit in the workbench bar above the live stage so
   the website header never shifts. Inside the desktop app or Focus mode, the website navigation and
   display controls stay hidden and the top bar holds controller tabs, `Games`, `+ Add a controller`
   (on web), `Raw`, and Exit focus / window controls.
 - **The logo and the name** (see Logo and name), a little smaller on a phone and in a window
   narrower than 45em, set apart by a short divider from what follows — the website navigation links
-  when disconnected, or the tabs, keyboard mode's toggle or "+" when connected. With none of them,
-  as with a lone pad on a phone, there is nothing to set apart, and no divider. On a phone and in
+  on desktop, or the tabs, keyboard mode's toggle or "+". With none of them,
+  as on a phone with no controller or a lone pad, there is nothing to set apart, and no divider. On a phone and in
   that window, while the tabs show, the logo stands alone beside them, the name kept for screen
   readers, which leaves the tabs room for their brands.
 - **A tab for each controller,** only while more than one is connected: a lone one is named at the

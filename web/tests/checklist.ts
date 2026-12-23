@@ -975,6 +975,7 @@ export const CHECKLIST: Checklist = {
       'screen.test.ts › with no controller, the website says what padbench is, over an empty pad playing a demo',
       "screen.test.ts › in a short window or a narrow one, the landing's cards never cover what to do",
       'home.test.ts › the home page says what padbench is, and asks for a controller',
+      'home.test.ts › scrolling to the bottom of the home page holds steady while the landing preview cycles',
       "mode.test.ts › the landing's demo takes on a mode chosen while it plays",
       'tool-pages.test.ts › polling rate tool page shows standby workbench, prompts to switch a Gamepad API pad to WebHID, and keeps the pad when moving to the full tester'
     ],
@@ -1009,7 +1010,7 @@ export const CHECKLIST: Checklist = {
       'screen.test.ts › on a phone held sideways › the drawing stands beside Sticks and Buttons, on one screen that nothing scrolls',
       "screen.test.ts › on a phone held sideways › a pad with sticks drawn as a leverless board has Opposite directions in Sticks' place",
       "screen.test.ts › the top bar's divider stands only before the controllers' own, and tabs take the name's room on a phone",
-      "dialogs.test.ts › on a phone, the top bar's menu holds the mode and the language, and opens the dialogs"
+      "dialogs.test.ts › on a phone, the top bar's menu holds settings and navigation, while the footer opens the dialogs"
     ],
     'The dialogs': [
       'dialogs.test.ts › About opens over the tester at its own address, and Back closes it',

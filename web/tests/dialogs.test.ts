@@ -319,18 +319,31 @@ test('Feedback sends nothing until something is written, and keeps it when it fa
   expect(sent).toHaveLength(3);
 });
 
-test("on a phone, the top bar's menu holds the mode and the language, and opens the dialogs", async ({
+test("on a phone, the top bar's menu holds settings and navigation, while the footer opens the dialogs", async ({
   page
 }) => {
   await phoneBrowser(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
+  await expect(page.locator('header.top [data-mobile-nav]')).toBeHidden();
+
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   const menu = page.locator('.phone-menu .drawer');
   await expect(menu.locator('button.mode-toggle')).toBeVisible();
   await expect(menu.getByRole('combobox', { name: 'Language' })).toBeVisible();
-  await menu.getByRole('button', { name: 'Privacy' }).click();
+  for (const nav of ['Tester', 'Polling rate', 'Games', 'Help']) {
+    await expect(menu.getByRole('button', { name: nav, exact: true })).toBeVisible();
+  }
+  for (const footerOnly of ['About', 'Privacy', 'Feedback']) {
+    await expect(menu.getByRole('button', { name: footerOnly, exact: true })).toHaveCount(0);
+  }
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+
+  const foot = page.locator('footer.web-foot');
+  await expect(foot.locator('select[data-language]')).toBeHidden();
+  await foot.getByRole('link', { name: 'Privacy' }).click();
   const privacy = page.getByRole('dialog', { name: 'Privacy' });
   await expect(privacy).toBeVisible();
   // The dialog fills the screen.

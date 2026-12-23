@@ -636,6 +636,18 @@
       overflow: hidden;
     }
 
+    /* Persistent grid sizer so WebKit's interleaved container-query layout pass never transiently
+       collapses .pad-carousel to 0 height (which clamps scrollY upward near the page bottom) when
+       {#key slideSeq} mounts a new .pad-frame container root every 4s. */
+    .pad-carousel::before {
+      content: '';
+      grid-area: 1 / 1;
+      justify-self: center;
+      inline-size: min(100%, 27rem);
+      aspect-ratio: 600 / 424;
+      pointer-events: none;
+    }
+
     .preview-pad {
       grid-area: 1 / 1;
       display: flex;
@@ -810,6 +822,7 @@
       --cut-control: 0px;
       display: inline-grid;
       place-items: center;
+      block-size: 28px;
       min-block-size: 28px;
       padding-inline: 4px;
       border: 1px solid var(--border-subtle);

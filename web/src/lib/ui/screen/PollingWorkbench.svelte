@@ -220,7 +220,6 @@
 
   const href = (path: string) => resolve(localizeHref(path) as Pathname);
   const whole = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
-  const padTitle = $derived(controller ? nameOf(controller, controllers) : m.wb_waiting_hint());
   const drawn = $derived(controller ? screen.drawn(controller.info) : undefined);
   const decoded = $derived(
     controller !== undefined &&
@@ -798,8 +797,14 @@
     <div class="sub-left">
       {#if devices.length > 1}
         <ControllerTabs showAll={false} />
+      {:else if controller}
+        <span class="pad-label connected">{nameOf(controller, controllers)}</span>
       {:else}
-        <span class="pad-label" class:connected={controller !== undefined}>{padTitle}</span>
+        <div class="waiting-pill">
+          <span class="lamp" aria-hidden="true"></span>
+          <span class="wait-status">{m.wb_waiting()}</span>
+          <span class="wait-hint">· {m.wb_waiting_hint()}</span>
+        </div>
       {/if}
     </div>
     <button
@@ -1443,6 +1448,46 @@
 
     .pad-label.connected {
       color: var(--text);
+    }
+
+    .waiting-pill {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .wait-status {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-text);
+    }
+
+    .wait-hint {
+      color: var(--text-muted);
+    }
+
+    .lamp {
+      flex: none;
+      inline-size: 8px;
+      block-size: 8px;
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent-glow);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .waiting-pill .lamp {
+        animation: listen 1.2s step-end infinite;
+      }
+    }
+
+    @keyframes listen {
+      50% {
+        opacity: 0.3;
+      }
     }
 
     .reset-btn {

@@ -2,9 +2,9 @@
   The top bar (docs/plan.md, Top bar):
   - On the website (outside Focus mode and phones), stays 100% consistent before and after a
     controller connects: brand link, top-level navigation (Tester, Polling rate, Games, Help on
-    desktop; single-row active-page dropdown on mobile), "+ Add a controller" where WebHID is
-    available, single-icon theme toggle, and language picker. When a controller connects on /, its
-    Pad 1–4 tabs, Details toggle, and Focus button live in the framed workbench's own top bar
+    desktop; compact active-page dropdown below 58em on desktop), "+ Add a controller" where WebHID
+    is available, single-icon theme toggle, and language picker. When a controller connects on /,
+    its Pad 1–4 tabs, Details toggle, and Focus button live in the framed workbench's own top bar
     (Screen.svelte) so the website header never shifts.
   - Inside the desktop app (`:root[data-app]`), Focus mode, or on a phone, holds ControllerTabs,
     Games (in the app and Focus mode), Details panel button / Exit focus / PhoneMenu, and
@@ -56,7 +56,6 @@
   const appBar = $derived(app || screen.focusMode || screen.phone);
   const divided = $derived(
     !appBar ||
-      (!connected && screen.phone) ||
       tabbed ||
       controllers.details ||
       (!app && !screen.phone && controllers.sources.webhid === 'live')
@@ -109,8 +108,9 @@
       ></span>
     {/if}
 
-    <!-- Steady website navigation: stays identical whether disconnected or connected. -->
-    {#if !screen.focusMode && !(screen.phone && connected)}
+    <!-- Steady website navigation: stays identical whether disconnected or connected. On phones,
+         page links live in PhoneMenu so the top bar keeps only the brand, tabs, and hamburger. -->
+    {#if !screen.focusMode && !screen.phone}
       <div class="mobile-switcher web-only">
         <Menu class="switcher-trigger" label={m.nav_label()} data-mobile-nav="">
           {#snippet button()}
@@ -433,8 +433,6 @@
       align-items: center;
       gap: 4px;
       flex: none;
-      padding-inline-start: 8px;
-      border-inline-start: 1px solid var(--border-subtle);
     }
 
     .unreviewed-chip {
@@ -522,7 +520,7 @@
         display: none;
       }
 
-      .mobile-switcher {
+      :global(:where(:root:not([data-phone]))) .mobile-switcher {
         display: flex;
       }
     }
@@ -544,11 +542,6 @@
 
       .lang-slot {
         display: none;
-      }
-
-      .web-controls {
-        border-inline-start: 0;
-        padding-inline-start: 0;
       }
 
       .top :global(.add.labelled) {
@@ -579,13 +572,11 @@
     :global(:where(:root[data-phone])) .get-app,
     :global(:where(:root[data-phone])) .panel-button,
     :global(:where(:root[data-phone])) .site-nav,
+    :global(:where(:root[data-phone])) .mobile-switcher,
+    :global(:where(:root[data-phone])) .app-divider,
     :global(:where(:root[data-phone])) .focus-button,
     :global(:where(:root[data-phone])) .web-controls {
       display: none;
-    }
-
-    :global(:where(:root[data-phone])) .mobile-switcher {
-      display: flex;
     }
 
     :global(:where(:root[data-phone])) .divider {

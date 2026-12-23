@@ -236,6 +236,11 @@ test("the top bar's divider stands only before the controllers' own, and tabs ta
   const name = bar.locator('.brand .name');
   const divider = bar.locator('.divider');
 
+  // Disconnected on a phone, page navigation lives in the hamburger menu, so no switcher or divider
+  // sits beside the brand.
+  await expect(bar.locator('[data-mobile-nav]')).toBeHidden();
+  await expect(divider).toHaveCount(0);
+
   // A lone pad has no tab, so nothing follows the logo and the name to set apart.
   await connect(page, [DUALSENSE]);
   await expect(name).toBeVisible();
@@ -644,16 +649,20 @@ test("a phone's menu holds Raw and Settings, over the drawing", async ({ page })
   await menu.click();
   await expect(tab('Raw')).toBeVisible();
 
-  // Settings: the mode and the language, and the rest, ordinary rows where the pointer is a mouse.
+  // Settings: the mode, the language, and navigation rows (ordinary height where the pointer is a
+  // mouse), without duplicating the footer's About, Privacy and Feedback links.
   await tab('Settings').click();
   await expect(mode).toBeVisible();
   await expect(drawer.getByRole('button', { name: 'High contrast' })).toHaveCount(0);
   await expect(drawer.getByRole('combobox', { name: 'Language' })).toBeVisible();
-  for (const row of ['Help', 'Feedback', 'About', 'Privacy']) {
+  for (const row of ['Tester', 'Polling rate', 'Games', 'Help']) {
     await expect(drawer.getByRole('button', { name: row, exact: true })).toBeVisible();
   }
-  const about = (await drawer.getByRole('button', { name: 'About' }).boundingBox())!;
-  expect(about.height).toBeLessThan(48);
+  for (const footerOnly of ['Feedback', 'About', 'Privacy']) {
+    await expect(drawer.getByRole('button', { name: footerOnly, exact: true })).toHaveCount(0);
+  }
+  const helpRow = (await drawer.getByRole('button', { name: 'Help', exact: true }).boundingBox())!;
+  expect(helpRow.height).toBeLessThan(48);
   // A press beside it closes it.
   await page.mouse.click(200, 700);
   await expect(drawer).toBeHidden();
@@ -684,9 +693,12 @@ test('a phone held upright scrolls as a page, the drawing, Buttons and Sticks on
   expect(short.across).toBe(0);
   expect(short.stage).toBe(0);
 
-  // An iPhone 15 with them tucked away holds the drawing, Buttons and Sticks, in that order, with
-  // nothing left to scroll; a standard pad's buttons take two rows.
+  // An iPhone 15 with them tucked away holds the drawing, Buttons and Sticks on the first screen,
+  // in that order, with the 1-line footer below and the long SEO guide hidden; a standard pad's
+  // buttons take two rows.
   await page.setViewportSize({ width: 393, height: 790 });
+  await expect(page.locator('[data-seo-content]')).toBeHidden();
+  await expect(page.locator('footer.web-foot')).toBeVisible();
   const [drawing, buttons, sticks] = await Promise.all(
     [
       page.locator('#stage .live-pad'),
@@ -697,7 +709,7 @@ test('a phone held upright scrolls as a page, the drawing, Buttons and Sticks on
   expect(drawing.y + drawing.height).toBeLessThanOrEqual(buttons.y + 1);
   expect(buttons.y + buttons.height).toBeLessThanOrEqual(sticks.y + 1);
   expect(sticks.y + sticks.height).toBeLessThanOrEqual(790);
-  expect((await overflow()).down).toBe(0);
+  expect((await overflow()).stage).toBe(0);
   const rows = await page
     .locator('#stage ul.buttons > li')
     .evaluateAll((tiles) => new Set(tiles.map((tile) => tile.getBoundingClientRect().top)).size);
@@ -770,7 +782,7 @@ test.describe('on a touch phone', () => {
     for (const control of [
       sheet.locator('button.mode-toggle'),
       sheet.getByRole('combobox', { name: 'Language' }),
-      ...['Help', 'Feedback', 'About', 'Privacy'].map((name) =>
+      ...['Tester', 'Polling rate', 'Games', 'Help'].map((name) =>
         sheet.getByRole('button', { name, exact: true })
       )
     ]) {
