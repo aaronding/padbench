@@ -219,8 +219,9 @@ async function playGame(page: Page, path: string, game: string, title: string) {
   await page.goto('/');
   await open(page, path);
   await expect(page.locator('#stage [data-pad-name] [data-recording]')).toHaveText('Recording');
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
-  await page.getByRole('button', { name: game, exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await nav.getByRole('button', { name: 'Games', exact: true }).click();
+  await nav.getByRole('button', { name: game, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: title });
   const note = dialog.locator('[data-source-note]');
   const words = note.locator('[data-reading="gamepad"]');
@@ -1043,6 +1044,7 @@ test("a recording's notice stays first while it is open, a guessed layout's wait
 
   // A pad the engine read at no ids and with no name, which nothing places: drawn by a guess, as
   // a pad with Xbox labels, the notice that says so waiting behind the recording's own.
+  await page.goto('/');
   const notice = page.locator('[data-notice]');
   const unplaced = writeRecording(info, 'unplaced.jsonl', 'engine', [
     { ...sample('devices.jsonl', 6), id: 1, t: 0 }
