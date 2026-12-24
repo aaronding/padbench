@@ -109,8 +109,8 @@
   $effect(() => {
     const dev = controller;
     const box = analogEl;
-    const items = allTriggers;
-    if (!box || !isAnalog || items.length === 0) return;
+    const items = allTriggers.filter((t) => analogSet.has(t.id));
+    if (!box || items.length === 0) return;
 
     const pace = new NumberPace();
     const ladderEls = {
@@ -234,55 +234,78 @@
     <p class="empty-note">{m.triggers_none()}</p>
   {:else if isAnalog}
     <div class="analog-body" bind:this={analogEl}>
-      <div class="wells" aria-hidden="true">
+      <div class="wells">
         {#each ['left', 'right'] as const as side (side)}
           {@const trig = trigOf(side)}
           {@const effect = effects[side]}
           {#if trig}
-            <div
-              class="trig-well"
-              style:--release={TRIGGER_RELEASE}
-              style:--press={TRIGGER_PRESS}
-              {@attach meter(() => controller, trig.index, percent)}
-            >
-              <div class="well-head" dir={direction}>
+            {#if analogSet.has(trig.id)}
+              <div
+                class="trig-well"
+                aria-hidden="true"
+                style:--release={TRIGGER_RELEASE}
+                style:--press={TRIGGER_PRESS}
+                {@attach meter(() => controller, trig.index, percent)}
+              >
+                <div class="well-head" dir={direction}>
+                  <span class="trig-label">
+                    <ControlLabel id={trig.id} text={trig.text} labels={drawn.labels} />
+                  </span>
+                  <span class="value num"><span class="live-figure">0%</span></span>
+                </div>
+                <div class="gauge-row" class:right={side === 'right'}>
+                  <div class="scale-nums">
+                    <span>100</span>
+                    <span>50</span>
+                    <span>0</span>
+                  </div>
+                  <div class="step-ladder" data-trig-ladder={side}>
+                    {#each BINS_TOP_DOWN as bin (bin)}
+                      <i
+                        class:major={bin === 0 ||
+                          bin === (TRIGGER_BINS - 1) / 2 ||
+                          bin === TRIGGER_BINS - 1}
+                        data-bin={bin}
+                      ></i>
+                    {/each}
+                  </div>
+                  <div class="bar-track" class:right={side === 'right'}>
+                    {#if effect && effect.kind !== 'off'}
+                      <span class="effect" class:buzz={vibrates(effect)} data-effect={effect.kind}>
+                        {#each zoneStrengths(effect) as strength, zone (zone)}
+                          <i style:--strength={strength}></i>
+                        {/each}
+                      </span>
+                      <i class="zones"></i>
+                    {/if}
+                    <div class="fill"></div>
+                    <i class="mark release"></i>
+                    <i class="mark press"></i>
+                    <i class="high"></i>
+                  </div>
+                </div>
+              </div>
+            {:else}
+              {@const pressed = controller.triggers[trig.index] === true}
+              {@const holdUs = digitalStats.latest.get(trig.id)}
+              {@const bounced = chatters && (digitalStats.bounces.get(trig.id) ?? 0) > 0}
+              <div
+                class="digital-pill mixed-pill"
+                class:pressed
+                class:bounced
+                data-digital-trigger={trig.id}
+              >
                 <span class="trig-label">
                   <ControlLabel id={trig.id} text={trig.text} labels={drawn.labels} />
                 </span>
-                <span class="value num"><span class="live-figure">0%</span></span>
+                <span class="digital-state">
+                  {pressed ? m.triggers_pressed() : m.triggers_released()}
+                </span>
+                <span class="digital-hold num">
+                  {holdUs !== undefined ? pressTime(holdUs, chatters) : '—'}
+                </span>
               </div>
-              <div class="gauge-row" class:right={side === 'right'}>
-                <div class="scale-nums">
-                  <span>100</span>
-                  <span>50</span>
-                  <span>0</span>
-                </div>
-                <div class="step-ladder" data-trig-ladder={side}>
-                  {#each BINS_TOP_DOWN as bin (bin)}
-                    <i
-                      class:major={bin === 0 ||
-                        bin === (TRIGGER_BINS - 1) / 2 ||
-                        bin === TRIGGER_BINS - 1}
-                      data-bin={bin}
-                    ></i>
-                  {/each}
-                </div>
-                <div class="bar-track" class:right={side === 'right'}>
-                  {#if effect && effect.kind !== 'off'}
-                    <span class="effect" class:buzz={vibrates(effect)} data-effect={effect.kind}>
-                      {#each zoneStrengths(effect) as strength, zone (zone)}
-                        <i style:--strength={strength}></i>
-                      {/each}
-                    </span>
-                    <i class="zones"></i>
-                  {/if}
-                  <div class="fill"></div>
-                  <i class="mark release"></i>
-                  <i class="mark press"></i>
-                  <i class="high"></i>
-                </div>
-              </div>
-            </div>
+            {/if}
           {/if}
         {/each}
       </div>
@@ -302,32 +325,80 @@
         <tbody>
           <tr>
             {#if trigOf('left')}
-              <td class="num left" dir={direction} data-trig-fig="peak" data-side="left">—</td>
+              {@const leftTrig = trigOf('left')!}
+              <td
+                class="num left"
+                dir={direction}
+                data-trig-fig={analogSet.has(leftTrig.id) ? 'peak' : undefined}
+                data-side={analogSet.has(leftTrig.id) ? 'left' : undefined}
+              >
+                —
+              </td>
             {/if}
             <th scope="row" dir={direction}>{m.triggers_peak()}</th>
             {#if trigOf('right')}
-              <td class="num right" dir={direction} data-trig-fig="peak" data-side="right">—</td>
+              {@const rightTrig = trigOf('right')!}
+              <td
+                class="num right"
+                dir={direction}
+                data-trig-fig={analogSet.has(rightTrig.id) ? 'peak' : undefined}
+                data-side={analogSet.has(rightTrig.id) ? 'right' : undefined}
+              >
+                —
+              </td>
             {/if}
           </tr>
           <tr>
             {#if trigOf('left')}
-              <td class="num left" dir={direction} data-trig-fig="rest" data-side="left">0%</td>
+              {@const leftTrig = trigOf('left')!}
+              <td
+                class="num left"
+                dir={direction}
+                data-trig-fig={analogSet.has(leftTrig.id) ? 'rest' : undefined}
+                data-side={analogSet.has(leftTrig.id) ? 'left' : undefined}
+              >
+                {analogSet.has(leftTrig.id) ? '0%' : '—'}
+              </td>
             {/if}
             <th scope="row" dir={direction}>{m.triggers_rest()}</th>
             {#if trigOf('right')}
-              <td class="num right" dir={direction} data-trig-fig="rest" data-side="right">0%</td>
+              {@const rightTrig = trigOf('right')!}
+              <td
+                class="num right"
+                dir={direction}
+                data-trig-fig={analogSet.has(rightTrig.id) ? 'rest' : undefined}
+                data-side={analogSet.has(rightTrig.id) ? 'right' : undefined}
+              >
+                {analogSet.has(rightTrig.id) ? '0%' : '—'}
+              </td>
             {/if}
           </tr>
           <tr>
             {#if trigOf('left')}
-              <td class="left state-cell" dir={direction} data-trig-fig="state" data-side="left">
-                {m.triggers_released()}
+              {@const leftTrig = trigOf('left')!}
+              <td
+                class="left state-cell"
+                dir={direction}
+                data-trig-fig={analogSet.has(leftTrig.id) ? 'state' : undefined}
+                data-side={analogSet.has(leftTrig.id) ? 'left' : undefined}
+              >
+                {controller.triggers[leftTrig.index] === true
+                  ? m.triggers_pressed()
+                  : m.triggers_released()}
               </td>
             {/if}
             <th scope="row" dir={direction}>{m.triggers_state()}</th>
             {#if trigOf('right')}
-              <td class="right state-cell" dir={direction} data-trig-fig="state" data-side="right">
-                {m.triggers_released()}
+              {@const rightTrig = trigOf('right')!}
+              <td
+                class="right state-cell"
+                dir={direction}
+                data-trig-fig={analogSet.has(rightTrig.id) ? 'state' : undefined}
+                data-side={analogSet.has(rightTrig.id) ? 'right' : undefined}
+              >
+                {controller.triggers[rightTrig.index] === true
+                  ? m.triggers_pressed()
+                  : m.triggers_released()}
               </td>
             {/if}
           </tr>
@@ -721,6 +792,11 @@
       border: 1px dashed var(--border);
       background: var(--bg);
       text-align: center;
+    }
+
+    .mixed-pill {
+      align-self: center;
+      inline-size: 100%;
     }
 
     .digital-pill.pressed {

@@ -529,6 +529,9 @@
               <p class="message">{m.not_decoded()}</p>
             {/if}
           {/if}
+          <div class="notices">
+            <Notices />
+          </div>
         </div>
         {#if pageView}
           <div
@@ -608,9 +611,11 @@
     {/if}
   {/if}
 
-  <div class="notices">
-    <Notices />
-  </div>
+  {#if !(parts && chosen && !screen.all)}
+    <div class="notices">
+      <Notices />
+    </div>
+  {/if}
 </main>
 
 <style>
@@ -865,6 +870,7 @@
        height of its own, so only its width counts. */
     .drawing {
       grid-area: draw;
+      position: relative;
       display: grid;
       place-items: center;
       min-block-size: 0;
@@ -1223,7 +1229,8 @@
       font-weight: 600;
     }
 
-    /* Notices sit over the foot of the drawing, so nothing moves when one appears. */
+    /* Notices sit over the foot of the drawing, so nothing moves when one appears and diagnostic
+       cards below or beside the drawing stay completely uncovered. */
     .notices {
       grid-area: draw;
       align-self: end;
@@ -1231,6 +1238,14 @@
       display: grid;
       justify-items: center;
       pointer-events: none;
+    }
+
+    .drawing > .notices {
+      grid-area: auto;
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: 6px;
+      align-self: auto;
     }
 
     .notices > :global(*) {
