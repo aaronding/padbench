@@ -95,9 +95,7 @@ for something the tester does; `just test` holds it to the tests and to the sour
 ## Commits
 
 - The subject says what changes, in the imperative. The body explains why, in plain prose.
-- No `Co-Authored-By` or other AI attribution line, unless asked for on a particular commit. The
-  README's "How this is being built" section credits Claude instead, without naming a model
-  version.
+- No `Co-Authored-By` or other AI attribution line, unless asked for on a particular commit.
 - Every commit's author and committer are Aaron Ding, with the GitHub no-reply address
   `1701125+aaronding@users.noreply.github.com`, in every session, and never a personal email.
   Where git config says otherwise, as in a cloud session whose environment commits and signs as
