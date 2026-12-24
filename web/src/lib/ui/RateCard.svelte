@@ -148,8 +148,9 @@
     const channel = new MessageChannel();
     let stopped = false;
     let bursting = false;
-    let burstUntil = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let rafId = 0;
+    let lastChangeAt = 0;
     let lastRawStamp: number | null = null;
     let prevAxes: number[] | null = null;
     let frozenFrames = 0;
@@ -216,8 +217,10 @@
         if (stopped || bursting) return;
         if (!document.hidden && sample()) {
           bursting = true;
-          burstUntil = performance.now() + 1200;
-          channel.port2.postMessage(null);
+          lastChangeAt = performance.now();
+          timer = setTimeout(() => {
+            if (!stopped && bursting) channel.port2.postMessage(null);
+          }, 1.5);
           return;
         }
         rafId = requestAnimationFrame(onFrame);
@@ -229,17 +232,27 @@
       if (stopped || !bursting) return;
       if (document.hidden) {
         bursting = false;
+        clearTimeout(timer);
         intervals.break();
         startIdleRaf();
         return;
       }
-      const nowMs = performance.now();
-      if (sample()) burstUntil = nowMs + 1200;
-      if (nowMs < burstUntil) {
-        channel.port2.postMessage(null);
+      if (sample()) {
+        lastChangeAt = performance.now();
+        // Back off 1.5 ms after each timestamp change so ~4 ms (~250 Hz) polls are caught without
+        // spinning navigator.getGamepads() on the main thread.
+        timer = setTimeout(() => {
+          if (!stopped && bursting) channel.port2.postMessage(null);
+        }, 1.5);
+        return;
+      }
+      // Check at 1 ms intervals for up to 30 ms after the last change, then drop back to idle rAF.
+      if (performance.now() - lastChangeAt < 30) {
+        timer = setTimeout(() => {
+          if (!stopped && bursting) channel.port2.postMessage(null);
+        }, 1);
       } else {
         bursting = false;
-        intervals.break();
         startIdleRaf();
       }
     };
@@ -249,6 +262,7 @@
     return () => {
       stopped = true;
       bursting = false;
+      clearTimeout(timer);
       cancelAnimationFrame(rafId);
       clearInterval(flushTimer);
       channel.port1.onmessage = null;

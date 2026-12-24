@@ -927,15 +927,15 @@
     }
 
     /* Website page view areas (direct grid children of .pv-shell via display: contents).
-       Row 1 (Sticks | Triggers) and Row 2 (Polling rate | Vibrate) keep stable row track floors
-       so toggling Gamepad API ↔ WebHID (or revealing DualSense's Bluetooth/USB frequency note)
-       never shifts card heights or resizes the controller stage beside them. */
+       Row 1 (Sticks | Triggers) and Row 2 (Polling rate | Vibrate) share an equal row track floor
+       so all four cards match in height and toggling Gamepad API ↔ WebHID (or revealing
+       DualSense's Bluetooth/USB frequency note) never shifts card heights. */
     .pv-diag {
       --circle: 5.5rem;
       grid-area: diag;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-template-rows: minmax(14.25rem, auto) minmax(15.25rem, 1fr);
+      grid-template-rows: repeat(2, minmax(15.25rem, 1fr));
       gap: 12px;
       align-items: stretch;
       min-inline-size: 0;

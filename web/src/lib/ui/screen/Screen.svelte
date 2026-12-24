@@ -157,6 +157,31 @@
     if (!input) return;
     untrack(() => screen.input(input.device, input.t, shown));
   });
+
+  // Keep the narrow-window fixed Raw drawer anchored below the workbench .sub-bar while .sub-bar
+  // is on screen so its Raw toggle button stays uncovered and clickable to close the drawer.
+  let drawerTop = $state(0);
+  $effect(() => {
+    if (!screen.panelShown || locked || view !== 'home' || screen.phone) {
+      drawerTop = 0;
+      return;
+    }
+    const updateTop = () => {
+      const bar = document.querySelector('#stage .sub-bar');
+      drawerTop = bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
+    };
+    updateTop();
+    const ro = new ResizeObserver(updateTop);
+    const stageEl = document.getElementById('stage');
+    if (stageEl) ro.observe(stageEl);
+    window.addEventListener('scroll', updateTop, { passive: true });
+    window.addEventListener('resize', updateTop);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('scroll', updateTop);
+      window.removeEventListener('resize', updateTop);
+    };
+  });
 </script>
 
 <div
@@ -167,6 +192,7 @@
   class:panel-closed={!screen.panelShown || view !== 'home'}
   class:panel-sized={screen.panelWidth !== undefined}
   style:--panel={screen.panelWidth === undefined ? undefined : `${screen.panelWidth}px`}
+  style:--drawer-top="{drawerTop}px"
   data-models={screen.models ? 'read' : undefined}
 >
   <TopBar />
@@ -285,10 +311,13 @@
         .screen.connected:not(.locked):not(.tool-route)
         > :global(#details.panel) {
         position: fixed;
-        inset-block: 48px 0;
+        inset-block: var(--drawer-top, 160px) 0;
         inset-inline-end: 0;
+        align-self: auto;
+        justify-self: auto;
         block-size: auto;
         max-block-size: none;
+        border-block-start: 1px solid var(--border-subtle);
         z-index: 20;
       }
     }

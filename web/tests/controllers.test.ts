@@ -1809,20 +1809,35 @@ test('on a wide stage, diagnostic cards stand in a 2x2 grid beside the drawing a
 });
 
 test('on a narrower stage, cards stack below the drawing and Buttons', async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.setViewportSize({ width: 800, height: 900 });
   await fakeEngine(page, hidDevice());
   await page.goto('/');
   await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
-  // Below 72rem: drawing, then Buttons, then 2x2 diagnostic cards, then extras below.
+  // Between 42rem and 60rem: Sticks over Triggers stay beside the drawing + Buttons, while Polling
+  // rate and Vibrate pair side-by-side below them.
+  const bento = await cardBoxes(page);
+  expect(bento.buttons.y).toBeGreaterThanOrEqual(bento.frame.y + bento.frame.height - 1);
+  expect(bento.sticks.x).toBeGreaterThanOrEqual(bento.buttons.x + bento.buttons.width - 1);
+  expect(bento.trigCard.y).toBeGreaterThanOrEqual(bento.sticks.y + bento.sticks.height - 1);
+  expect(bento.rate.y).toBeGreaterThanOrEqual(bento.buttons.y + bento.buttons.height - 1);
+  expect(Math.abs(bento.vibrate.y - bento.rate.y)).toBeLessThanOrEqual(1);
+
+  // Below 42rem: drawing, then Buttons, then 2x2 diagnostic cards, then extras below.
+  await page.setViewportSize({ width: 640, height: 900 });
+  await expect
+    .poll(async () => {
+      const mid = await cardBoxes(page);
+      return mid.sticks.y - (mid.buttons.y + mid.buttons.height);
+    })
+    .toBeGreaterThanOrEqual(-1);
   const mid = await cardBoxes(page);
   expect(mid.buttons.y).toBeGreaterThanOrEqual(mid.frame.y + mid.frame.height - 1);
-  expect(mid.sticks.y).toBeGreaterThanOrEqual(mid.buttons.y + mid.buttons.height - 1);
   expect(Math.abs(mid.trigCard.y - mid.sticks.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(mid.vibrate.y - mid.rate.y)).toBeLessThanOrEqual(1);
   expect(mid.motion.y).toBeGreaterThanOrEqual(mid.vibrate.y + mid.vibrate.height - 1);
 
-  // Below 38rem: diagnostic cards and extras each stack in a single column.
-  await page.setViewportSize({ width: 560, height: 900 });
+  // Below 35rem: diagnostic cards and extras each stack in a single column.
+  await page.setViewportSize({ width: 520, height: 900 });
   await expect
     .poll(async () => {
       const narrow = await cardBoxes(page);

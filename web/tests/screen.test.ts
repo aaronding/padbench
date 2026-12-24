@@ -393,7 +393,8 @@ test('the stick circles are in the Sticks card, never one at each side of the dr
   // the drawing.
   for (const [viewport, sideBySide] of [
     [{ width: 1366, height: 768 }, true],
-    [{ width: 900, height: 1000 }, false]
+    [{ width: 900, height: 1000 }, true],
+    [{ width: 620, height: 1000 }, false]
   ] as const) {
     await page.setViewportSize(viewport);
     await page.goto('/');
@@ -1719,11 +1720,14 @@ test("the Raw panel's edge sets its width, kept across reloads", async ({ page }
   // A double-click gives it back its own width.
   await edge.dblclick();
   await expect.poll(width).toBe(own);
-  // Narrower than 45em, shown over the stage, it has no edge to drag.
+  // Narrower than 45em, shown over the stage below the control bar, it has no edge to drag and
+  // its toggle stays uncovered to close it again.
   await page.setViewportSize({ width: 600, height: 768 });
   await page.getByRole('button', { name: 'Raw', exact: true }).click();
   await expect(panel).toBeVisible();
   await expect(edge).toBeHidden();
+  await page.getByRole('button', { name: 'Raw', exact: true }).click();
+  await expect(panel).toBeHidden();
 });
 
 test('Get the Windows app waits for its download, even on Windows', async ({ browser }) => {
