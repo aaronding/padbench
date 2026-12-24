@@ -1886,7 +1886,7 @@ test('a pad whose WebHID reading drops keeps its cards and their effects through
   await expect(effect).toHaveValue('off');
 });
 
-test('the trigger test’s card sits under the drawing with L2 over R2 and the trigger meters beside the triggers', async ({
+test('the trigger test’s card sits under the drawing with L2 beside R2 and the trigger meters beside the triggers', async ({
   page
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1896,18 +1896,23 @@ test('the trigger test’s card sits under the drawing with L2 over R2 and the t
   const circles = page.locator('#stage [data-stick-circle]');
   await expect(circles).toHaveCount(2);
 
-  // Under the drawing, in the three-column extras row, L2 sits above R2 inside the card, with the
-  // meters beside the triggers, a third of the drawing's height; the stick circles stay in Sticks.
-  const [pad, left, right, meter] = await Promise.all(
+  // Under the drawing, in the 25% / 25% / 50% extras row, Adaptive Triggers gets half the width so
+  // L2 sits beside R2 inside the card, with the meters beside the triggers, a third of the
+  // drawing's height; the stick circles stay in Sticks.
+  const [pad, card, left, right, meter] = await Promise.all(
     [
       page.locator('#stage .frame'),
+      page.locator('[data-trigger-card]'),
       page.getByRole('group', { name: 'L2', exact: true }),
       page.getByRole('group', { name: 'R2', exact: true }),
       page.locator('#stage [data-meter="left_trigger"]')
     ].map(async (part) => (await part.boundingBox())!)
   );
+  const cardMiddle = card.x + card.width / 2;
   expect(left.y).toBeGreaterThanOrEqual(pad.y + pad.height - 1);
-  expect(right.y).toBeGreaterThanOrEqual(left.y + left.height - 1);
+  expect(right.y).toBeGreaterThanOrEqual(pad.y + pad.height - 1);
+  expect(left.x + left.width).toBeLessThanOrEqual(cardMiddle);
+  expect(right.x).toBeGreaterThanOrEqual(cardMiddle);
   expect(meter.y + meter.height).toBeLessThanOrEqual(left.y);
   // In the margin the drawing's box leaves empty beside the pad, 8% of its width (sony.ts).
   expect(meter.x + meter.width).toBeLessThanOrEqual(pad.x + 0.08 * pad.width + 1);

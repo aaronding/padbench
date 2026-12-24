@@ -1317,7 +1317,7 @@
       inline-size: 100%;
       max-inline-size: 84rem;
       margin-inline: auto;
-      padding-block: 6px 4px;
+      padding-block: 8px 4px;
       padding-inline: 20px;
     }
 
@@ -1331,7 +1331,7 @@
 
     h1 {
       margin: 0;
-      font-size: clamp(22px, 2.3vw, 28px);
+      font-size: clamp(22px, 2.4vw, 30px);
       font-weight: 700;
       line-height: 1.15;
       letter-spacing: -0.02em;

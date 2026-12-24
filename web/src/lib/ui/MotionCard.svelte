@@ -230,7 +230,7 @@
        tall, as a pad lying flat is. The pad fills its box, whatever its shape. */
     .body {
       display: grid;
-      grid-template-columns: minmax(0, 36%) minmax(9rem, 1fr);
+      grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
       gap: 10px 12px;
       align-items: center;
       align-self: center;
@@ -245,6 +245,19 @@
 
     .plots {
       min-inline-size: 0;
+    }
+
+    /* Only stack the 3D pad above the traces when the card is too narrow for side-by-side. */
+    @container (max-width: 15.5rem) {
+      .body {
+        grid-template-columns: minmax(0, 1fr);
+        align-self: start;
+        gap: 6px;
+      }
+
+      .pad {
+        max-block-size: 5rem;
+      }
     }
 
     :global(:where(:root[data-phone])) .body {
