@@ -1795,13 +1795,13 @@ test('on a wide stage, diagnostic cards stand in a 2x2 grid beside the drawing a
   }
   const rightWidth = trigCard.x + trigCard.width - sticks.x;
   expect(Math.abs(rightWidth - buttons.width)).toBeLessThanOrEqual(2);
-  // Motion, Light and Adaptive Triggers span the bottom row side by side at equal width.
+  // Motion (25%), Light (25%) and Adaptive Triggers (50%) span the bottom row side by side.
   expect(Math.abs(motion.y - light.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(light.y - triggers.y)).toBeLessThanOrEqual(1);
   expect(motion.y).toBeGreaterThanOrEqual(buttons.y + buttons.height - 1);
   expect(motion.y).toBeGreaterThanOrEqual(vibrate.y + vibrate.height - 1);
   expect(Math.abs(motion.width - light.width)).toBeLessThanOrEqual(2);
-  expect(Math.abs(light.width - triggers.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(triggers.width - 2 * light.width)).toBeLessThanOrEqual(2);
   expect(Math.abs(motion.x - buttons.x)).toBeLessThanOrEqual(2);
   expect(Math.abs(triggers.x + triggers.width - (trigCard.x + trigCard.width))).toBeLessThanOrEqual(
     2
