@@ -106,8 +106,8 @@ script runs, and its words come from `web/messages/` like every other string.
 - **The sitemap,** padbench.com/sitemap.xml, built with the site from the pages' files, and a
   route with a parameter from what it lists, as Help's articles from its tree: every page in every
   language it is in, by its canonical address, and no dates, since a build's date would say every
-  page changed. `robots.txt` allows every page and names the sitemap. A page that must not be indexed,
-  such as the admin page (milestone 14), says `noindex` and is left out.
+  page changed. `robots.txt` allows every page and names the sitemap. Any page that must not be
+  indexed says `noindex` and is left out.
 - **IndexNow,** for Bing and the other search engines sharing it: the verification key file in
   `web/static/` (`c670b7677e564f999b716b11bff78aa5.txt`), served at the root of padbench.com, and
   `just indexnow` (`worker/indexnow.ts`), which checks that the key file is live and posts every
@@ -449,10 +449,6 @@ The commands, run from the repository root:
 | `just host-format` / `just host-check` / `just host-test` | `cargo fmt` / `cargo fmt --check` and `clippy` / `cargo test`, for the Tauri host |
 | `just worker-format` / `just worker-check` / `just worker-test` | The Worker's Prettier / its type check (`tsc`), format check and lint / its tests, on Node's own runner |
 | `just worker-dev` | The built site with the Worker's endpoints at http://localhost:8787, through `wrangler dev`, with a D1 database of its own on the machine |
-| `just feedback` | The latest feedback in padbench.com's D1, newest first: 10, as many as given, or `all`; `--local` reads `just worker-dev`'s database. Where wrangler is not signed in to the Cloudflare account, it runs `wrangler login`, which opens the browser, and asks again once, unless `CLOUDFLARE_API_TOKEN` is set, which a login would not mend |
-| `just seen` | For now, what padbench.com has seen, by visitor (see Privacy): how many rows since when, from how many visitors (new and returned), across how many devices and in how many countries; how many visitors each system, browser, country, referrer, controller and source counts; then the latest visitors, newest first, each marked new or returned, with its browsers and systems, city, country, network, address, referrer and controllers: 20, as many as given, or `all`. `--devices` groups by address, browser and system instead, in any view; `--rows` lists the latest rows instead, and `--csv` writes them to `dist/seen.csv`, every one unless a number is given, oldest first, each with its visitor's (or device's) number; `--days` shows the trend instead, how many visitors each UTC day saw, how many of them new and how many returned, and how many devices and rows, oldest first, every day unless a number gives the latest so many, and `--weeks` the same by week, each named by its Monday; with either, `--by=referrer`, or `country`, `system`, `browser`, `controller` or `source`, shows how many of each day's or week's visitors count each of the five that most visitors count, and the rest together; `--unmapped` lists the pads the page could not name, those most visitors showed first, 20, as many as given, or `all`, each with the browsers it was on and how the page read it, which is what to map next; `--since=7` keeps any of these to the latest 7 UTC days, today among them, visitors keeping their numbers; `--local` and signing in as `just feedback` |
-| `just checks` | For now, the results of Check every control and player-submitted maps sent from padbench.com (see Sending a pad's details and Privacy): how many checks since when, from how many visitors (or devices with `--devices`), how many count each kind, controller, source, system and browser, and the latest 10 (or as many as given, or `all`) with their skipped/absent controls, maps and indented details text; `--rows` prints a compact one-line summary per check, `--maps` aggregates unverified player maps with visitor agreement counts, `--since=7` limits to the latest 7 UTC days, and `--local` reads `just worker-dev`'s database |
-| `just forget` | For now, deletes every controller seen and check result from one IP address, as `just forget 203.0.113.7`, which is how the developer's own testing is taken out of what `just seen` and `just checks` count: it prints how many rows the address holds, from when to when, and the places and browsers they name, asks, deletes them, and checks none are left. `--yes` does not ask; `--local` and signing in as `just feedback`. Feedback keeps no address, so none of it can be chosen this way |
 | `just verify` | Every check and every test above: the website's and the Worker's, then the engine's and the host's. A branch that reaches the engine or the host passes it before its pull request, and one that changes only the website or the Worker passes `just verify-web`; individual changes run only the fast checks without end-to-end tests. It stands in for CI; the website's release workflow runs `just verify-web` (see Releases) |
 | `just verify-web` | The website's and the Worker's checks alone, for a machine without .NET or Rust, and before each release of the website |
 | `just check-links` | Checks that every maker's link in `web/static/specs.json` still answers. It needs the network, so `just verify` does not run it |
@@ -1160,7 +1156,7 @@ its number. Maps come from four places, the first that has one for the pad namin
    guess below from naming it, and a later check asks for the stick again. On padbench.com, for
    now, each check result (and any map a check or guided capture keeps) goes to padbench.com too
    (see Sending a pad's details and Privacy), so the developer has it without waiting for the
-   player to send it, and `just checks --maps` lists the maps. A player's map is unverified, since
+   player to send it. A player's map is unverified, since
    one wrong press makes a wrong map: the developer reviews the submitted maps and their browser
    and system offline. A record takes a map judged sound, marked `unverified` until a capture of
    the pad checks it and the mark goes;
@@ -5764,8 +5760,7 @@ the tester opens it where a number needs explaining.
   `just verify`, kept in history and translated with the same checks as the screen's words, and Help
   needs no server, key or subscription. inlang's editors work on the same files: Sherlock, an
   extension for VS Code, shows each message in the code that uses it, and Fink is an editor for
-  translators. Later the admin page (milestone 14) can edit Help's messages as it does the records,
-  by pull request.
+  translators.
 - **Its content apart from its code:** what Help says and how it is arranged, the tree, the
   questions, the articles, their figures, the part of an article each of a source's values points
   to, and what each of the tester's "?"s asks, says and opens, chosen by a source's values where it
@@ -5862,9 +5857,9 @@ its abuse protection and D1.
   Privacy), and later `/api/report` are the site's only server code, and they stay on
   padbench.com, so no third-party form service sees what they receive. It keeps each message in
   D1, Cloudflare's database, in the `feedback` table `worker/migrations/` creates: when it
-  arrived, the message and the details, and nothing else. The developer reads them with
-  `just feedback`, which prints the latest, or in the Cloudflare dashboard's D1 console, and from
-  milestone 14 on the admin page. Whether the Worker also forwards each to the developer's email
+  arrived, the message and the details, and nothing else. The developer reads them from D1 (for
+  example in the Cloudflare dashboard's D1 console). Whether the Worker also forwards each to the
+  developer's email
   is open (see Open decisions); its address would be a Worker secret, never in `wrangler.jsonc` or
   source. Once the repo is public it could also open a GitHub issue.
 - **What it takes:** POST, as JSON, from padbench.com's own pages or the app's, and nothing else.
@@ -6036,7 +6031,8 @@ tester never asks for it.
   seen, as when the pad comes back, half a minute later at the soonest and three times in all; any
   other answer is final, the Worker's count of too many posts among them. Cloudflare counts a
   sender's posts by their address for a minute,
-  twenty at most, as it counts feedback. `just seen` groups the rows into the visitors that sent
+  twenty at most, as it counts feedback. Rows are read from D1 outside this repository, grouped
+  into the visitors that sent
   them, a visitor being the network its address is in, an IPv4 address or an IPv6 /64, which a home
   keeps while its devices' own addresses change (or with `--devices`, into devices, also split by
   browser and system): so one person reloading the page, coming back or trying another browser is
@@ -6072,10 +6068,9 @@ tester never asks for it.
   an address do not count towards distinct visitor agreement. The line on Cloudflare says padbench
   stores the IP address only with the controllers and checks recorded for testing. `/api/checks`
   keeps each check result and player map in D1's `checks` table (rate-limited at ten per minute per
-  address), and `just checks` prints usage counts, latest results with details, or `--maps` for
-  unverified player maps. Once the question is answered, the page's code, the endpoints, `just seen`
-  / `just checks` and Privacy's line go, and a migration drops the tables' other rows and sender
-  columns, leaving the pads it could only number and their maps.
+  address), and the rows are reviewed from D1 outside this repository. Once the question is
+  answered, the page's code, the endpoints, and Privacy's line go, and a migration drops the tables'
+  other rows and sender columns, leaving the pads it could only number and their maps.
 - **Cloudflare features that inject scripts or requests are off** on the padbench.com zone: Email
   Address Obfuscation, Speed Brain, Rocket Loader, bot JavaScript detections (including Bot Fight
   Mode), Web Analytics and Zaraz. Web Analytics auto-injection has been on by default for free
@@ -6228,7 +6223,7 @@ on.
   USB and over Bluetooth. Its footage serves the Reddit post and the social media too.
 - **What reaches people** is read from Cloudflare's analytics for padbench.com, which need no
   script on the page (see Privacy), from what they send through Feedback, and for now from the
-  controllers the website sees, which `just seen` prints (see Privacy).
+  controllers the website sees (see Privacy).
 
 Not chosen:
 
@@ -7181,7 +7176,7 @@ Worker's code with feedback, built ahead of them. See Spec sheets and Feedback.
       links and the date they were checked, beside "Not this pad?". A pad with no record shows its
       brand and family, the DuckDuckGo link and "Report this controller".
 - [x] `/api/feedback` on the Worker, with `main` and `run_worker_first` in `wrangler.jsonc`, the
-      abuse protection under Hosting, D1 and its daily purge, and `just feedback` to read it; and
+      abuse protection under Hosting, D1 and its daily purge; and
       the Feedback dialog's Send, beside copying the details for contact@padbench.com. Playwright
       tests check that nothing goes before Send, and that what goes is exactly what the dialog
       shows (see Feedback).
@@ -7196,36 +7191,6 @@ Worker's code with feedback, built ahead of them. See Spec sheets and Feedback.
 - [ ] **Done when** a DualSense shows its spec sheet beside its measured report rate, in Chrome
       through WebHID and in the app, and a pad with no record offers the search link and a report
       that reaches the review queue only after its confirmation.
-
-### 14. The admin page
-
-A page for the developer to keep padbench's own records from a browser, rather than by editing
-files: the names and the rest of the model records, and the controller reports and feedback that
-milestone 13 queues. The records stay files in the repository, which remain the one source of
-truth; the page edits them by pull request, so every change is reviewed, tested and deployed as
-any other.
-
-- [ ] **padbench.com/admin,** on the website only: not in the app's build, not linked from any
-      page, not in the sitemap, `noindex`, and with no script from another origin. It is
-      prerendered like every page and does its work through `/api/admin/*` on the Worker.
-- [ ] **Sign-in by Cloudflare Access** in front of `/admin` and `/api/admin/*`, allowing the
-      developer's own address only; the Worker also checks Access's signed token on every
-      request, so a route left out of Access still refuses. padbench keeps no passwords.
-- [ ] **The records:** each curated pad's names (its full name and the short one its tab shows,
-      and the name a maker uses in another market, per language), its ids per mode and
-      connection, its name patterns, family, layout and label set; the override file's
-      corrections and copied ids; and from milestone 13, the spec sheets. The page shows what
-      `models.json` makes of a pad as it is edited: which model its ids and name lead to, and
-      how the tester would name and draw it.
-- [ ] **Saving opens a pull request** with the changed records, through a GitHub App installed on
-      the repository alone, whose key is a Worker secret. CI runs `just models` and `just verify`
-      on it; merging and deploying publishes it, to the website at once and to the app with its
-      next release.
-- [ ] **The review queue:** controller reports and feedback from D1, each turned into a record
-      change or dismissed, and purged on the schedule Open decisions sets.
-- [ ] **Done when** a pad's name and brand, changed on the page, open a pull request that
-      passes CI and, merged and deployed, show on the tester's tab and details, and a report in
-      the queue becomes a record the same way.
 
 ### Later
 
@@ -7307,13 +7272,13 @@ any other.
   joined `models.json`, so a short list of recently added controllers keeps itself current. Not
   general gamepad news, which goes stale without upkeep, and which fetched from other sites would
   break the privacy promise.
-- **Whether the feedback Worker also emails each message** (milestone 13), which D1 keeps and
-  `just feedback` reads either way: Cloudflare's email binding for Workers sends free only to
+- **Whether the feedback Worker also emails each message** (milestone 13), which D1 keeps either
+  way: Cloudflare's email binding for Workers sends free only to
   addresses verified in Email Routing, which needs its own MX records, and padbench.com's are
   iCloud's. Either Email Routing on a subdomain alone, with the developer's address verified there,
   if Cloudflare allows it beside another provider's MX at the root; Email Sending onboarded on a
-  subdomain, which sends to any address but needs the Workers Paid plan; or no email, the messages
-  read with `just feedback` and on the admin page.
+  subdomain, which sends to any address but needs the Workers Paid plan; or no email, with messages
+  read from D1.
 - **Whether the motor test's card stays in view** among the cards on the PlayStation, Nintendo and
   Xbox stages, wherever the pad's source rumbles it, the Gamepad API's included, with Vibrate gone
   from their pad tools; or opens from Vibrate, as it does now. Kept in view, it would stand where a
@@ -7332,6 +7297,3 @@ any other.
   bindings, but in the tabs it sits beside the pads as if it were one, and a stray key press on a
   page that follows presses would choose it. Where it belongs (a tab of its own, the Controller tab,
   or a page of its own), and what starts it, is still to decide.
-- **The admin page's reach** (milestone 14): pull requests only, or also a small set of live
-  overrides, such as a name, served by the Worker between releases, which the website would read
-  and the app would not.

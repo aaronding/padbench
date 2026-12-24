@@ -207,16 +207,15 @@ The Worker behind padbench.com, a pnpm project of its own. wrangler deploys `web
 static assets, at padbench.com only, which are served without running any code, and
 `check-deploy.ts` checks the result, and that the zone's own redirect sends www.padbench.com there.
 Only `/api/*` runs the Worker's code: for now `/api/feedback`, which keeps what the Feedback dialog
-sends in D1, Cloudflare's database, for a year, and `just feedback` prints it; `/api/seen`,
+sends in D1, Cloudflare's database, for a year; `/api/seen`,
 which keeps the kinds of controller the website sees for 90 days, and those it could only number
 for good, without their senders, with how the page read each, the
 site that led the visitor there and the sender's IP address, browser, system, country, city and
 network, while the developer learns
-whether anyone uses padbench, and `just seen` prints them or writes them as CSV; and `/api/checks`,
+whether anyone uses padbench; and `/api/checks`,
 which keeps Check every control results (summary, details text, and any map made) and guided
 capture maps for 90 days (keeping rows with maps and their details, browser and system permanently,
-with IP, location and network information removed), which
-`just checks` prints or aggregates with `--maps`. The report endpoint joins in
+with IP, location and network information removed). The report endpoint joins in
 milestone 13. The endpoints are plain TypeScript on the standard `Request` and `Response`, with
 Cloudflare's bindings behind one thin adapter, `src/index.ts`.
 
@@ -248,35 +247,6 @@ worker/
                         (summary, details text, and any control map) and guided capture maps with
                         sender metadata and daily purge; with checks.test.ts, its tests
   migrations/           the database's tables, in plain SQL, numbered in the order D1 applies them
-  read.ts               what the readers share: their arguments, a query through wrangler, and
-                        rows written as CSV; with read.test.ts, its tests, which the Worker's
-                        test command runs beside src/'s
-  read-feedback.ts      `just feedback`: the latest messages
-  checks-view.ts        visitor/device grouping, usage tallies, and player-map aggregation for
-                        `just checks`; with checks-view.test.ts, its tests
-  read-checks.ts        `just checks`: prints Check every control usage counts and latest results
-                        with details, `--rows` for one-line summaries, or `--maps` for unverified
-                        player maps
-  devices.ts            what `just seen` makes of the controllers seen: the visitors (by IPv4
-                        address or IPv6 /64) and devices (also split by browser and system) that
-                        sent them, whether each is new or returned, what kind of controller each
-                        row is, how many count each thing, what each UTC day or week saw, the pads
-                        the page could not name, and the rows of the latest days alone; with
-                        devices.test.ts, its tests, run beside read.test.ts
-  read-seen.ts          `just seen`: how many were seen, since when, from how many visitors (new
-                        and returned), across how many devices and in how many countries, how many
-                        visitors each system, browser, country, referrer, controller and source
-                        counts, and the latest visitors marked new or returned with their referrers
-                        and controllers (or devices with --devices); or, with --rows, the latest
-                        rows, and with --csv, all of them in dist/seen.csv, each with its
-                        visitor's (or device's) number; or, with --days or --weeks, the trend: each
-                        UTC day's or week's visitors, new and returned, devices and rows, or with
-                        --by, its visitors by referrer, country, system, browser, controller or
-                        source; or, with --unmapped, the pads the page could not name; any of them,
-                        with --since, of the latest days alone
-  forget-seen.ts        `just forget <ip>`: deletes every controller seen from one IP address,
-                        as the developer's own testing leaves them, after showing what the
-                        address holds and asking
   check-deploy.ts       run after every deploy: fails if the live pages, asked for as a browser
                         asks for them, carry an injected script, Speed Brain's header, a cookie
                         or a script from another origin, if www.padbench.com does not

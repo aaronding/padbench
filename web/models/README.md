@@ -81,7 +81,7 @@ them, from `axis0`, whatever their usage. Each map holds:
   points to.
 
 - `unverified`: `"players"`, for a map taken from the maps players' checks of every control sent
-  padbench.com, which `just checks --maps` lists: a player's map, which no capture of the pad has
+  padbench.com: a player's map, which no capture of the pad has
   checked, since one wrong press makes a wrong map. Review the submitted maps and their browser
   and system offline, and take one judged sound, marked so: Copy details and Feedback then say the
   pad's names are an unverified map from players' checks. A capture of the pad that checks it takes
