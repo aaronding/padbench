@@ -31,11 +31,14 @@ individual change or commit — they take a long time while iterating across mul
 development and on each commit, run only the fast checks for what changed from the table below (for
 `web/`, `just lint check test`), and fix what they find.
 
-Run `just verify-web` (if the branch changes only the website, the Worker, their recipes,
-`.claude/`, `.github/`, `.gitignore` or the docs) or `just verify` (if it reaches `engine/`,
-`desktop/` or `shared/`) once before opening a pull request and before each later push to it (or
-when explicitly asked), unless the commits since its last such run change only docs. A branch that
-reaches the engine or the host therefore waits for a machine with .NET and Rust.
+Do not open a pull request until the user has verified the change and given explicit approval, and
+do not run `just verify-web` or `just verify` until it is time to open (or push to) that approved
+pull request (unless explicitly asked). Once the user approves opening the pull request, run
+`just verify-web` (if the branch changes only the website, the Worker, their recipes, `.claude/`,
+`.github/`, `.gitignore` or the docs) or `just verify` (if it reaches `engine/`, `desktop/` or
+`shared/`) once before opening it and before each later push to it, unless the commits since its
+last such run change only docs. A branch that reaches the engine or the host therefore waits for a
+machine with .NET and Rust.
 
 | What the change / commit touches | Fast checks to run per change |
 |---|---|
@@ -57,7 +60,7 @@ for a specific module without running the full suite, narrow `just test-e2e` wit
 | The games | `lib/model/shooter/`, `lib/model/racing/`, `lib/model/fight/`, `dodge.ts`, `motions.ts`, `field.ts`, `seeded.ts`, `stick-readings.ts`, `trigger-readings.ts`, `held.ts` and `response.ts`; `lib/ui/games/`, `motion-names.ts` and the four `*TestDialog.svelte` | `--grep @games` |
 | Recordings' files | `lib/input/recording.ts`, `lib/ui/recording.ts` | `recordings` |
 | Nintendo's drawing | `lib/ui/pad/nintendo.ts`, `NintendoPad.svelte` | `nintendo` |
-| Xbox's drawing | `lib/ui/pad/xbox-pads.ts`, `XboxPad.svelte` | `xbox` |
+| Xbox's drawing | `lib/ui/pad/xbox-pads.ts`, `lib/ui/pad/xbox-series-pad.ts`, `XboxPad.svelte`, `XboxSeriesPreview.svelte` | `xbox` |
 | Steam's drawing | `lib/ui/pad/steam-pad.ts`, `SteamPad.svelte` | `steam` |
 | Arcade sticks and leverless boards | `lib/ui/pad/`: `ArcadeStick`, `AttackButtons`, `Case`, `FunctionRow`, `Key`, `Leverless`, `LeverlessKeys` and `Readout`, each `.svelte` | `screen` |
 | About, Privacy and the error notice | `routes/(tester)/about/`, `routes/(tester)/privacy/`, `lib/ui/ErrorNotice.svelte`, `lib/ui/dialogs/test-details.ts` | `dialogs errors home privacy head` |
@@ -105,9 +108,11 @@ for something the tester does; `just test` holds it to the tests and to the sour
   - `git config user.name "Aaron Ding"`
   - `git config user.email 1701125+aaronding@users.noreply.github.com`
   - `git config commit.gpgsign false`
-- Push feature branches whenever useful, and open a pull request into `main` once a branch is
-  ready, its description in the sections of `.github/pull_request_template.md`; never push `main`
-  itself. The repository stays private until the first release.
+- Do not open a pull request until the user has verified the changes and explicitly approved opening
+  one. Once approved (and `just verify-web` or `just verify` has passed), push the feature branch
+  and open a pull request into `main`, its description in the sections of
+  `.github/pull_request_template.md`; never push `main` itself. The repository stays private until
+  the first release.
 - Secrets never go in the repository.
 
 ## Sessions

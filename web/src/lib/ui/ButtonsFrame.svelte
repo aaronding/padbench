@@ -108,11 +108,14 @@
       color: var(--text-muted);
     }
 
-    /* Solid, in a lighter line of the accent, its label in the accent, once its control has been
-       pressed, so a held one, lit as on the drawing, stands out from those pressed so far. */
+    /* Solid accent border, soft tint fill and bottom accent bar once its control has been pressed,
+       so tested controls stand clearly apart from untested dashed ones while leaving actively held
+       controls brightest. */
     .buttons-card :global(.tile[data-seen='true']) {
       border-style: solid;
-      border-color: color-mix(in oklab, var(--accent), var(--surface) 45%);
+      border-color: var(--accent);
+      background: color-mix(in oklab, var(--surface), var(--accent-fill) 18%);
+      box-shadow: inset 0 -2px 0 var(--accent);
       color: var(--accent-text);
     }
 

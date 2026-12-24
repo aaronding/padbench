@@ -135,8 +135,13 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px 20px;
+      inline-size: 100%;
       max-inline-size: 84rem;
-      margin-inline: auto;
+      margin-inline-start: max(
+        0px,
+        min(calc((100% + var(--panel-live, 0px) - 84rem) / 2), calc(100% - 84rem))
+      );
+      margin-inline-end: auto;
       padding-block: 18px 24px;
       padding-inline: 20px;
       font-size: 12.5px;

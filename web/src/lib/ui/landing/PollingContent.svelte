@@ -28,7 +28,7 @@
 
 <div class="editorial" data-seo-content>
   <section class="two-col" aria-labelledby="polling-how-h2">
-    <article class="card cut extra panel">
+    <article class="card cut extra large-card">
       <h2 id="polling-how-h2">{m.polling_how_h2()}</h2>
       <ol class="steps">
         {#each STEPS as step (step.num)}
@@ -49,7 +49,7 @@
       </a>
     </article>
 
-    <article class="card cut panel">
+    <article class="card cut large-card">
       <h2>{m.polling_tiers_h2()}</h2>
       <div class="table-wrap">
         <table>
@@ -83,7 +83,7 @@
     </article>
   </section>
 
-  <section class="card cut panel" aria-labelledby="polling-faq-h2">
+  <section class="card cut large-card" aria-labelledby="polling-faq-h2">
     <div class="card-head">
       <h2 id="polling-faq-h2">{m.seo_faq_h2()}</h2>
       <a
@@ -155,7 +155,6 @@
       --c: 12px;
       --cut-fill: var(--surface);
       --cut-line: var(--border-subtle);
-      --cut-notch: var(--accent);
       display: grid;
       align-content: start;
       gap: 10px;
@@ -163,13 +162,15 @@
       padding: 18px;
     }
 
-    .card.extra {
-      --cut-notch: var(--extra);
-    }
-
-    .panel {
+    .large-card {
+      display: flex;
+      flex-direction: column;
       gap: 14px;
       padding: 20px;
+    }
+
+    .large-card > .card-link {
+      margin-block-start: auto;
     }
 
     .card-head {

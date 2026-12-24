@@ -44,11 +44,10 @@
   import Icon from '../Icon.svelte';
   import { getLaterAccess } from '../later-context';
   import { isPad } from '../pad/layouts';
-  import Pad from '../pad/Pad.svelte';
   import PadFrame from '../pad/PadFrame.svelte';
-  import { PADS } from '../pad/pads';
+  import XboxSeriesPreview from '../pad/XboxSeriesPreview.svelte';
   import { DRAWINGS } from '../pad/skins';
-  import { nameOf } from '../names';
+  import { nameOf, tabNames } from '../names';
   import { chooseWebHid, hasWebHid, pickInWebHid } from '../pad-source';
   import ControllerTabs from './ControllerTabs.svelte';
   import { getScreen } from './screen-state.svelte';
@@ -792,13 +791,31 @@
     <h1 id="polling-h1">{m.polling_h1()}</h1>
   </div>
 
-  <!-- Shared controller tab bar controlling all three cards below -->
+  <!-- Shared controller tab bar controlling all three cards below (matches / workbench .sub-bar) -->
   <div class="sub-bar">
     <div class="sub-left">
       {#if devices.length > 1}
         <ControllerTabs showAll={false} />
       {:else if controller}
-        <span class="pad-label connected">{nameOf(controller, controllers)}</span>
+        {@const singleTab = tabNames(
+          controllers.namedBy(controller),
+          screen.recognise(controller.info)
+        )}
+        <div class="single-tab" title={nameOf(controller, controllers)}>
+          <span class="single-place" aria-hidden="true">1</span>
+          <span class="single-name">{singleTab.short}</span>
+          {#if controller.info.source === 'webhid'}
+            <span class="single-mark" aria-hidden="true"><Icon name="hid" /></span>
+          {/if}
+          {#if controller.info.recording !== undefined}
+            <span class="single-mark" aria-hidden="true"><Icon name="recording" /></span>
+          {/if}
+          <span
+            class="single-lamp"
+            class:on={controller.pressed.some(Boolean) || controller.triggers.some(Boolean)}
+            aria-hidden="true"
+          ></span>
+        </div>
       {:else}
         <div class="waiting-pill">
           <span class="lamp" aria-hidden="true"></span>
@@ -807,44 +824,45 @@
         </div>
       {/if}
     </div>
-    <button
-      type="button"
-      class="reset-btn"
-      class:highlight={done && !fullReports}
-      disabled={!controller && !hasData}
-      onclick={resetRound}
-    >
-      {done && !fullReports ? m.polling_ui_new_round() : m.drift_ui_reset()}
-    </button>
+    <div class="sub-right">
+      {#if canSwitchSource && controller}
+        <SourceSwitch info={controller.info} />
+      {/if}
+      <button
+        type="button"
+        class="reset-btn"
+        class:highlight={done && !fullReports}
+        disabled={!controller && !hasData}
+        onclick={resetRound}
+      >
+        {done && !fullReports ? m.polling_ui_new_round() : m.drift_ui_reset()}
+      </button>
+    </div>
   </div>
 
   <!-- TOP ROW: Input + 256-Report Matrix (left) | Theme-Following Result Instrument (right) -->
   <div class="top-grid" data-empty-pad={controller ? undefined : ''}>
-    <article class="card cut main-card">
+    <article class="card cut cut-double main-card">
       <div class="split-body">
-        <!-- Row 1 Left: Source switcher -->
+        <!-- Row 1 Left: Active input source readout -->
         <div class="pane-head pad-head">
-          {#if canSwitchSource && controller}
-            <SourceSwitch info={controller.info} />
-          {:else}
-            <div class="pane-title">
-              <span>{m.polling_ui_input()}</span>
-              <span class="hid-badge" class:ok={fullReports}>
-                ● {isWebHid
-                  ? 'WebHID'
-                  : isEngine
-                    ? m.polling_ui_src_engine()
-                    : controller
-                      ? m.polling_ui_src_api()
-                      : 'WebHID'}
-              </span>
-            </div>
-            <span class="pane-sub">
-              {controller && !fullReports
-                ? m.polling_ui_api_poll_note()
-                : m.polling_ui_every_report()}
+          <div class="pane-title">
+            <span>{m.polling_ui_input()}</span>
+            <span class="hid-badge" class:ok={fullReports}>
+              ● {isWebHid
+                ? 'WebHID'
+                : isEngine
+                  ? m.polling_ui_src_engine()
+                  : controller
+                    ? m.polling_ui_src_api()
+                    : 'WebHID'}
             </span>
-          {/if}
+          </div>
+          <span class="pane-sub">
+            {controller && !fullReports
+              ? m.polling_ui_api_poll_note()
+              : m.polling_ui_every_report()}
+          </span>
         </div>
 
         <!-- Row 1 Right: Matrix legend (aligned with source switcher on the left) -->
@@ -900,7 +918,7 @@
                 at={drawn.skin && DRAWINGS[drawn.skin].status}
               />
             {:else}
-              <PadFrame layout="pad"><Pad pad={PADS.xbox} labels="xbox" /></PadFrame>
+              <PadFrame layout="pad" skin="xbox-series"><XboxSeriesPreview /></PadFrame>
             {/if}
           </div>
           {#if controller}
@@ -1335,6 +1353,7 @@
 
     .card {
       --c: 12px;
+      --notch-extra: 0.75px;
       --cut-fill: var(--surface);
       --cut-line: var(--border-subtle);
       --cut-notch: var(--extra);
@@ -1424,7 +1443,8 @@
       justify-content: space-between;
       gap: 8px 12px;
       min-block-size: 46px;
-      padding: 8px 16px;
+      padding-block: 6px;
+      padding-inline: 14px;
       border: 1px solid var(--border-subtle);
       background: var(--surface);
       min-inline-size: 0;
@@ -1432,22 +1452,77 @@
 
     .sub-left {
       display: flex;
-      flex: 1;
+      flex: 1 1 auto;
       align-items: center;
       min-inline-size: 0;
     }
 
-    .pad-label {
-      font-size: 14px;
-      font-weight: 650;
-      color: var(--text-muted);
+    .sub-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sub-right :global(.source > button:not([aria-pressed='true'])) {
+      border-color: transparent;
+      background: none;
+    }
+
+    .single-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 32px;
+      min-inline-size: 0;
+      padding-inline: 10px;
+      border-block: 2px solid transparent;
+      border-block-start-color: var(--accent);
+      background: linear-gradient(var(--accent-soft), transparent);
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .single-place {
+      display: grid;
+      place-items: center;
+      flex: none;
+      inline-size: 18px;
+      block-size: 18px;
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .single-name {
+      min-inline-size: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .pad-label.connected {
-      color: var(--text);
+    .single-mark {
+      display: inline-flex;
+      flex: none;
+      color: var(--extra-text);
+    }
+
+    .single-mark :global(.icon) {
+      inline-size: 14px;
+      block-size: 14px;
+    }
+
+    .single-lamp {
+      flex: none;
+      inline-size: 7px;
+      block-size: 7px;
+      background: var(--border-subtle);
+      transform: rotate(45deg);
+    }
+
+    .single-lamp.on {
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
     }
 
     .waiting-pill {
@@ -1492,12 +1567,12 @@
 
     .reset-btn {
       --cut-control: 0px;
-      min-block-size: 28px;
+      min-block-size: 32px;
       padding-inline: 10px;
       border: 1px solid var(--border-subtle);
       background: var(--surface-raised);
       color: var(--text);
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 600;
     }
 

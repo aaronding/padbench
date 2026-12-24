@@ -1,13 +1,13 @@
 <!--
   A tab for each controller, only while there is more than one (docs/plan.md, Top bar), since a
-  lone one is named at the stage's head: its place and its brand, the model's or its maker's, or
-  for a pad with neither its own short name; where the tabs have no room for those, only its
-  place. Its full name is in its tooltip and for screen readers. A chip mark says WebHID reads
-  it, another that it plays from a recording, and its lamp lights while any of its controls is
-  held. Four tabs fit from 75em and two on a narrower window, then "+N" holds the rest, whose
-  lamp lights when any of them is pressed, then All, four squares, which draws every controller at
-  once; on a phone the row scrolls through every tab instead. Keyboard mode's toggle ends the row.
-  Each pad has a tab once, through the source chosen for it.
+  lone one is named at the stage's head: its place and its concise model name ("DualSense",
+  "Beitong A1N2"), falling back to its brand ("Sony", "Beitong") where narrower, and to its place
+  alone where there is no room for those. Its full name is in its tooltip and for screen readers.
+  A chip mark says WebHID reads it, another that it plays from a recording, and its lamp lights
+  while any of its controls is held. Four tabs fit from 75em and two on a narrower window, then
+  "+N" holds the rest, whose lamp lights when any of them is pressed, then All, four squares, which
+  draws every controller at once; on a phone the row scrolls through every tab instead. Keyboard
+  mode's toggle ends the row. Each pad has a tab once, through the source chosen for it.
 -->
 <script lang="ts">
   import { MediaQuery } from 'svelte/reactivity';
@@ -46,16 +46,17 @@
   /** A controller's place, which its tab and "+N"'s list show before its name. */
   const place = (c: Controller) => String(devices.indexOf(c) + 1);
 
-  /** How much each tab shows beside its place: its brand, or nothing. */
-  type Level = 'brand' | 'place';
-  const LEVELS: Level[] = ['brand', 'place'];
+  /** How much each tab shows beside its place: its concise model name, its brand, or nothing. */
+  type Level = 'short' | 'brand' | 'place';
+  const LEVELS: Level[] = ['short', 'brand', 'place'];
   const names = $derived(
     new Map(devices.map((c) => [c, tabNames(controllers.namedBy(c), screen.recognise(c.info))]))
   );
+  const shortOf = (c: Controller) => names.get(c)?.short ?? '';
   /** The brand, or for a pad with none, its short name. */
   const brandOf = (c: Controller) => {
-    const { name, brand } = names.get(c) ?? { name: '' };
-    return brand ?? name;
+    const { short, brand } = names.get(c) ?? { short: '' };
+    return brand ?? short;
   };
   /** What a tab is called for screen readers, whatever it has room to show. */
   const spoken = (c: Controller) =>
@@ -72,13 +73,13 @@
    * need at each level, measured from copies laid out unseen. */
   let space = $state(0);
   let after = $state(0);
-  const needs: Record<Level, number> = $state({ brand: 0, place: 0 });
+  const needs: Record<Level, number> = $state({ short: 0, brand: 0, place: 0 });
   /** The gap between the tabs and the toggle, as the row's CSS sets it. */
   const GAP = 10;
-  /** The brands, where the tabs have room for them; otherwise the places alone. Until the row is
-   * measured, the brands. */
+  /** Concise model names where they fit, then brands, otherwise places alone. Until the row is
+   * measured, concise model names. */
   const level = $derived.by((): Level => {
-    if (space === 0) return 'brand';
+    if (space === 0) return 'short';
     const end = toggle ? after + GAP : 0;
     return LEVELS.find((l) => needs[l] > 0 && needs[l] + end <= space) ?? 'place';
   });
@@ -111,8 +112,8 @@
 
 {#snippet inside(c: Controller, at: Level)}
   <span class="place">{place(c)}</span>
-  {#if at === 'brand'}
-    {@const text = brandOf(c)}
+  {#if at !== 'place'}
+    {@const text = at === 'short' ? shortOf(c) : brandOf(c)}
     <span class="name bold-width" data-text={text}><span>{text}</span></span>
   {/if}
   {@render mark(c)}

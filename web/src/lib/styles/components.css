@@ -72,12 +72,15 @@
   /* Cut corners: a box's outline and fill drawn on its pseudo-elements, behind its content, so
      focus rings inside are never clipped. --c is the cut, --cut-line the outline, --cut-width
      its thickness and --cut-fill the fill. The cuts are at the start of the top and the end of
-     the bottom, mirrored in a right-to-left page. --cut-notch draws the top cut's edge in a
-     colour of its own and a little heavier, as a card marks its corner in the accent, or in the
-     violet for what WebHID and the app add. */
+     the bottom, mirrored in a right-to-left page:
+     - Default (.cut, used on help/article cards): plain uniform 1px --cut-line border.
+     - Workbench cards (--cut-notch set to --accent or --extra, with --notch-extra): single crisp
+       colored top-start corner edge.
+     - Main pad card (.cut.cut-double): double parallel colored top-start corner mark. */
   .cut {
     --c: 8px;
     --cut-width: 1px;
+    --notch-extra: 0px;
     --cut-fill: var(--surface);
     --cut-line: var(--border-subtle);
     --cut-notch: var(--cut-line);
@@ -91,14 +94,6 @@
     position: absolute;
     z-index: -1;
     pointer-events: none;
-    clip-path: polygon(
-      var(--c) 0,
-      100% 0,
-      100% calc(100% - var(--c)),
-      calc(100% - var(--c)) 100%,
-      0 100%,
-      0 var(--c)
-    );
   }
 
   /* The outline is a ring, the outer shape less the inner one, so a see-through fill shows
@@ -106,9 +101,11 @@
   .cut::before {
     --w: var(--cut-width);
     --d: calc(var(--c) + 0.414 * var(--w));
+    --d-top: calc(var(--d) + var(--notch-extra));
     inset: 0;
     background:
-      linear-gradient(var(--cut-notch), var(--cut-notch)) 0 0 / var(--c) var(--c) no-repeat,
+      linear-gradient(var(--cut-notch), var(--cut-notch)) 0 0 / calc(var(--c) + 2px)
+        calc(var(--c) + 2px) no-repeat,
       var(--cut-line);
     clip-path: polygon(
       evenodd,
@@ -119,19 +116,46 @@
       0 100%,
       0 var(--c),
       var(--c) 0,
-      var(--d) var(--w),
-      var(--w) var(--d),
+      var(--d-top) var(--w),
+      var(--w) var(--d-top),
       var(--w) calc(100% - var(--w)),
       calc(100% - var(--d)) calc(100% - var(--w)),
       calc(100% - var(--w)) calc(100% - var(--d)),
       calc(100% - var(--w)) var(--w),
-      var(--d) var(--w)
+      var(--d-top) var(--w)
     );
   }
 
-  /* Inside the outline, the notch runs on a pixel and a little more along the cut. */
   .cut::after {
+    --c-in: max(0px, calc(var(--c) - 0.586 * var(--cut-width)));
+    --c-top: max(0px, calc(var(--c-in) + var(--notch-extra)));
     inset: var(--cut-width);
+    background: var(--cut-fill);
+    clip-path: polygon(
+      var(--c-top) 0,
+      100% 0,
+      100% calc(100% - var(--c-in)),
+      calc(100% - var(--c-in)) 100%,
+      0 100%,
+      0 var(--c-top)
+    );
+  }
+
+  /* Hero controller card (.cut-double): adds the second parallel inner notch line inside the
+     top-start cut. */
+  .cut.cut-double {
+    --notch-extra: 0px;
+  }
+
+  .cut.cut-double::after {
+    clip-path: polygon(
+      var(--c) 0,
+      100% 0,
+      100% calc(100% - var(--c)),
+      calc(100% - var(--c)) 100%,
+      0 100%,
+      0 var(--c)
+    );
     background:
       linear-gradient(to bottom right, var(--cut-notch) calc(50% + 1.2px), transparent 0) 0 0 /
         var(--c) var(--c) no-repeat,

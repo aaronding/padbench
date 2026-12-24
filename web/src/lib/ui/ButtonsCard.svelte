@@ -227,18 +227,21 @@
       outline-offset: -3px;
     }
 
-    /* A held control's tile: lit as its control is on the drawing, filled in the drawing's lit
-       colour with its label in the drawing's dark lit label, and bold, so it is told by more than
-       colour. The tile only changes its colours, and the bold is its label's, inside the button,
-       so a press lays out nothing but the button. */
+    /* A held control's tile: lit as its control is on the drawing, filled in the drawing's vivid
+       lit colour with a crisp contrast ring and dark label, and bold, so it leaps out clearly over
+       both untested and previously seen tiles. */
     .buttons .tile[data-pressed='true'] {
-      border-color: var(--pad-lit);
+      border-style: solid;
+      border-color: var(--accent-text);
       background: var(--pad-lit);
       color: var(--pad-lit-label);
+      box-shadow:
+        inset 0 0 0 1px color-mix(in oklab, var(--pad-lit-label) 36%, transparent),
+        0 0 10px color-mix(in oklab, var(--pad-lit) 55%, transparent);
     }
 
     .tile[data-pressed='true'] .name {
-      font-weight: 750;
+      font-weight: 800;
     }
 
     /* A control that chattered, which is rare: its tile ringed in the bad colour, with a mark at
@@ -282,7 +285,8 @@
       position: absolute;
       inset: 0;
       z-index: -1;
-      background: color-mix(in oklab, var(--accent) 22%, transparent);
+      background: color-mix(in oklab, var(--pad-lit) 50%, transparent);
+      border-block-start: 1.5px solid var(--accent);
       transform-origin: bottom;
       transform: scaleY(0);
     }
@@ -303,6 +307,7 @@
         border-color: Highlight;
         background: Highlight;
         color: HighlightText;
+        box-shadow: none;
       }
 
       .tile.chattered::after {

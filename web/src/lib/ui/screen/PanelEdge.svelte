@@ -1,9 +1,9 @@
 <!--
   The details panel's edge beside the stage (docs/plan.md, Layout), where it is docked: dragging it
-  sets the panel's width, kept in this browser (screen-state.svelte.ts), from 16rem to as wide as
-  leaves the stage 30rem, and a double-click gives the panel back its own width, which follows the
-  window. For the keyboard it is a separator: the arrow keys move it a step, with Shift a larger
-  one, and Home and End take the panel to its narrowest and its widest. Its side follows the
+  sets the panel's width, kept in this browser (screen-state.svelte.ts), from 16rem up to 36rem (and
+  no wider than leaves the stage 30rem), and a double-click gives the panel back its own width, which
+  follows the window. For the keyboard it is a separator: the arrow keys move it a step, with Shift a
+  larger one, and Home and End take the panel to its narrowest and its widest. Its side follows the
   panel's, and towards the stage is wider, whatever the page's direction.
 -->
 <script lang="ts">
@@ -18,6 +18,7 @@
   const STEP_PX = 16;
   const BIG_STEP_PX = 64;
   const LEAST_REM = 16;
+  const MAX_REM = 36;
   const STAGE_REM = 30;
 
   let edge: HTMLElement;
@@ -32,7 +33,7 @@
     const bounds = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       least = LEAST_REM * rem;
-      most = Math.max(least, innerWidth - STAGE_REM * rem);
+      most = Math.max(least, Math.min(MAX_REM * rem, innerWidth - STAGE_REM * rem));
     };
     bounds();
     const observer = new ResizeObserver(() => {

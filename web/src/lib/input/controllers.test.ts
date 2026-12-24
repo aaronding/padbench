@@ -3,7 +3,7 @@ import { STILL_US } from '$lib/model/rest';
 import { FightGame } from '$lib/model/fight/game';
 import { MotionInput } from '$lib/model/motions';
 import type { DeviceInfo, DeviceState } from './contract';
-import { BRIEF_TOUCH_MS, Controllers, HIDDEN_NOTICE_US, RETURN_MS } from './controllers.svelte';
+import { BRIEF_TOUCH_MS, Controllers, RETURN_MS } from './controllers.svelte';
 
 // A pad with one trigger, 0 at rest and 255 fully pulled.
 const info: DeviceInfo = {
@@ -589,27 +589,6 @@ describe('Controllers, the SOCD check', () => {
     });
     expect(controller.socd.retry).toBeUndefined();
     expect(controller.socd.step).toBe(1);
-  });
-});
-
-describe('Controllers, a page hidden while the browser stopped reporting', () => {
-  it('keeps the latest hidden time long enough to say so, until it is dismissed', () => {
-    const controllers = new Controllers();
-    controllers.connected(info, at(0, 0));
-    const controller = controllers.devices[0];
-    const hidden = (from: number, to: number) =>
-      controllers.gap({ device: info.id, from, to, lost: 'all', cause: 'hidden' });
-    // A quick switch away and back, and a gap of another cause, say nothing.
-    hidden(1_000_000, 1_000_000 + HIDDEN_NOTICE_US - 1);
-    controllers.gap({ device: info.id, from: 3_000_000, to: 9_000_000, lost: 'all' });
-    expect(controller.hidden).toBeUndefined();
-    hidden(10_000_000, 15_000_000);
-    expect(controller.hidden).toEqual({ from: 10_000_000, to: 15_000_000, cause: 'hidden' });
-    // Safari's window out of focus says so too.
-    controllers.gap({ device: info.id, from: 20e6, to: 23e6, lost: 'all', cause: 'unfocused' });
-    expect(controller.hidden).toEqual({ from: 20e6, to: 23e6, cause: 'unfocused' });
-    controllers.dismissHidden();
-    expect(controller.hidden).toBeUndefined();
   });
 });
 

@@ -35,5 +35,8 @@
     },
     { "id": "045e:028e", "mode": "xinput", "bus": "usb", "copied": true }
   ],
-  "names": ["^Controller \\(BEITONG A1N2 XINPUT GAMEPAD ?\\)$"]
+  "names": [
+    "^Controller \\(BEITONG A1N2 XINPUT GAMEPAD ?\\)$",
+    "^(BEITONG )?BEITONG A1N2 XINPUT GAMEPAD ?$"
+  ]
 }

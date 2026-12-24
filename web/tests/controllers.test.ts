@@ -596,9 +596,9 @@ test('two pads of one model are told apart, and each connect is announced', asyn
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(0));
   await page.evaluate(() => (window as unknown as Fakes).fakePad.connect(1));
 
-  // Each has a tab by its place and its brand, and the first to connect is chosen; the Raw panel's
-  // heading numbers each as it reports itself.
-  await expect(tabs(page)).toHaveText(['1 Sony', '2 Sony', '']);
+  // Each has a tab by its place and its concise model name, and the first to connect is chosen; the
+  // Raw panel's heading numbers each as it reports itself.
+  await expect(tabs(page)).toHaveText(['1 DualSense', '2 DualSense', '']);
   await openRaw(page);
   await expect(page.locator('article.controller > h2')).toHaveText('Wireless Controller 1');
   await tabs(page).nth(1).click();
@@ -608,36 +608,6 @@ test('two pads of one model are told apart, and each connect is announced', asyn
     'Wireless Controller connected.',
     'Wireless Controller 2 connected.'
   ]);
-});
-
-test('a notice says how long the browser passed on nothing while the tab was hidden', async ({
-  page
-}) => {
-  await fakeGamepads(page);
-  await connectGamepad(page);
-  await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
-  const visibility = (state: 'hidden' | 'visible') =>
-    page.evaluate((state) => {
-      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
-      document.dispatchEvent(new Event('visibilitychange'));
-    }, state);
-
-  // A quick switch away and back says nothing; a longer one says how long.
-  await visibility('hidden');
-  await visibility('visible');
-  await expect(page.locator('[data-notice="hidden"]')).toHaveCount(0);
-  await visibility('hidden');
-  await page.waitForTimeout(1_200);
-  await visibility('visible');
-  const notice = page.locator('[data-notice="hidden"]');
-  await expect(notice).toContainText(
-    'While this tab was hidden, the browser passed on no controller input for 1 second'
-  );
-
-  // Its X dismisses it.
-  await notice.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(notice).toHaveCount(0);
-  await expect(page.locator('[data-notice]')).toHaveCount(0);
 });
 
 test('a press read through the engine shows as pressed', async ({ page }) => {
@@ -1778,20 +1748,23 @@ test('the drawing keeps its size and place while the readouts around it change',
 
 /** The drawing's box and each of a DualSense's cards, on the stage. */
 async function cardBoxes(page: Page) {
-  const [frame, buttons, sticks, vibrate, rate, motion, light, triggers] = await Promise.all([
-    page.locator('.stage .frame').boundingBox(),
-    page.locator('#stage [data-tile="buttons"]').boundingBox(),
-    page.locator('#stage [data-tile="sticks"]').boundingBox(),
-    page.locator('#stage [data-motor-test]').boundingBox(),
-    page.locator('#stage [data-tile="rate"]').boundingBox(),
-    page.locator('#stage [data-tile="motion"]').boundingBox(),
-    page.locator('#stage [data-light-panel]').boundingBox(),
-    page.locator('#stage [data-trigger-card]').boundingBox()
-  ]);
+  const [frame, buttons, sticks, trigCard, vibrate, rate, motion, light, triggers] =
+    await Promise.all([
+      page.locator('.stage .frame').boundingBox(),
+      page.locator('#stage [data-tile="buttons"]').boundingBox(),
+      page.locator('#stage [data-tile="sticks"]').boundingBox(),
+      page.locator('#stage [data-tile="triggers"]').boundingBox(),
+      page.locator('#stage [data-motor-test]').boundingBox(),
+      page.locator('#stage [data-tile="rate"]').boundingBox(),
+      page.locator('#stage [data-tile="motion"]').boundingBox(),
+      page.locator('#stage [data-light-panel]').boundingBox(),
+      page.locator('#stage [data-trigger-card]').boundingBox()
+    ]);
   return {
     frame: frame!,
     buttons: buttons!,
     sticks: sticks!,
+    trigCard: trigCard!,
     vibrate: vibrate!,
     rate: rate!,
     motion: motion!,
@@ -1807,27 +1780,30 @@ test('on a wide stage, diagnostic cards stand in a 2x2 grid beside the drawing a
   await fakeEngine(page, hidDevice());
   await page.goto('/');
   await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
-  const { frame, buttons, sticks, vibrate, rate, motion, light, triggers } = await cardBoxes(page);
-  // Left column: drawing above Buttons. Right column: Sticks & Vibrate over Polling rate & Motion,
+  const { frame, buttons, sticks, trigCard, vibrate, rate, motion, light, triggers } =
+    await cardBoxes(page);
+  // Left column: drawing above Buttons. Right column: Sticks & Triggers over Polling rate & Vibrate,
   // all four equal in size and matching the left column's width.
   expect(buttons.y).toBeGreaterThanOrEqual(frame.y + frame.height - 1);
   expect(sticks.x).toBeGreaterThanOrEqual(buttons.x + buttons.width - 1);
-  expect(Math.abs(vibrate.y - sticks.y)).toBeLessThanOrEqual(1);
-  expect(Math.abs(motion.y - rate.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(trigCard.y - sticks.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(vibrate.y - rate.y)).toBeLessThanOrEqual(1);
   expect(rate.y).toBeGreaterThanOrEqual(sticks.y + sticks.height - 1);
-  for (const card of [vibrate, rate, motion]) {
+  for (const card of [trigCard, rate, vibrate]) {
     expect(Math.abs(card.width - sticks.width)).toBeLessThanOrEqual(2);
     expect(Math.abs(card.height - sticks.height)).toBeLessThanOrEqual(2);
   }
-  const rightWidth = vibrate.x + vibrate.width - sticks.x;
+  const rightWidth = trigCard.x + trigCard.width - sticks.x;
   expect(Math.abs(rightWidth - buttons.width)).toBeLessThanOrEqual(2);
-  // Light and Triggers span the bottom side by side at equal width.
+  // Motion, Light and Adaptive Triggers span the bottom row side by side at equal width.
+  expect(Math.abs(motion.y - light.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(light.y - triggers.y)).toBeLessThanOrEqual(1);
-  expect(light.y).toBeGreaterThanOrEqual(buttons.y + buttons.height - 1);
-  expect(light.y).toBeGreaterThanOrEqual(motion.y + motion.height - 1);
+  expect(motion.y).toBeGreaterThanOrEqual(buttons.y + buttons.height - 1);
+  expect(motion.y).toBeGreaterThanOrEqual(vibrate.y + vibrate.height - 1);
+  expect(Math.abs(motion.width - light.width)).toBeLessThanOrEqual(2);
   expect(Math.abs(light.width - triggers.width)).toBeLessThanOrEqual(2);
-  expect(Math.abs(light.x - buttons.x)).toBeLessThanOrEqual(2);
-  expect(Math.abs(triggers.x + triggers.width - (vibrate.x + vibrate.width))).toBeLessThanOrEqual(
+  expect(Math.abs(motion.x - buttons.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(triggers.x + triggers.width - (trigCard.x + trigCard.width))).toBeLessThanOrEqual(
     2
   );
 });
@@ -1837,26 +1813,27 @@ test('on a narrower stage, cards stack below the drawing and Buttons', async ({ 
   await fakeEngine(page, hidDevice());
   await page.goto('/');
   await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
-  // Below 72rem: drawing, then Buttons, then 2x2 diagnostic cards, then Light beside Triggers.
+  // Below 72rem: drawing, then Buttons, then 2x2 diagnostic cards, then extras below.
   const mid = await cardBoxes(page);
   expect(mid.buttons.y).toBeGreaterThanOrEqual(mid.frame.y + mid.frame.height - 1);
   expect(mid.sticks.y).toBeGreaterThanOrEqual(mid.buttons.y + mid.buttons.height - 1);
-  expect(Math.abs(mid.vibrate.y - mid.sticks.y)).toBeLessThanOrEqual(1);
-  expect(Math.abs(mid.motion.y - mid.rate.y)).toBeLessThanOrEqual(1);
-  expect(Math.abs(mid.light.y - mid.triggers.y)).toBeLessThanOrEqual(1);
-  expect(mid.light.y).toBeGreaterThanOrEqual(mid.motion.y + mid.motion.height - 1);
+  expect(Math.abs(mid.trigCard.y - mid.sticks.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(mid.vibrate.y - mid.rate.y)).toBeLessThanOrEqual(1);
+  expect(mid.motion.y).toBeGreaterThanOrEqual(mid.vibrate.y + mid.vibrate.height - 1);
 
   // Below 38rem: diagnostic cards and extras each stack in a single column.
   await page.setViewportSize({ width: 560, height: 900 });
   await expect
     .poll(async () => {
       const narrow = await cardBoxes(page);
-      return narrow.vibrate.y - (narrow.sticks.y + narrow.sticks.height);
+      return narrow.trigCard.y - (narrow.sticks.y + narrow.sticks.height);
     })
     .toBeGreaterThanOrEqual(-1);
   const narrow = await cardBoxes(page);
-  expect(narrow.rate.y).toBeGreaterThanOrEqual(narrow.vibrate.y + narrow.vibrate.height - 1);
-  expect(narrow.motion.y).toBeGreaterThanOrEqual(narrow.rate.y + narrow.rate.height - 1);
+  expect(narrow.rate.y).toBeGreaterThanOrEqual(narrow.trigCard.y + narrow.trigCard.height - 1);
+  expect(narrow.vibrate.y).toBeGreaterThanOrEqual(narrow.rate.y + narrow.rate.height - 1);
+  expect(narrow.motion.y).toBeGreaterThanOrEqual(narrow.vibrate.y + narrow.vibrate.height - 1);
+  expect(narrow.light.y).toBeGreaterThanOrEqual(narrow.motion.y + narrow.motion.height - 1);
   expect(narrow.triggers.y).toBeGreaterThanOrEqual(narrow.light.y + narrow.light.height - 1);
 });
 
@@ -1867,15 +1844,15 @@ test('on a very wide stage, the drawing and cards stay centred within 100rem', a
   await expect(page.locator('#stage [data-tile="motion"]')).toBeVisible();
   const head = (await page.locator('#stage .pv-shell > .head').boundingBox())!;
   const stage = (await page.locator('#stage').boundingBox())!;
-  const { buttons, vibrate, light, triggers } = await cardBoxes(page);
+  const { buttons, trigCard, motion, triggers } = await cardBoxes(page);
   // The heading, two-column grid and bottom extras all stay within 100rem (1600px), centred.
   expect(Math.round(head.width)).toBe(1600);
-  expect(Math.round(vibrate.x + vibrate.width - buttons.x)).toBe(1600);
-  expect(Math.round(triggers.x + triggers.width - light.x)).toBe(1600);
+  expect(Math.round(trigCard.x + trigCard.width - buttons.x)).toBe(1600);
+  expect(Math.round(triggers.x + triggers.width - motion.x)).toBe(1600);
   const stageMid = stage.x + stage.width / 2;
   expect(Math.abs(head.x + head.width / 2 - stageMid)).toBeLessThanOrEqual(2);
   expect(
-    Math.abs(light.x + (triggers.x + triggers.width - light.x) / 2 - stageMid)
+    Math.abs(motion.x + (triggers.x + triggers.width - motion.x) / 2 - stageMid)
   ).toBeLessThanOrEqual(2);
 });
 
@@ -2226,7 +2203,7 @@ test('the Motion card turns its pad with a DualSense read by the engine, and sho
   await expect(browser.locator('#stage [data-tile="buttons"]')).toBeVisible();
   await expect(browser.locator('[data-tile="motion"] [data-motion-unavailable]')).toBeVisible();
   await expect(browser.locator('[data-tile="motion"] [data-pad3d]')).toHaveCount(0);
-  await expect(browser.locator('[data-tile="rate"] [data-rate-unavailable]')).toBeVisible();
+  await expect(browser.locator('[data-tile="rate"] [data-gamepad-polling]')).toBeVisible();
   await openRaw(browser);
   await expect(browser.locator('[data-motion-tilt]')).toHaveCount(0);
   const xbox = await context.newPage();

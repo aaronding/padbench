@@ -668,6 +668,20 @@ describe('web/models and models.json', () => {
     }
   });
 
+  it("knows Beitong's A1N2 in its XInput mode on Windows, macOS and Linux", () => {
+    const real = new ModelList(written);
+    const xbox360 = { vendor: 0x045e, product: 0x028e };
+    for (const name of [
+      'Controller (BEITONG A1N2 XINPUT GAMEPAD)',
+      'BEITONG A1N2 XINPUT GAMEPAD',
+      'BEITONG BEITONG A1N2 XINPUT GAMEPAD'
+    ]) {
+      const known = real.recognise({ ...xbox360, name });
+      expect(known.model?.id, name).toBe('beitong-a1n2');
+      expect(known.labels, name).toBe('xbox');
+    }
+  });
+
   // The two halves of a PS VR2 Sense pair, as Chrome on Windows lists them. Sony's descriptor, the
   // same for both, declares one input report of six axes and twenty buttons, each half setting
   // only the bits of its own controls, and five of them its touch sensors', which stay numbered;

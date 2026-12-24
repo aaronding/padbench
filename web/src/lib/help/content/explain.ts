@@ -45,6 +45,11 @@ export const EXPLAINED = {
     says: [m.help_explain_triggers],
     more: 'trigger-test#effects'
   },
+  triggerTravel: {
+    question: m.help_explain_trigger_travel_q,
+    says: [m.help_explain_trigger_travel],
+    more: 'triggers'
+  },
   motors: {
     question: m.help_explain_motors_q,
     says: [m.help_explain_motors],

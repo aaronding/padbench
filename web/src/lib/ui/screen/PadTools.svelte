@@ -39,6 +39,8 @@
   import SourceSwitch from './SourceSwitch.svelte';
   import { xboxMotorsShow } from './xbox';
 
+  let { show = 'all' }: { show?: 'all' | 'source' | 'layout' } = $props();
+
   const controllers = getControllers();
   const screen = getScreen();
   const writes = getPadWrites();
@@ -82,21 +84,27 @@
    * as a card on the stage; phones and tablets never show Light or Triggers buttons since no
    * mobile browser supports WebHID. */
   const writing = $derived(screen.sideways && motorPanels && !!drawing && !drawing.info.keyboard);
+  const showSource = $derived(show !== 'layout' && choice);
+  const showLayout = $derived(show !== 'source' && !!drawing && !drawing.drawn.skin);
+  const showWrite = $derived(show === 'all' && writing);
 </script>
 
-{#if chosen && (choice || (drawing && (!drawing.drawn.skin || writing)))}
-  <div class="pad-tools cut">
-    {#if choice}
-      <SourceSwitch info={chosen.info} />
-    {/if}
-    {#if drawing && !drawing.drawn.skin}
+{#if chosen && (showSource || showLayout || showWrite)}
+  <div class="pad-tools cut" class:bare={show !== 'all'}>
+    {#if showLayout && drawing}
       {@const { info, drawn } = drawing}
       <LayoutPicker {info} {drawn} />
     {/if}
-    {#if drawing && !drawing.drawn.skin && writing}
+    {#if showLayout && showSource}
       <span class="divider" aria-hidden="true"></span>
     {/if}
-    {#if writing}
+    {#if showSource}
+      <SourceSwitch info={chosen.info} />
+    {/if}
+    {#if (showSource || showLayout) && showWrite}
+      <span class="divider" aria-hidden="true"></span>
+    {/if}
+    {#if showWrite}
       <button
         type="button"
         class="tool"
@@ -164,14 +172,6 @@
     .pad-tools :global(.source > button:not([aria-pressed='true'])) {
       border-color: transparent;
       background: none;
-    }
-
-    /* The source stands apart from the tools, which act on the pad it reads; and those that read
-       it, Layout and Games, from those that write to it, Vibrate, Light and Triggers, by a line
-       as long and as far from each, the room around the mark of the source's "?" counted in. */
-    .pad-tools :global(.choice) {
-      padding-inline-end: 2px;
-      border-inline-end: 1px solid var(--border-subtle);
     }
 
     .divider {

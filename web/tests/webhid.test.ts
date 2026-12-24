@@ -846,7 +846,8 @@ test('Polling rate and Motion offer Use WebHID on the Gamepad API, and read live
   const buttons = page.locator('[data-tile="buttons"]');
   await expect(buttons).toBeVisible();
   await expect(buttons).not.toContainText('WebHID');
-  await expect(rate.locator('[data-rate-unavailable]')).toBeVisible();
+  await expect(rate.locator('[data-gamepad-polling]')).toBeVisible();
+  await expect(rate.locator('[data-rate-webhid-prompt]')).toContainText('WebHID');
   await expect(motion.locator('[data-motion-unavailable]')).toBeVisible();
   await expect(motion.locator('[data-pad3d]')).toHaveCount(0);
   await expect(page.locator('[data-notice]')).toHaveCount(0);
@@ -859,15 +860,15 @@ test('Polling rate and Motion offer Use WebHID on the Gamepad API, and read live
   await hid.report(DUALSENSE, 1, usbReport());
   await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');
   await expect(rate).toContainText(/Hz/);
-  await expect(rate.locator('[data-rate-unavailable]')).toHaveCount(0);
+  await expect(rate.locator('[data-gamepad-polling]')).toHaveCount(0);
   await expect(motion.locator('[data-pad3d]')).toBeVisible();
   await expect(rate).toHaveClass(/\bfeatured\b/);
   await expect(motion).toHaveClass(/\bfeatured\b/);
   await expect(buttons).not.toHaveClass(/\bfeatured\b/);
 
-  // Back with the Gamepad API they return to unavailable, and WebHID's segment now only switches.
+  // Back with the Gamepad API they return to Gamepad API mode, and WebHID's segment now only switches.
   await source(page, 'Gamepad API').click();
-  await expect(rate.locator('[data-rate-unavailable]')).toBeVisible();
+  await expect(rate.locator('[data-gamepad-polling]')).toBeVisible();
   await expect(motion.locator('[data-motion-unavailable]')).toBeVisible();
   await source(page, 'WebHID').click();
   await expect(source(page, 'WebHID')).toHaveAttribute('aria-pressed', 'true');

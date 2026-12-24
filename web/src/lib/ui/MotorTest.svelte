@@ -439,9 +439,9 @@
       position: relative;
       display: grid;
       align-content: start;
-      gap: 10px;
+      gap: 8px;
       min-inline-size: 0;
-      padding-block: 8px 12px;
+      padding-block: 8px 10px;
       padding-inline: 12px;
       font-size: 12px;
     }
@@ -463,18 +463,27 @@
       color: var(--text-muted);
     }
 
-    /* A slider under its name, its value at its end. */
+    /* A slider inline beside its name, its value at its end; wraps on very narrow sideways phone panels. */
     .field {
       display: grid;
-      grid-template-columns: 1fr auto;
+      grid-template-columns: max-content minmax(0, 1fr) auto;
       align-items: center;
       gap: 2px 8px;
       line-height: 1.25;
     }
 
     .field span {
-      grid-column: 1 / -1;
       color: var(--text-muted);
+    }
+
+    @container (max-width: 15rem) {
+      .field {
+        grid-template-columns: 1fr auto;
+      }
+
+      .field span {
+        grid-column: 1 / -1;
+      }
     }
 
     .field input {
@@ -482,7 +491,7 @@
     }
 
     output {
-      min-inline-size: 5.5em;
+      min-inline-size: 4.2em;
       text-align: end;
     }
 
@@ -496,8 +505,8 @@
     .motor {
       display: grid;
       justify-items: center;
-      gap: 6px;
-      padding: 8px 6px;
+      gap: 5px;
+      padding: 6px;
       border: 1px solid var(--border-subtle);
       background: var(--surface-raised);
       transition:
@@ -525,8 +534,8 @@
     }
 
     .dial {
-      inline-size: 58px;
-      block-size: 58px;
+      inline-size: 52px;
+      block-size: 52px;
       overflow: visible;
     }
 

@@ -274,61 +274,55 @@
 {#if given && pageView}
   {#if parts}
     {@const cardSource = info.source === 'webhid' ? 'webhid' : 'gamepad'}
+    {@const rateSource =
+      info.source === 'webhid' || info.capabilities.reportRate !== 'none' ? 'webhid' : 'gamepad'}
     {@const motorPanel = panels.find((p) => p.key === 'motors')}
     {@const lightPanel = panels.find((p) => p.key === 'light')}
     {@const triggerPanel = panels.find((p) => p.key === 'triggers')}
     {@const extraPanels = [lightPanel, triggerPanel].filter((p): p is PanelCard => p !== undefined)}
-    {@const hasTopLeft = hasSticks || opposite}
-    {@const hasTopRow = hasTopLeft || motorPanel !== undefined}
-    {@const hasBottomRow = rated || moved}
-    {@const singleTop = hasTopLeft !== (motorPanel !== undefined)}
-    {@const quad = hasTopLeft && motorPanel !== undefined && rated && moved}
-    <div class="pv-buttons" data-card-source={cardSource}>
-      <parts.ButtonsCard
-        {controller}
-        labels={drawn.labels}
-        name={nameOf(controller, controllers)}
-      />
-    </div>
-    {#if hasTopRow || hasBottomRow}
-      <div
-        class="pv-diag"
-        class:quad
-        class:single-top={singleTop}
-        class:single-row={!(hasTopRow && hasBottomRow)}
-      >
+    {@const extraCount = (moved ? 1 : 0) + extraPanels.length}
+    <!-- Locked 2×2 right-hand diagnostic grid: Sticks/SOCD/Directions, Triggers, Polling rate, Vibrate/Games -->
+    <div class="pv-diag quad">
+      <div class="pv-cell pv-top-left" data-card-source={cardSource}>
         {#if hasSticks}
-          <div class="pv-cell pv-top-left" data-card-source={cardSource}>
-            <parts.SticksCard {controller} stacked />
-          </div>
+          <parts.SticksCard {controller} stacked />
         {:else if opposite}
-          <div class="pv-cell pv-top-left" data-card-source={cardSource}>
-            <parts.SocdCard {controller} />
-          </div>
+          <parts.SocdCard {controller} />
+        {:else}
+          <parts.DirectionsCard {controller} />
         {/if}
-        {#if motorPanel}
-          <div
-            class="pv-cell pv-top-right"
-            data-panel="motors"
-            data-card-source={motorPanel.source}
-          >
-            {@render motorPanel.card()}
-          </div>
-        {/if}
-        {#if rated}
-          <div class="pv-cell pv-rate" class:span-full={!moved} data-card-source="webhid">
-            <parts.RateCard {controller} />
-          </div>
-        {/if}
+      </div>
+
+      <div class="pv-cell pv-top-right" data-card-source={cardSource}>
+        <parts.TriggersCard {controller} />
+      </div>
+
+      <div class="pv-cell pv-rate" data-card-source={rateSource}>
+        <parts.RateCard {controller} />
+      </div>
+
+      {#if motorPanel}
+        <div
+          class="pv-cell pv-bottom-right"
+          data-panel="motors"
+          data-card-source={motorPanel.source}
+        >
+          {@render motorPanel.card()}
+        </div>
+      {:else}
+        <div class="pv-cell pv-bottom-right" data-card-source={cardSource}>
+          <parts.GamesCard {controller} />
+        </div>
+      {/if}
+    </div>
+
+    {#if extraCount > 0}
+      <div class="pv-extras" class:pair={extraCount === 2} class:triple={extraCount === 3}>
         {#if moved}
-          <div class="pv-cell pv-motion" class:span-full={!rated} data-card-source="webhid">
+          <div class="pv-cell pv-motion" data-card-source="webhid">
             <parts.MotionCard {controller} labels={drawn.labels} />
           </div>
         {/if}
-      </div>
-    {/if}
-    {#if extraPanels.length > 0}
-      <div class="pv-extras" class:pair={extraPanels.length === 2}>
         {#each extraPanels as panel (panel.key)}
           <div class="pv-cell" data-panel={panel.key} data-card-source={panel.source}>
             {@render panel.card()}
@@ -932,63 +926,19 @@
       min-block-size: 0;
     }
 
-    /* Website page view areas (direct grid children of .pv-shell via display: contents). */
-    .pv-buttons {
-      grid-area: buttons;
-      display: grid;
-      min-inline-size: 0;
-      align-self: stretch;
-    }
-
-    /* Keep standard pads' buttons (17–19 controls) on a single row whenever width allows,
-       stretching tiles evenly across the card while wrapping cleanly on narrow screens or pads
-       with extra controls. */
-    .pv-buttons :global(.buttons-card .tiles) {
-      grid-template-columns: repeat(auto-fill, minmax(2.25rem, 1fr));
-      gap: 3px;
-    }
-
-    .pv-buttons :global(.buttons-card .tiles:has(> :nth-child(10))) {
-      grid-template-columns: repeat(auto-fit, minmax(1.6875rem, 1fr));
-    }
-
-    .pv-buttons :global(.buttons-card .tile) {
-      block-size: 2.125rem;
-      font-size: 11.5px;
-    }
-
-    .pv-buttons :global(.buttons-card .tile svg) {
-      inline-size: 14px;
-      block-size: 14px;
-    }
-
-    .pv-buttons :global(.buttons-card .tile .pull) {
-      font-size: 8.5px;
-    }
-
+    /* Website page view areas (direct grid children of .pv-shell via display: contents).
+       Row 1 (Sticks | Triggers) and Row 2 (Polling rate | Vibrate) keep stable row track floors
+       so toggling Gamepad API ↔ WebHID (or revealing DualSense's Bluetooth/USB frequency note)
+       never shifts card heights or resizes the controller stage beside them. */
     .pv-diag {
       --circle: 5.5rem;
       grid-area: diag;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-auto-rows: minmax(0, auto);
+      grid-template-rows: minmax(14.25rem, auto) minmax(15.25rem, 1fr);
       gap: 12px;
       align-items: stretch;
       min-inline-size: 0;
-    }
-
-    .pv-diag.quad {
-      grid-auto-rows: 1fr;
-    }
-
-    .pv-diag.single-row {
-      align-content: start;
-    }
-
-    .pv-diag.single-top > .pv-top-left,
-    .pv-diag.single-top > .pv-top-right,
-    .pv-diag > .span-full {
-      grid-column: 1 / -1;
     }
 
     .pv-extras {
@@ -1004,47 +954,100 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .pv-extras.triple {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
     .pv-cell {
       display: grid;
       min-inline-size: 0;
       align-self: stretch;
     }
 
-    .pv-buttons > :global(*),
     .pv-cell > :global(*) {
       inline-size: 100%;
       block-size: 100%;
     }
 
-    /* Per-card source cue: clean card surface everywhere to avoid white-in-tinted box clutter;
-       Gamepad API uses neutral border + accent notch, WebHID uses violet border + notch + title. */
-    :is(.pv-buttons, .pv-cell)[data-card-source='gamepad'] :global(.cut) {
+    /* Per-card source cue: single colored top-start corner edge on workbench cards (neutral border
+       + teal single edge for Gamepad API, violet border + violet single edge + violet title for
+       WebHID), while the main controller card on the left carries the double-edge hero mark. */
+    .pv-cell[data-card-source='gamepad'] :global(.cut) {
+      --notch-extra: 0.75px;
       --cut-fill: var(--surface);
       --cut-line: var(--border-subtle);
       --cut-notch: var(--accent);
     }
 
-    :is(.pv-buttons, .pv-cell)[data-card-source='webhid'] :global(.cut) {
+    .pv-cell[data-card-source='webhid'] :global(.cut) {
+      --notch-extra: 0.75px;
       --cut-fill: var(--surface);
       --cut-line: var(--extra-line);
       --cut-notch: var(--extra);
     }
 
-    :is(.pv-buttons, .pv-cell)[data-card-source='webhid'] :global(.cut > .head h3) {
+    .pv-cell[data-card-source='webhid'] :global(.cut > .head h3) {
       color: var(--extra-text);
     }
 
-    @container stage (max-width: 37.99rem) {
-      .pv-diag,
-      .pv-diag.quad {
+    @container stage (min-width: 60rem) and (max-width: 67.99rem) {
+      .pv-diag {
+        --circle: 4.85rem;
+      }
+    }
+
+    /* Medium width (42rem–59.99rem stage): promote the 4 diagnostic cells into .pv-shell's 12-col
+       bento so Sticks + Triggers stack beside the controller card and Polling rate + Vibrate pair
+       below it without remounting any card. */
+    @container stage (min-width: 42rem) and (max-width: 59.99rem) {
+      .pv-diag {
+        --circle: 5.25rem;
+        display: contents;
+      }
+
+      .pv-top-left {
+        grid-area: tr1;
+      }
+
+      .pv-top-right {
+        grid-area: tr2;
+      }
+
+      .pv-rate {
+        grid-area: br1;
+      }
+
+      .pv-bottom-right {
+        grid-area: br2;
+      }
+    }
+
+    @container stage (max-width: 63.99rem) {
+      .pv-extras.triple {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .pv-extras.triple > :global([data-panel='triggers']) {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @container stage (max-width: 34.99rem) {
+      .pv-diag {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
         grid-auto-rows: auto;
       }
     }
 
     @container stage (max-width: 43.99rem) {
-      .pv-extras.pair {
+      .pv-extras.pair,
+      .pv-extras.triple {
         grid-template-columns: minmax(0, 1fr);
+      }
+
+      .pv-extras.triple > :global([data-panel='triggers']) {
+        grid-column: auto;
       }
     }
   }
