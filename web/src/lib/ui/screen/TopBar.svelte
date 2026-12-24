@@ -268,10 +268,16 @@
       padding-inline: var(--gutter);
     }
 
-    /* Aligned with the 84rem website page column across disconnected and connected states. */
+    /* Aligned with the 84rem website page column across disconnected, connected, and docked-Raw
+       states: stays viewport-centered on ultrawide monitors where Raw fits in the right margin,
+       and shifts inline-start in lockstep with Stage, HomeContent and WebFooter once Raw intrudes. */
     :global(:root:not([data-app]):not([data-phone])) .top:not(.focus) .bar-inner {
-      max-inline-size: 84rem;
-      margin-inline: auto;
+      max-inline-size: min(84rem, calc(100% - var(--panel-live, 0px)));
+      margin-inline-start: max(
+        0px,
+        min(calc((100% - 84rem) / 2), calc(100% - var(--panel-live, 0px) - 84rem))
+      );
+      margin-inline-end: auto;
       padding-inline: 20px;
     }
 
@@ -512,6 +518,34 @@
 
       .get-app .short {
         display: inline;
+      }
+    }
+
+    @media (max-width: 67.99em) {
+      :global(:root:not([data-app]):not([data-phone]) .screen:not(.panel-closed):not(.locked))
+        .tool-links {
+        display: none;
+      }
+
+      :global(:root:not([data-app]):not([data-phone]) .screen:not(.panel-closed):not(.locked))
+        .mobile-switcher {
+        display: flex;
+      }
+    }
+
+    @media (max-width: 59.99em) {
+      :global(:root:not([data-app]):not([data-phone]) .screen:not(.panel-closed):not(.locked))
+        .top
+        :global(.add.labelled) {
+        inline-size: 32px;
+        padding-inline: 0;
+        justify-content: center;
+      }
+
+      :global(:root:not([data-app]):not([data-phone]) .screen:not(.panel-closed):not(.locked))
+        .top
+        :global(.add.labelled span) {
+        display: none;
       }
     }
 

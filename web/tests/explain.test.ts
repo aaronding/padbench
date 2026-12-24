@@ -336,9 +336,10 @@ test('a source\'s "?" says what its values say: through the browser\'s Gamepad A
   );
   await page.keyboard.press('Escape');
 
-  // The Polling rate card says it is not measurable here, and its "?" explains why.
+  // The Polling rate card shows browser-capped Gamepad API sampling + WebHID prompt, and its "?"
+  // explains why the controller's true report rate is not counted here.
   const rate = page.locator('#stage [data-tile="rate"]');
-  await expect(rate.locator('[data-rate-unavailable]')).toContainText('Not measurable here');
+  await expect(rate.locator('[data-gamepad-polling]')).toContainText('Browser cap');
   await explain(rate, HELP.help_explain_rate_q).click();
   shown = explanation(page, HELP.help_explain_rate_q);
   await expect(shown).toHaveAccessibleDescription(

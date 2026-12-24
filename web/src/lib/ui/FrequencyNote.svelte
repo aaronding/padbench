@@ -72,8 +72,9 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px 10px;
-      font-size: 12px;
+      gap: 4px 8px;
+      font-size: 11px;
+      line-height: 1.3;
       color: var(--text-muted);
     }
 
@@ -83,9 +84,9 @@
     }
 
     button {
-      min-block-size: 28px;
-      padding-inline: 10px;
-      font-size: 12px;
+      min-block-size: 24px;
+      padding-inline: 8px;
+      font-size: 11px;
     }
   }
 </style>

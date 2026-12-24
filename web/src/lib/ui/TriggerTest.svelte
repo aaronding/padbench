@@ -142,6 +142,14 @@
 
   /** What the pad did not take. */
   const failed = $derived(writes.failedOn(info.id, 'triggers') ? m.effect_failed() : '');
+  const hasActiveEffect = $derived(
+    effectOf('left').kind !== 'off' || effectOf('right').kind !== 'off'
+  );
+
+  function resetEffects(): void {
+    writes.setSame(info.id, false);
+    writes.putBackTriggers(info.id);
+  }
 
   // Closed, or another pad chosen, which closes it for this one: its triggers go back to off.
   onDestroy(() => writes.putBackTriggers(device));
@@ -223,6 +231,11 @@
   <div class="head">
     <h3 id="{id}-title">{m.toolbar_triggers()}</h3>
     <Explain explanation={EXPLAINED.triggers} />
+    {#if support !== 'none' && hasActiveEffect}
+      <button type="button" class="link reset" onclick={resetEffects}>
+        {m.sticks_reset()}
+      </button>
+    {/if}
   </div>
   {#if support === 'none'}
     <PanelSource sets="triggers" {info} />
@@ -274,6 +287,29 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-muted);
+    }
+
+    .reset {
+      margin-inline-start: auto;
+    }
+
+    .link {
+      --cut-control: 0px;
+      min-block-size: 24px;
+      padding-block: 0;
+      padding-inline: 4px;
+      border: 0;
+      background: none;
+      color: var(--extra-text);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .link:hover {
+      background: none;
+      text-decoration-thickness: 2px;
     }
 
     /* One part over the other, a line between them; side by side where the card is wide, L2 on

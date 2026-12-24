@@ -550,7 +550,7 @@ test('the keyboard stands beside a pad, a tab each, and is chosen as it comes an
   // comes.
   const area = await keyboardOn(page, true);
   const tabs = page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
-  await expect(tabs).toHaveText(['1 Sony', '2 Keyboard', '']);
+  await expect(tabs).toHaveText(['1 DualSense', '2 Keyboard', '']);
   await expect(tabs.nth(1)).toHaveAttribute('aria-pressed', 'true');
 
   // While the keyboard is in use, the pad's input does not take the screen from it.

@@ -26,20 +26,30 @@
   import type { Controller } from '$lib/input/controllers.svelte';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { getEngine } from '$lib/input/engine';
+  import { getGamepad } from '$lib/input/gamepad';
+  import { GamepadClock } from '$lib/input/gamepad-clock';
   import { getWebHid } from '$lib/input/webhid';
   import { EXPLAINED, rateExplained } from '$lib/help/explain';
-  import type { IntervalSummary } from '$lib/model/intervals';
+  import { ReportIntervals, type IntervalSummary } from '$lib/model/intervals';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, localizeHref } from '$lib/paraglide/runtime';
+  import { openDialog } from './dialogs/dialogs';
   import Explain from './Explain.svelte';
   import Icon from './Icon.svelte';
-  import { chooseWebHid, webHidOffered } from './pad-source';
+  import {
+    chooseWebHid,
+    hasWebHid,
+    onPhoneOrTablet,
+    sourceChoice,
+    webHidOffered
+  } from './pad-source';
   import { getScreen } from './screen/screen-state.svelte';
 
   let { controller }: { controller: Controller } = $props();
 
   const controllers = getControllers();
   const engine = getEngine();
+  const gamepad = getGamepad();
   const screen = getScreen();
   const webhid = getWebHid();
   const id = $props.id();
@@ -90,7 +100,21 @@
   const tallest = $derived(spread ? Math.max(1, ...spread.bins) : 1);
 
   const kind = $derived(controller.info.capabilities.reportRate);
-  const offered = $derived(kind === 'none' && webHidOffered(controller.info, controllers, screen));
+  const isGamepadLive = $derived(
+    kind === 'none' &&
+      controller.info.source === 'gamepad' &&
+      controller.info.recording === undefined &&
+      !controller.info.keyboard
+  );
+  const mobile = $derived(screen.phone || onPhoneOrTablet());
+  const offered = $derived(
+    kind === 'none' &&
+      !mobile &&
+      controllers.sources.webhid === 'live' &&
+      (webHidOffered(controller.info, controllers, screen) ||
+        sourceChoice(controller.info, controllers))
+  );
+  const offerWhereDialog = $derived(isGamepadLive && !mobile && !offered && !hasWebHid());
   const rate = $derived(controller.rate);
   /** Whether every report's time is known, so the intervals between them are: not while an engine
    * pad's stream is thinned, before the engine answers the card or once the Raw tab's box thins
@@ -98,6 +122,143 @@
   const timed = $derived(
     (kind === 'reports' || kind === 'capped') && controller.info.stream !== 'thinned'
   );
+
+  // On-demand browser-sampled polling measurement for Gamepad API readings: sleeps on low-cost
+  // requestAnimationFrame while the pad is idle and bursts via MessageChannel for 1.2s whenever a
+  // timestamp advances or an axis moves, catching ~4 ms (~250 Hz) browser polls with near-zero
+  // idle CPU usage.
+  let apiHz = $state<number | undefined>();
+  let apiHighest = $state(0);
+  let apiFrozen = $state(false);
+  let apiSpread: IntervalSummary | undefined = $state.raw();
+
+  $effect(() => {
+    const dev = controller;
+    if (!isGamepadLive) {
+      apiHz = undefined;
+      apiHighest = 0;
+      apiFrozen = false;
+      apiSpread = undefined;
+      return;
+    }
+
+    const clock = new GamepadClock();
+    const intervals = new ReportIntervals();
+    const stamps: number[] = [];
+    const channel = new MessageChannel();
+    let stopped = false;
+    let bursting = false;
+    let burstUntil = 0;
+    let rafId = 0;
+    let lastRawStamp: number | null = null;
+    let prevAxes: number[] | null = null;
+    let frozenFrames = 0;
+
+    apiHz = undefined;
+    apiHighest = 0;
+    apiFrozen = false;
+    apiSpread = undefined;
+
+    const flushTimer = setInterval(() => {
+      const nowMs = performance.now();
+      while (stamps.length > 0 && nowMs - stamps[0] > 750) stamps.shift();
+      if (stamps.length >= 8) {
+        const spanSec = (stamps[stamps.length - 1] - stamps[0]) / 1000;
+        if (spanSec >= 0.15) {
+          const measured = Math.round((stamps.length - 1) / spanSec);
+          if (measured > 0 && measured <= 1000) {
+            apiHz = measured;
+            if (measured > apiHighest) apiHighest = measured;
+          }
+        }
+      } else {
+        apiHz = undefined;
+      }
+      apiSpread = intervals.summary();
+    }, 300);
+
+    const sample = (): boolean => {
+      const idx = gamepad.indexOf(dev.info.id);
+      const gp = idx !== undefined ? navigator.getGamepads?.()[idx] : null;
+      if (!gp) return false;
+      const nowMs = performance.now();
+      if (gp.timestamp !== lastRawStamp) {
+        const hadPrev = lastRawStamp !== null;
+        lastRawStamp = gp.timestamp;
+        frozenFrames = 0;
+        if (apiFrozen) apiFrozen = false;
+        const us = clock.at(gp.timestamp, nowMs);
+        if (hadPrev) {
+          intervals.add(us);
+          stamps.push(us / 1000);
+          while (stamps.length > 260) stamps.shift();
+        }
+        prevAxes = Array.from(gp.axes.slice(0, 4));
+        return hadPrev;
+      }
+      if (prevAxes) {
+        for (let i = 0; i < Math.min(4, gp.axes.length); i++) {
+          if (Math.abs((gp.axes[i] ?? 0) - (prevAxes[i] ?? 0)) > 0.015) {
+            frozenFrames++;
+            if (frozenFrames >= 30 && apiHz === undefined) apiFrozen = true;
+            prevAxes = Array.from(gp.axes.slice(0, 4));
+            return true;
+          }
+        }
+      }
+      prevAxes = Array.from(gp.axes.slice(0, 4));
+      return false;
+    };
+
+    const startIdleRaf = () => {
+      if (stopped || bursting) return;
+      const onFrame = () => {
+        if (stopped || bursting) return;
+        if (!document.hidden && sample()) {
+          bursting = true;
+          burstUntil = performance.now() + 1200;
+          channel.port2.postMessage(null);
+          return;
+        }
+        rafId = requestAnimationFrame(onFrame);
+      };
+      rafId = requestAnimationFrame(onFrame);
+    };
+
+    channel.port1.onmessage = () => {
+      if (stopped || !bursting) return;
+      if (document.hidden) {
+        bursting = false;
+        intervals.break();
+        startIdleRaf();
+        return;
+      }
+      const nowMs = performance.now();
+      if (sample()) burstUntil = nowMs + 1200;
+      if (nowMs < burstUntil) {
+        channel.port2.postMessage(null);
+      } else {
+        bursting = false;
+        intervals.break();
+        startIdleRaf();
+      }
+    };
+
+    startIdleRaf();
+
+    return () => {
+      stopped = true;
+      bursting = false;
+      cancelAnimationFrame(rafId);
+      clearInterval(flushTimer);
+      channel.port1.onmessage = null;
+      channel.port1.close();
+      channel.port2.close();
+    };
+  });
+
+  const apiTallest = $derived(apiSpread ? Math.max(1, ...apiSpread.bins) : 1);
+  const IDLE_BARS = [16, 24, 38, 70, 96, 58, 30, 18, 13] as const;
 </script>
 
 <section class="rate-card cut featured" aria-labelledby="{id}-title" data-tile="rate">
@@ -112,21 +273,104 @@
   </div>
   <div class="body">
     {#if kind === 'none'}
-      <div class="unavailable" data-rate-unavailable>
-        <div class="line">
-          <span class="big">—</span>
-          <span class="aside">{m.device_rate_none()}</span>
+      {#if isGamepadLive}
+        <div class="api-rate" data-gamepad-polling>
+          <div class="line">
+            {#if apiHz !== undefined}
+              <span class="big num" data-gamepad-rate>
+                {apiHz >= 235
+                  ? `≥ ${m.tile_rate_hz({ hz: whole.format(apiHz) })}`
+                  : m.tile_rate_hz({ hz: whole.format(apiHz) })}
+              </span>
+              <span class="aside num">
+                {m.tile_rate_highest({
+                  hz: whole.format(Math.max(apiHighest, apiHz))
+                })}
+              </span>
+              <span class="aside counted">{m.polling_ui_move_sticks()}</span>
+            {:else}
+              <span class="big cursor-prompt" aria-hidden="true">_</span>
+              {#if apiHighest > 0}
+                <span class="aside num">
+                  {m.tile_rate_highest({ hz: whole.format(apiHighest) })}
+                </span>
+              {/if}
+              <span class="counted">
+                {#if apiFrozen}
+                  <span class="aside">{m.rate_api_frozen_note()}</span>
+                {:else}
+                  <span class="roll-prompt">{m.rate_api_idle()}</span>
+                {/if}
+              </span>
+            {/if}
+          </div>
+
+          <figure class="histogram api-hist" aria-hidden="true">
+            {#if apiSpread && apiSpread.count > 0}
+              <svg viewBox="0 0 {apiSpread.bins.length} 32" preserveAspectRatio="none">
+                {#each apiSpread.bins as count, i (i)}
+                  {#if count > 0}
+                    <rect
+                      x={i + 0.1}
+                      y={32 - Math.max(1, (count / apiTallest) * 32)}
+                      width="0.8"
+                      height={Math.max(1, (count / apiTallest) * 32)}
+                    />
+                  {/if}
+                {/each}
+              </svg>
+            {:else}
+              <div class="idle-bars">
+                {#each IDLE_BARS as h, idx (idx)}
+                  <span style:block-size="{h}%" class:peak={h > 65}></span>
+                {/each}
+              </div>
+            {/if}
+          </figure>
+
+          <div class="webhid-nudge" data-rate-webhid-prompt>
+            {#if !apiFrozen}
+              <p class="note">{m.rate_api_capped_note()}</p>
+            {/if}
+            {#if offered}
+              <button
+                type="button"
+                class="use-webhid"
+                onclick={() => chooseWebHid({ webhid, screen, controllers }, controller.info)}
+              >
+                <Icon name="hid" />
+                <span>{m.rate_encourage_webhid()}</span>
+              </button>
+            {:else if offerWhereDialog}
+              <button
+                type="button"
+                class="use-webhid"
+                aria-haspopup="dialog"
+                onclick={() => openDialog('webhid')}
+              >
+                <Icon name="hid" />
+                <span>{m.rate_where_webhid()}</span>
+              </button>
+            {/if}
+          </div>
         </div>
-        {#if offered}
-          <button
-            type="button"
-            class="use-webhid"
-            onclick={() => chooseWebHid({ webhid, screen, controllers }, controller.info)}
-          >
-            {m.tile_use_webhid()}
-          </button>
-        {/if}
-      </div>
+      {:else}
+        <div class="unavailable" data-rate-unavailable>
+          <div class="line">
+            <span class="big">—</span>
+            <span class="aside">{m.device_rate_none()}</span>
+          </div>
+          {#if offered}
+            <button
+              type="button"
+              class="use-webhid"
+              onclick={() => chooseWebHid({ webhid, screen, controllers }, controller.info)}
+            >
+              {m.tile_use_webhid()}
+            </button>
+          {/if}
+        </div>
+      {/if}
     {:else}
       <div class="now">
         <div class="reading">
@@ -227,27 +471,104 @@
       --cut-notch: var(--accent);
       position: relative;
       display: grid;
-      align-content: start;
+      grid-template-rows: auto 1fr;
       gap: 6px;
       min-inline-size: 0;
       padding-block: 8px 10px;
       padding-inline: 12px;
     }
 
+    .unavailable,
+    .api-rate {
+      display: grid;
+      gap: 8px;
+      min-inline-size: 0;
+    }
+
     .unavailable {
+      justify-items: start;
+    }
+
+    .cursor-prompt {
+      font-family: var(--font-mono);
+      font-weight: 800;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .cursor-prompt {
+        animation: cursor-blink 1s step-end infinite;
+      }
+    }
+
+    @keyframes cursor-blink {
+      50% {
+        opacity: 0;
+      }
+    }
+
+    .roll-prompt {
+      display: inline-block;
+      padding-block: 1px;
+      padding-inline: 7px;
+      border-inline-start: 2px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .api-hist svg {
+      block-size: 32px;
+    }
+
+    .idle-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      block-size: 32px;
+      border-block-end: 1px dashed var(--border);
+      direction: ltr;
+    }
+
+    .idle-bars span {
+      flex: 1;
+      border: 1px dashed var(--border);
+      border-block-end: 0;
+      background: color-mix(in oklab, var(--accent-soft) 45%, transparent);
+    }
+
+    .idle-bars span.peak {
+      border-color: color-mix(in oklab, var(--accent) 65%, var(--border));
+      background: var(--accent-soft);
+    }
+
+    .webhid-nudge {
       display: grid;
       justify-items: start;
-      gap: 8px;
+      gap: 6px;
+      padding-block-start: 6px;
+      border-block-start: 1px solid var(--border-faint);
     }
 
     .use-webhid {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       min-block-size: 30px;
       padding-inline: 10px;
       border-color: var(--extra-line);
       background: var(--extra-soft);
       color: var(--extra-text);
-      font-size: 12.5px;
-      font-weight: 600;
+      font-size: 12px;
+      font-weight: 650;
+      text-align: start;
+    }
+
+    .use-webhid :global(.icon) {
+      flex: none;
+      inline-size: 13px;
+      block-size: 13px;
     }
 
     .use-webhid:hover {
@@ -326,6 +647,7 @@
        wide enough. */
     .body {
       display: grid;
+      align-self: center;
       gap: 8px 20px;
       min-inline-size: 0;
     }

@@ -61,16 +61,17 @@
   import type { TriggerId } from '$lib/model/triggers';
   import { m } from '$lib/paraglide/messages.js';
   import { CONTROLLERS_HEADING } from '../headings';
-  import { nameOf } from '../names';
+  import Icon from '../Icon.svelte';
+  import { nameOf, tabNames } from '../names';
   import { stageMeters } from '../stage-meters';
   import { isPad, marginOf, viewBoxOf } from '../pad/layouts';
-  import Pad from '../pad/Pad.svelte';
   import PadFrame from '../pad/PadFrame.svelte';
-  import { PADS } from '../pad/pads';
+  import XboxSeriesPreview from '../pad/XboxSeriesPreview.svelte';
   import { DRAWINGS } from '../pad/skins';
   import { getPadWrites, type Side } from '../pad-writes.svelte';
   import { onPhoneOrTablet } from '../pad-source';
   import Cards, { type PanelCard } from './Cards.svelte';
+  import ControllerTabs from './ControllerTabs.svelte';
   import Notices from './Notices.svelte';
   import Landing from './Landing.svelte';
   import { nintendoStage } from './nintendo';
@@ -81,7 +82,7 @@
   import { xboxMotorsShow, xboxStage } from './xbox';
   import { laterParts, loadLater } from '../later.svelte';
 
-  let app = $state(false);
+  let app = $state(inApp());
   onMount(() => {
     app = inApp();
   });
@@ -121,6 +122,10 @@
   /** Outside phones, use the unified scrollable card layout across the website, Focus mode, and
    * the desktop app so every feature card stays directly visible. */
   const pageView = $derived(!screen.phone);
+  /** Whether the website's persistent H1 banner and standalone full-width .sub-bar govern the
+   * connected workbench (normal website / view, outside Focus mode, desktop app, and phones). */
+  const webBench = $derived(pageView && !app && !screen.focusMode);
+  const multiTabs = $derived(devices.length > 1 || controllers.details);
   /** Whether the page runs on a phone or tablet, where no browser has WebHID, so unavailable
    * WebHID-only cards stay hidden instead of showing dead "Not measurable here" placeholders. */
   const mobile = $derived(screen.phone || onPhoneOrTablet());
@@ -302,7 +307,7 @@
 
   /** The empty pad's width over its height. */
   const GHOST_ASPECT = (() => {
-    const [, , w, h] = viewBoxOf('pad');
+    const [, , w, h] = viewBoxOf('pad', 'xbox-series');
     return w / h;
   })();
 
@@ -365,6 +370,7 @@
   class:all={screen.all}
   class:placed={parts !== undefined && chosen !== undefined && !screen.all}
   class:page-view={pageView}
+  class:web-bench={webBench && padShown && parts !== undefined}
   class:landing
   class:sideways
   id="stage"
@@ -373,6 +379,65 @@
 >
   <!-- Takes focus from script only, when the control a keyboard user was on goes away. -->
   <h2 id={CONTROLLERS_HEADING} class="visually-hidden" tabindex="-1">{m.controllers_heading()}</h2>
+
+  {#if webBench && padShown && parts}
+    <div class="wb-banner">
+      <h1 class="page-h1">{m.site_home_h1()}</h1>
+      <span class="platforms">{m.site_home_platforms()}</span>
+    </div>
+    <div class="sub-bar">
+      <div class="sub-left">
+        {#if multiTabs}
+          <ControllerTabs />
+        {:else if chosen}
+          {@const singleTab = tabNames(controllers.namedBy(chosen), screen.recognise(chosen.info))}
+          <div class="single-tab" title={nameOf(chosen, controllers)}>
+            <span class="single-place" aria-hidden="true">1</span>
+            <span class="single-name">{singleTab.short}</span>
+            {#if chosen.info.source === 'webhid'}
+              <span class="single-mark" aria-hidden="true"><Icon name="hid" /></span>
+            {/if}
+            {#if chosen.info.recording !== undefined}
+              <span class="single-mark" aria-hidden="true"><Icon name="recording" /></span>
+            {/if}
+            <span
+              class="single-lamp"
+              class:on={chosen.pressed.some(Boolean) || chosen.triggers.some(Boolean)}
+              aria-hidden="true"
+            ></span>
+          </div>
+        {/if}
+      </div>
+      <div class="sub-right">
+        {#if !screen.all && chosen}
+          <parts.PadTools show="source" />
+        {/if}
+        {#if screen.detailed && !screen.all}
+          <button
+            type="button"
+            class="wb-raw"
+            aria-expanded={screen.panelShown}
+            aria-controls="details"
+            onclick={() => screen.showPanel(!screen.panelShown)}
+          >
+            <Icon name="debug" />
+            <span>{m.tab_raw()}</span>
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="icon-button wb-btn"
+          aria-pressed={screen.focusMode}
+          aria-label={m.focus_enter()}
+          title={m.focus_enter()}
+          data-focus-toggle
+          onclick={() => screen.setFocusMode(true)}
+        >
+          <Icon name="fullscreen" />
+        </button>
+      </div>
+    </div>
+  {/if}
 
   {#if parts && screen.all && devices.length > 0}
     <div class="everyone" style:--columns={columns}>
@@ -401,56 +466,81 @@
   {:else if parts && chosen}
     {@const drawn = screen.drawn(chosen.info)}
     <div class="pv-shell">
-      <!-- The pad's name, with its tools at the heading's end. -->
-      <div class="head">
-        <parts.PadName controller={chosen} />
-        <parts.PadTools />
-      </div>
-      <div class="drawing">
-        {#if decoded(chosen)}
-          <div
-            class="frame"
-            class:metered={metered(chosen)}
-            style:--aspect={aspect(chosen)}
-            style:--inset={marginOf(drawn.layout, drawn.skin)}
-          >
-            <parts.LivePad
-              controller={chosen}
-              layout={drawn.layout}
-              labels={drawn.labels}
-              printed={drawn.printed}
-              skin={drawn.skin}
-              lights={lightsOf(chosen)}
-              lens={writes.counting === chosen.info.id}
-              motors={motorsOf(chosen)}
-              asked={screen.located?.id === chosen.info.id ? screen.located.control : undefined}
-            />
-            <parts.PressTimes controller={chosen} />
-            <!-- On Nintendo's stage its triggers only click, and have none. -->
-            {#if metered(chosen)}
-              <parts.TriggerMeters
-                controller={chosen}
-                effects={playstation ? writes.of(chosen.info.id) : {}}
-              />
-            {/if}
-            <parts.PadStatus
-              controller={chosen}
-              board={!isPad(drawn.layout)}
-              at={drawn.skin && DRAWINGS[drawn.skin].status}
-            />
-            <!-- On a leverless board, whether its directions are round buttons or keys. -->
-            <parts.LeverlessDirections info={chosen.info} layout={drawn.layout} />
+      {#if !webBench}
+        <!-- Focus mode, desktop app, and phones: pad name + pad tools head the stage directly. -->
+        <div class="head">
+          <parts.PadName controller={chosen} />
+          <parts.PadTools />
+        </div>
+      {/if}
+      <div class="pv-left-card" class:cut={pageView} class:cut-double={pageView}>
+        {#if webBench}
+          <!-- Pad drawing card title bar: always heads the left card on the website workbench
+               (1 pad or 2+ pads), with Layout aligned at its right end for pads without a fixed
+               photo skin so .sub-bar never shifts. -->
+          <div class="pad-card-head">
+            <parts.PadName controller={chosen} />
+            <parts.PadTools show="layout" />
           </div>
-        {:else}
-          <!-- A pad that sends nothing until it is set up says so while it waits; once it reports,
-               what it reports declares its controls, or where padbench decodes none of it, it says
-               what any pad padbench cannot decode says. -->
-          {@const setup = writes.setup(chosen.info.id)}
-          {#if setup && awaitsReports(setup)}
-            <parts.PadSetup device={chosen.info.id} {setup} />
+        {/if}
+        <div class="drawing">
+          {#if decoded(chosen)}
+            <div
+              class="frame"
+              class:metered={metered(chosen)}
+              style:--aspect={aspect(chosen)}
+              style:--inset={marginOf(drawn.layout, drawn.skin)}
+            >
+              <parts.LivePad
+                controller={chosen}
+                layout={drawn.layout}
+                labels={drawn.labels}
+                printed={drawn.printed}
+                skin={drawn.skin}
+                lights={lightsOf(chosen)}
+                lens={writes.counting === chosen.info.id}
+                motors={motorsOf(chosen)}
+                asked={screen.located?.id === chosen.info.id ? screen.located.control : undefined}
+              />
+              <parts.PressTimes controller={chosen} />
+              <!-- On Nintendo's stage its triggers only click, and have none. -->
+              {#if metered(chosen)}
+                <parts.TriggerMeters
+                  controller={chosen}
+                  effects={playstation ? writes.of(chosen.info.id) : {}}
+                />
+              {/if}
+              <parts.PadStatus
+                controller={chosen}
+                board={!isPad(drawn.layout)}
+                at={drawn.skin && DRAWINGS[drawn.skin].status}
+              />
+              <!-- On a leverless board, whether its directions are round buttons or keys. -->
+              <parts.LeverlessDirections info={chosen.info} layout={drawn.layout} />
+            </div>
           {:else}
-            <p class="message">{m.not_decoded()}</p>
+            <!-- A pad that sends nothing until it is set up says so while it waits; once it reports,
+                 what it reports declares its controls, or where padbench decodes none of it, it says
+                 what any pad padbench cannot decode says. -->
+            {@const setup = writes.setup(chosen.info.id)}
+            {#if setup && awaitsReports(setup)}
+              <parts.PadSetup device={chosen.info.id} {setup} />
+            {:else}
+              <p class="message">{m.not_decoded()}</p>
+            {/if}
           {/if}
+        </div>
+        {#if pageView}
+          <div
+            class="pv-buttons"
+            data-card-source={chosen.info.source === 'webhid' ? 'webhid' : 'gamepad'}
+          >
+            <parts.ButtonsCard
+              controller={chosen}
+              labels={drawn.labels}
+              name={nameOf(chosen, controllers)}
+            />
+          </div>
         {/if}
       </div>
       <div class="cards placed">
@@ -485,7 +575,7 @@
               bind:this={demoPad}
               onanimationend={played}
             >
-              <PadFrame layout="pad"><Pad pad={PADS.xbox} labels="xbox" /></PadFrame>
+              <PadFrame layout="pad" skin="xbox-series"><XboxSeriesPreview /></PadFrame>
             </div>
           {/key}
           {@render extra?.()}
@@ -507,13 +597,15 @@
         {@render ghost()}
       {/if}
     </div>
-    <!-- The cards, waiting, so the screen keeps its shape before and after a pad connects; on the
-         landing they play the demo with the pad, and start it over with it. -->
-    <div class="cards" bind:this={demoCards} onanimationend={played}>
-      {#key replays}
-        <Cards about={landing} {paused} />
-      {/key}
-    </div>
+    {#if !landing || app}
+      <!-- The cards, waiting, so the screen keeps its shape before and after a pad connects; in the
+           desktop app's landing they play the demo with the pad, and start it over with it. -->
+      <div class="cards" bind:this={demoCards} onanimationend={played}>
+        {#key replays}
+          <Cards about={landing} {paused} />
+        {/key}
+      </div>
+    {/if}
   {/if}
 
   <div class="notices">
@@ -550,8 +642,9 @@
     }
 
     /* Transparent outside website page view so head, drawing and cards stay direct grid children
-       of .stage in the desktop app, Focus mode and phone layouts. */
-    .pv-shell {
+       of .stage in phone layouts. */
+    .pv-shell,
+    .pv-left-card {
       display: contents;
     }
 
@@ -559,6 +652,191 @@
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: 'draw';
       grid-template-rows: minmax(0, 1fr);
+    }
+
+    /* Connected website workbench: exact same 84rem / 20px column, H1 banner and standalone
+       .sub-bar as TopBar, Landing, HomeContent and WebFooter. Stays viewport-centered on ultrawide
+       screens when Raw fits in the right margin, and shifts inline-start only as Raw intrudes. */
+    .stage.web-bench {
+      --wb-start: max(
+        0px,
+        min(calc((100% + var(--panel-live, 0px) - 84rem) / 2), calc(100% - 84rem))
+      );
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto auto;
+      grid-template-areas:
+        'banner'
+        'subbar'
+        'draw';
+      align-content: start;
+      gap: 14px;
+      inline-size: 100%;
+      padding-block: 22px 24px;
+      padding-inline-start: calc(20px + var(--wb-start));
+      padding-inline-end: calc(20px + max(0px, calc(100% - 84rem - var(--wb-start))));
+      overflow: visible;
+    }
+
+    .stage.web-bench.all {
+      grid-template-rows: auto auto minmax(20rem, 1fr);
+      grid-template-areas:
+        'banner'
+        'subbar'
+        'draw';
+    }
+
+    .wb-banner {
+      grid-area: banner;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px 16px;
+    }
+
+    .wb-banner .page-h1 {
+      margin: 0;
+      font-size: clamp(22px, 2.4vw, 30px);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .wb-banner .platforms {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .sub-bar {
+      grid-area: subbar;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      min-block-size: 46px;
+      padding-block: 6px;
+      padding-inline: 14px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      min-inline-size: 0;
+    }
+
+    .sub-left {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      min-inline-size: 0;
+    }
+
+    .single-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-block-size: 32px;
+      min-inline-size: 0;
+      padding-inline: 10px;
+      border-block: 2px solid transparent;
+      border-block-start-color: var(--accent);
+      background: linear-gradient(var(--accent-soft), transparent);
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .single-place {
+      display: grid;
+      place-items: center;
+      flex: none;
+      inline-size: 18px;
+      block-size: 18px;
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .single-name {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .single-mark {
+      display: inline-flex;
+      flex: none;
+      color: var(--extra-text);
+    }
+
+    .single-mark :global(.icon) {
+      inline-size: 14px;
+      block-size: 14px;
+    }
+
+    .single-lamp {
+      flex: none;
+      inline-size: 7px;
+      block-size: 7px;
+      background: var(--border-subtle);
+      transform: rotate(45deg);
+    }
+
+    .single-lamp.on {
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
+    }
+
+    .sub-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sub-right :global(.pad-tools) {
+      --c: 0px;
+      --cut-fill: transparent;
+      --cut-line: transparent;
+      padding: 0;
+    }
+
+    .wb-btn {
+      block-size: 32px;
+      inline-size: 32px;
+      min-block-size: 32px;
+    }
+
+    .wb-raw {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      block-size: 32px;
+      min-block-size: 32px;
+      padding-inline: 10px;
+      border-color: var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .wb-raw :global(.icon) {
+      inline-size: 14px;
+      block-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .wb-raw:hover,
+    .wb-raw[aria-expanded='true'] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .wb-raw[aria-expanded='true'] :global(.icon) {
+      color: var(--accent-text);
     }
 
     /* On the website's disconnected landing, Landing.svelte holds the full 12-column workbench
@@ -959,11 +1237,12 @@
       pointer-events: auto;
     }
 
-    /* Unified page view outside phones: Pad drawing + Buttons on the left, diagnostic cards
-       (Sticks, Vibrate, Polling rate, Motion) on the right when wide, and hardware extras
-       (Light, Triggers) across the bottom. Collapses cleanly to stacked when Raw opens or the
-       stage narrows. */
-    :global(:where(:root:not([data-phone]))) .stage.placed.page-view:not(.all, .landing) {
+    /* Unified page view outside phones: Left Stage Card (Pad drawing + 2-row Buttons) on the left,
+       locked 2×2 diagnostic cards (Sticks/SOCD, Triggers, Polling rate, Vibrate/Games) on the
+       right when wide, and optional WebHID hardware extras (Motion, Light, Adaptive Triggers)
+       across the bottom. Collapses cleanly to stacked when Raw opens or the stage narrows. */
+    :global(:where(:root:not([data-phone])))
+      .stage.placed.page-view:not(.all, .landing, .web-bench) {
       overflow: visible;
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto;
@@ -986,28 +1265,161 @@
       grid-area: draw;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-template-rows: auto minmax(19rem, 1fr) auto auto;
+      grid-template-rows: auto auto auto;
       grid-template-areas:
         'head head'
-        'draw diag'
-        'buttons diag'
+        'left diag'
         'extras extras';
       align-content: start;
+      align-items: stretch;
       gap: 14px;
       min-inline-size: 0;
     }
 
+    :global(:where(:root:not([data-phone])))
+      .stage.placed.page-view.web-bench:not(.all, .landing)
+      > .pv-shell:not(:has(> .head)) {
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        'left diag'
+        'extras extras';
+    }
+
+    :global(:where(:root:not([data-phone])))
+      .stage.placed.page-view:not(.all, .landing)
+      .pv-left-card {
+      --c: 12px;
+      --cut-fill: var(--surface);
+      --cut-line: var(--border-subtle);
+      --cut-notch: var(--accent);
+      grid-area: left;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-inline-size: 0;
+      min-block-size: 0;
+    }
+
+    :global(:where(:root:not([data-phone])))
+      .stage.placed.page-view:not(.all, .landing)
+      .pv-left-card:has(> .pv-buttons[data-card-source='webhid']) {
+      --cut-line: var(--extra-line);
+      --cut-notch: var(--extra);
+    }
+
+    .pad-card-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 6px 12px;
+      min-block-size: 40px;
+      padding-block: 6px;
+      padding-inline: 14px;
+      border-block-end: 1px solid var(--border-faint);
+    }
+
+    .pad-card-head :global(.pad-name) {
+      min-inline-size: 0;
+    }
+
+    .pad-card-head :global(.pad-name .name) {
+      font-size: 15.5px;
+    }
+
+    .pad-card-head :global(.pad-tools.bare) {
+      --c: 0px;
+      --cut-fill: transparent;
+      --cut-line: transparent;
+      padding: 0;
+    }
+
+    .pad-card-head :global(.pad-tools.bare .tool) {
+      min-block-size: 28px;
+      padding-inline: 9px;
+      border-color: var(--border-subtle);
+      background: var(--surface-raised);
+      font-size: 12px;
+    }
+
+    .pad-card-head :global(.pad-tools.bare .tool:hover) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .pv-buttons {
+      display: grid;
+      min-inline-size: 0;
+      border-block-start: 1px solid var(--border-subtle);
+    }
+
+    .pv-buttons :global(.buttons-card) {
+      --cut-fill: transparent;
+      --cut-line: transparent;
+      --cut-notch: transparent;
+      inline-size: 100%;
+    }
+
+    .pv-buttons[data-card-source='webhid'] :global(.buttons-card > .head h3) {
+      color: var(--extra-text);
+    }
+
+    /* Always lay out controls in 2 balanced rows across standard (16–18), DualSense WebHID (19),
+       Xbox Elite (21) and DualSense Edge (23) controllers. */
+    .pv-buttons :global(.buttons-card .tiles) {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .pv-buttons :global(.buttons-card .tiles:has(> :nth-child(17))) {
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+    }
+
+    .pv-buttons :global(.buttons-card .tiles:has(> :nth-child(19))) {
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+
+    .pv-buttons :global(.buttons-card .tiles:has(> :nth-child(21))) {
+      grid-template-columns: repeat(11, minmax(0, 1fr));
+    }
+
+    .pv-buttons :global(.buttons-card .tiles:has(> :nth-child(23))) {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+
+    @container stage (max-width: 39.99rem) {
+      .pv-buttons :global(.buttons-card .tiles) {
+        grid-template-columns: repeat(auto-fill, minmax(2.35rem, 1fr));
+      }
+    }
+
+    .pv-buttons :global(.buttons-card .tile) {
+      block-size: 2.125rem;
+      font-size: 12px;
+    }
+
+    .pv-buttons :global(.buttons-card .tile svg) {
+      inline-size: 14px;
+      block-size: 14px;
+    }
+
+    .pv-buttons :global(.buttons-card .tile .pull) {
+      font-size: 8.5px;
+    }
+
     :global(:where(:root:not([data-phone]))) .stage.placed.page-view:not(.all, .landing) .drawing {
+      flex: 1;
       container-type: size;
       inline-size: 100%;
-      block-size: 100%;
+      min-block-size: 17.5rem;
       justify-self: stretch;
       align-self: stretch;
-      padding-block: 4px;
+      padding-block: 12px 8px;
+      padding-inline: 16px;
     }
 
     :global(:where(:root:not([data-phone]))) .stage.placed.page-view:not(.all, .landing) .frame {
-      inline-size: min(100cqi, calc(100cqb * var(--aspect)), 38rem);
+      inline-size: min(100cqi, calc(100cqb * var(--aspect)), 30rem);
     }
 
     :global(:where(:root:not([data-phone])))
@@ -1017,7 +1429,7 @@
         100cqi,
         (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
         calc(100cqb * var(--aspect)),
-        38rem
+        30rem
       );
     }
 
@@ -1027,16 +1439,65 @@
       display: contents;
     }
 
-    @container stage (max-width: 71.99rem) {
+    /* Compact desktop / laptop with Raw open (60rem–67.99rem stage): keep all 4 diagnostic cards
+       in their 2×2 grid on the right by giving the right column a slight 0.9 : 1.1 share so stick
+       figures and motor buttons never crowd. */
+    @container stage (min-width: 60rem) and (max-width: 67.99rem) {
+      :global(:where(:root:not([data-phone])))
+        .stage.placed.page-view:not(.all, .landing)
+        > .pv-shell {
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      }
+    }
+
+    /* Medium width (42rem–59.99rem stage): 2 primary live input cards (Sticks over Triggers) stay
+       beside the controller drawing (7 : 5 split), while Polling rate and Vibrate form a balanced
+       50 : 50 row directly underneath. */
+    @container stage (min-width: 42rem) and (max-width: 59.99rem) {
+      :global(:where(:root:not([data-phone])))
+        .stage.placed.page-view:not(.all, .landing)
+        > .pv-shell {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        grid-template-rows: auto minmax(14rem, auto) minmax(14rem, 1fr) auto auto;
+        grid-template-areas:
+          'head head head head head head head head head head head head'
+          'left left left left left left left tr1  tr1  tr1  tr1  tr1'
+          'left left left left left left left tr2  tr2  tr2  tr2  tr2'
+          'br1  br1  br1  br1  br1  br1  br2  br2  br2  br2  br2  br2'
+          'extras extras extras extras extras extras extras extras extras extras extras extras';
+      }
+
+      :global(:where(:root:not([data-phone])))
+        .stage.placed.page-view.web-bench:not(.all, .landing)
+        > .pv-shell:not(:has(> .head)) {
+        grid-template-rows: minmax(14rem, auto) minmax(14rem, 1fr) auto auto;
+        grid-template-areas:
+          'left left left left left left left tr1  tr1  tr1  tr1  tr1'
+          'left left left left left left left tr2  tr2  tr2  tr2  tr2'
+          'br1  br1  br1  br1  br1  br1  br2  br2  br2  br2  br2  br2'
+          'extras extras extras extras extras extras extras extras extras extras extras extras';
+      }
+    }
+
+    @container stage (max-width: 41.99rem) {
       :global(:where(:root:not([data-phone])))
         .stage.placed.page-view:not(.all, .landing)
         > .pv-shell {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto auto auto auto auto;
+        grid-template-rows: auto auto auto auto;
         grid-template-areas:
           'head'
-          'draw'
-          'buttons'
+          'left'
+          'diag'
+          'extras';
+      }
+
+      :global(:where(:root:not([data-phone])))
+        .stage.placed.page-view.web-bench:not(.all, .landing)
+        > .pv-shell:not(:has(> .head)) {
+        grid-template-rows: auto auto auto;
+        grid-template-areas:
+          'left'
           'diag'
           'extras';
       }
@@ -1046,14 +1507,15 @@
         .drawing {
         container-type: inline-size;
         max-inline-size: 38rem;
+        min-block-size: 0;
         block-size: auto;
         justify-self: center;
         align-self: center;
-        padding-block: 0;
+        padding-block: 12px 8px;
       }
 
       :global(:where(:root:not([data-phone]))) .stage.placed.page-view:not(.all, .landing) .frame {
-        inline-size: min(100cqi, calc(20rem * var(--aspect)), 36rem);
+        inline-size: min(100cqi, calc(20rem * var(--aspect)), 34rem);
       }
 
       :global(:where(:root:not([data-phone])))
@@ -1063,7 +1525,7 @@
           100cqi,
           (100cqi - 2 * var(--side)) / (1 - 2 * var(--inset, 0)),
           calc(20rem * var(--aspect)),
-          36rem
+          34rem
         );
       }
     }

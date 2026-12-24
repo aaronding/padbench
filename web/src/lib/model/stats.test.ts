@@ -249,6 +249,27 @@ describe('PadStats, axes and motion', () => {
     expect(stats.low).toEqual([-0.8, 0.2]);
     expect(stats.high).toEqual([0, 0.5]);
   });
+
+  it('records analog trigger step coverage across bins and clears on resetTriggers', () => {
+    const stats = new PadStats();
+    stats.range([0, 0.5]);
+    stats.leftTrigger.sample(0);
+    expect(stats.leftTrigger.pulled).toBe(false);
+    expect(stats.leftTrigger.litCount()).toBe(1);
+    stats.leftTrigger.sample(0.5);
+    stats.leftTrigger.sample(1);
+    expect(stats.leftTrigger.pulled).toBe(true);
+    expect(stats.leftTrigger.litCount()).toBe(3);
+    expect(stats.leftTrigger.bins[0]).toBe(1);
+    expect(stats.leftTrigger.bins[12]).toBe(1);
+    expect(stats.leftTrigger.bins[24]).toBe(1);
+
+    stats.resetTriggers([1]);
+    expect(stats.leftTrigger.pulled).toBe(false);
+    expect(stats.leftTrigger.litCount()).toBe(0);
+    expect(stats.high[1]).toBeUndefined();
+    expect(stats.low[0]).toBe(0);
+  });
 });
 
 describe('countsChatter', () => {

@@ -40,6 +40,11 @@ const MOVED_PAST = 0.1;
  * as other testers trace a gate, so the average error reads as theirs does. */
 export const SECTORS = 32;
 
+/** The travel steps an analog trigger's coverage ladder records from 0% (bin 0) through 50%
+ * (bin 12) to 100% (bin 24), lighting each bin seen so deadzones, trigger stops and skipped steps
+ * show directly alongside the live bar. */
+export const TRIGGER_BINS = 25;
+
 /** A stick counts as reaching for its edge past this. */
 export const REACHING_PAST = 0.5;
 
@@ -167,6 +172,40 @@ export class StickTrace {
   }
 }
 
+/** One analog trigger's step-coverage trace across `TRIGGER_BINS` buckets from 0% to 100%. */
+export class TriggerTrace {
+  readonly bins = new Uint8Array(TRIGGER_BINS);
+  /** Increments whenever a new bin lights or the trace resets, so the UI updates DOM classes only then. */
+  binsVersion = 0;
+  /** Whether the trigger has moved off rest (> 0.5%) since connecting or the last reset. */
+  pulled = false;
+
+  /** Records a normalised trigger reading (0..1) into its nearest travel bin. */
+  sample(value: number): void {
+    const clamped = value <= 0 ? 0 : value >= 1 ? 1 : value;
+    const k = Math.round(clamped * (TRIGGER_BINS - 1));
+    if (this.bins[k] === 0) {
+      this.bins[k] = 1;
+      this.binsVersion++;
+    }
+    if (clamped > 0.005) this.pulled = true;
+  }
+
+  /** How many travel bins have lit so far (0..TRIGGER_BINS). */
+  litCount(): number {
+    let count = 0;
+    for (let i = 0; i < TRIGGER_BINS; i++) count += this.bins[i];
+    return count;
+  }
+
+  /** Clears all lit bins and the pulled flag. */
+  reset(): void {
+    this.bins.fill(0);
+    this.pulled = false;
+    this.binsVersion++;
+  }
+}
+
 export class PadStats {
   /** Presses by control id; a control in here has been seen. */
   readonly presses = new Map<string, number>();
@@ -181,6 +220,8 @@ export class PadStats {
   readonly timed = new Map<string, TimedPress[]>();
   readonly left = new StickTrace();
   readonly right = new StickTrace();
+  readonly leftTrigger = new TriggerTrace();
+  readonly rightTrigger = new TriggerTrace();
   /** The lowest and highest each axis reached, normalised, by the axis's index. */
   low: number[] = [];
   high: number[] = [];
@@ -250,7 +291,19 @@ export class PadStats {
   resetTraces(): void {
     this.left.reset();
     this.right.reset();
+    this.leftTrigger.reset();
+    this.rightTrigger.reset();
     this.low = [];
     this.high = [];
+  }
+
+  /** Forgets the triggers' recorded range extremes and step ladders, for the Triggers card's Reset. */
+  resetTriggers(indices: readonly number[]): void {
+    this.leftTrigger.reset();
+    this.rightTrigger.reset();
+    for (const index of indices) {
+      delete this.low[index];
+      delete this.high[index];
+    }
   }
 }

@@ -991,7 +991,7 @@ test('a keyboard played back plays the SOCD check from its Opposite directions c
   await expect(card.locator('[data-socd="vertical"]')).toHaveText('Both reported');
 });
 
-test("a recording's notice stays first while it is open, a hidden page's or a guessed layout's waiting behind it", async ({
+test("a recording's notice stays first while it is open, a guessed layout's waiting behind it", async ({
   page
 }, info) => {
   await showDetails(page);
@@ -1026,13 +1026,12 @@ test("a recording's notice stays first while it is open, a hidden page's or a gu
   await page.goto('/');
   await page.evaluate(() => (window as unknown as { connect: () => void }).connect());
   await expect(page.locator('#stage [data-pad-name] .name')).toHaveText('Sony DualSense');
-  const { path, name } = await record(page, info, async () => {
+  const { path } = await record(page, info, async () => {
     await visibility('hidden');
     await page.waitForTimeout(1_200);
     await visibility('visible');
-    await expect(page.locator('[data-notice="recording"] .more')).toHaveText('+1 more');
   });
-  // The recording keeps the gap, that it lost everything, and why.
+  // The recording keeps the gap, that it lost everything, and why, without showing a stage notice.
   const gap = readFileSync(path, 'utf8')
     .trim()
     .split('\n')
@@ -1040,18 +1039,11 @@ test("a recording's notice stays first while it is open, a hidden page's or a gu
     .find((line) => line.type === 'gap');
   expect(gap).toMatchObject({ lost: 'all', cause: 'hidden' });
   expect(gap.to - gap.from).toBeGreaterThanOrEqual(1_000_000);
-
-  // Played back, the notice of it waits behind the recording's own, which only Close recording
-  // takes away, with the pad it plays.
-  await playBack(page, path, name);
-  const notice = page.locator('[data-notice]');
-  await expect(notice).toHaveAttribute('data-notice', 'playback');
-  await expect(notice.locator('.more')).toHaveText('+1 more');
-  await close(page);
-  await expect(notice).toHaveCount(0);
+  await expect(page.locator('[data-notice]')).toHaveCount(0);
 
   // A pad the engine read at no ids and with no name, which nothing places: drawn by a guess, as
-  // a pad with Xbox labels, the notice that says so waiting behind the recording's too.
+  // a pad with Xbox labels, the notice that says so waiting behind the recording's own.
+  const notice = page.locator('[data-notice]');
   const unplaced = writeRecording(info, 'unplaced.jsonl', 'engine', [
     { ...sample('devices.jsonl', 6), id: 1, t: 0 }
   ]);

@@ -8,9 +8,6 @@
       and Discard. Nothing can hide it;
     - the recording open, whether it plays, has ended or stopped at a damaged line, with Close
       recording; or a file refused as no recording PadBench can play, until its X dismisses it;
-    - how long the browser passed on nothing from a pad shown while the page was hidden, or, in
-      WebKit, its window not in front, so what was pressed then is not counted, until its X
-      dismisses it;
     - a pad padbench names but cannot read, as a DualShock 3, which sends nothing until it is
       asked to: that it is not supported, and why, until the pad changes, alone of the notices
       about it;
@@ -44,12 +41,10 @@
   import { tick } from 'svelte';
   import { CONTROLLERS_HEADING, focusHeading } from '../headings';
   import { getControllers } from '$lib/input/controllers.svelte';
-  import type { Micros } from '$lib/input/contract';
   import { getRecorded } from '$lib/input/recorded.svelte';
   import { getRecorder } from '$lib/input/recorder.svelte';
   import { modelName } from '$lib/model/models';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime';
   import Icon from '../Icon.svelte';
   import { laterParts } from '../later.svelte';
   import { getKeyboardMode } from '../keyboard-mode.svelte';
@@ -127,34 +122,7 @@
   const chosen = $derived(controllers.devices.find((c) => c.info.id === screen.chosen));
   const parts = $derived(laterParts());
 
-  /** The latest time the page was hidden, or out of focus, while the browser stopped reporting a
-   * pad shown. */
-  const hidden = $derived.by(() => {
-    let latest: { from: Micros; to: Micros; cause: 'hidden' | 'unfocused' } | undefined;
-    const shown = screen.all ? screen.shownOf(controllers) : chosen ? [chosen] : [];
-    for (const controller of shown) {
-      const { hidden } = controller;
-      if (hidden && (!latest || hidden.to > latest.to)) latest = hidden;
-    }
-    return latest;
-  });
-
-  /** How long, in whole seconds, minutes or hours, in words. */
-  function duration(us: Micros): string {
-    const seconds = Math.round(us / 1_000_000);
-    const minutes = Math.round(seconds / 60);
-    const [unit, count] =
-      seconds < 60
-        ? ['second', seconds]
-        : minutes < 60
-          ? ['minute', minutes]
-          : ['hour', Math.round(minutes / 60)];
-    return new Intl.NumberFormat(getLocale(), { style: 'unit', unit, unitDisplay: 'long' }).format(
-      count
-    );
-  }
-
-  type Shown = 'capture' | 'failed' | 'recording' | 'playback' | 'hidden' | Notice;
+  type Shown = 'capture' | 'failed' | 'recording' | 'playback' | Notice;
 
   const queue = $derived.by(() => {
     const shown: Shown[] = [];
@@ -162,7 +130,6 @@
     else if (mode.failed && !mode.on) shown.push('failed');
     if (recording) shown.push('recording');
     if (recorded.playback) shown.push('playback');
-    if (hidden) shown.push('hidden');
     // The four about the pad shown come with the later parts, as the pad does, and that of a
     // device set aside as no controller, and so does what decides them (pad-notices.ts).
     if (parts)
@@ -177,10 +144,7 @@
 {#if first}
   <div
     class="notice cut"
-    class:warn={first === 'capture' ||
-      first === 'failed' ||
-      first === 'recording' ||
-      first === 'hidden'}
+    class:warn={first === 'capture' || first === 'failed' || first === 'recording'}
     role="status"
     data-notice={first}
   >
@@ -236,21 +200,6 @@
           </button>
         </span>
       {/if}
-    {:else if first === 'hidden' && hidden}
-      <p class="message">
-        {(hidden.cause === 'hidden' ? m.notice_hidden : m.notice_unfocused)({
-          time: duration(hidden.to - hidden.from)
-        })}
-      </p>
-      <button
-        type="button"
-        class="icon-button not-now"
-        aria-label={m.notice_dismiss()}
-        title={m.notice_dismiss()}
-        onclick={() => controllers.dismissHidden()}
-      >
-        <Icon name="close" />
-      </button>
     {:else if first === 'other' && parts}
       <parts.OtherNotice />
     {:else if chosen && parts}

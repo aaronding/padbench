@@ -147,7 +147,7 @@ test('input chooses a controller unless the chosen one is in use, and All is cho
   await connect(page, [DUALSENSE, XBOX]);
 
   // All, four squares, is named for screen readers with the count.
-  await expect(tabs(page)).toHaveText(['1 Sony', '2 XInput', '']);
+  await expect(tabs(page)).toHaveText(['1 DualSense', '2 XInput', '']);
   await expect(tabs(page).nth(2)).toHaveAccessibleName('All 2');
   // A tab's tooltip has the name the pad reports.
   await expect(tabs(page).nth(0)).toHaveAttribute('title', 'DualSense Wireless Controller');
@@ -212,7 +212,7 @@ test('tabs show only with several controllers, each by its place and brand, or i
   // Two: each shows its place and its brand, the model's or the maker's, and a pad with no brand
   // its short name; All joins them. Screen readers hear the whole name.
   await page.evaluate((id) => (window as unknown as Fakes).fakePads.connect(1, id), UNKNOWN);
-  await expect(tabs(page)).toHaveText(['1 Sony', '2 USB Gamepad', '']);
+  await expect(tabs(page)).toHaveText(['1 DualSense', '2 USB Gamepad', '']);
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
 
   // With no room for the brands, only places, each with its whole name for screen readers; a
@@ -627,9 +627,9 @@ test("a phone's menu holds Raw and Settings, over the drawing", async ({ page })
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
 
-  // Beside the logo, which stands alone, the tabs have room for their brands, and screen readers
-  // hear the whole name.
-  await expect(tabs(page)).toHaveText(['1 Sony', '2 XInput', '']);
+  // Beside the logo, which stands alone, the tabs have room for their concise names, and screen
+  // readers hear the whole name.
+  await expect(tabs(page)).toHaveText(['1 DualSense', '2 XInput', '']);
   await expect(tabs(page).nth(0)).toHaveAccessibleName('1 Sony DualSense');
   await expect(tabs(page).nth(1)).toHaveAccessibleName(/^2 XInput/);
   await tabs(page).nth(1).click();
@@ -1768,19 +1768,31 @@ test('with no controller, the website says what padbench is, over an empty pad p
   await switcher.getByRole('button', { name: 'Xbox' }).click();
   // The four standby diagnostic cards sit beside the controller workbench.
   await expect(landing.locator('.wb-side .inst')).toHaveCount(4);
+  const beforeH1 = (await title.boundingBox())!;
+  const beforeSubBar = (await landing.locator('.sub-bar').boundingBox())!;
   await expect(heading(page)).toHaveCount(0);
   // With no pad there are no details, so neither the panel nor its Raw button shows.
   await expect(page.locator('#details')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Raw', exact: true })).toHaveCount(0);
-  // It goes as a pad comes, named at the stage's head, the website header stays steady,
-  // and the workbench cards fill in; Raw starts hidden until toggled.
+  // Connecting keeps the H1 banner, standalone .sub-bar and 2x2 workbench locked in place;
+  // Raw starts hidden until toggled.
   await connect(page, [DUALSENSE]);
   await expect(empty).toHaveCount(0);
   await expect(landing).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+  const afterH1 = (await page
+    .locator('#stage')
+    .getByRole('heading', { level: 1, name: 'Online Gamepad & Controller Tester' })
+    .boundingBox())!;
+  const afterSubBar = (await page.locator('#stage .sub-bar').boundingBox())!;
+  expect(Math.abs(afterH1.y - beforeH1.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(afterSubBar.y - beforeSubBar.y)).toBeLessThanOrEqual(2);
   await expect(heading(page)).toBeVisible();
   await expect(page.locator('#stage [data-tile="buttons"]')).toBeVisible();
   await expect(page.locator('#stage [data-tile="sticks"]')).toBeVisible();
+  await expect(page.locator('#stage [data-tile="triggers"]')).toBeVisible();
+  await expect(page.locator('#stage [data-tile="rate"]')).toBeVisible();
+  await expect(page.locator('#stage .pv-diag > .pv-cell')).toHaveCount(4);
   await expect(page.locator('#details')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Raw', exact: true })).toBeVisible();
   // One pad: no All.

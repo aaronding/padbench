@@ -175,7 +175,7 @@
 
   <!-- 2. Supported controllers + How signals reach your browser -->
   <section id="controllers" class="two-col" aria-labelledby="seo-pads-h2">
-    <article class="card cut panel">
+    <article class="card cut large-card">
       <div class="card-head">
         <h2 id="seo-pads-h2">{m.seo_pads_h2()}</h2>
         <span class="meta">{m.seo_pads_sub()}</span>
@@ -199,7 +199,7 @@
       </a>
     </article>
 
-    <article class="card cut panel">
+    <article class="card cut large-card">
       <div class="card-head">
         <h2>{m.seo_pipe_h2()}</h2>
         <span class="meta">{m.seo_pipe_sub()}</span>
@@ -228,7 +228,7 @@
 
   <!-- 3. Fault self-check table + Stick sensor comparison -->
   <section id="troubleshooting" class="split-col" aria-labelledby="seo-fault-h2">
-    <article class="card cut panel">
+    <article class="card cut large-card">
       <div class="card-head">
         <h2 id="seo-fault-h2">{m.seo_fault_h2()}</h2>
       </div>
@@ -268,7 +268,7 @@
       </div>
     </article>
 
-    <article class="card cut panel">
+    <article class="card cut large-card">
       <div class="card-head">
         <h2>{m.seo_sensor_h2()}</h2>
       </div>
@@ -287,7 +287,7 @@
   </section>
 
   <!-- 4. Frequently asked questions -->
-  <section id="faq" class="card cut panel" aria-labelledby="seo-faq-h2">
+  <section id="faq" class="card cut large-card" aria-labelledby="seo-faq-h2">
     <div class="card-head">
       <h2 id="seo-faq-h2">{m.seo_faq_h2()}</h2>
       <a
@@ -336,7 +336,11 @@
       gap: 28px;
       inline-size: 100%;
       max-inline-size: 84rem;
-      margin-inline: auto;
+      margin-inline-start: max(
+        0px,
+        min(calc((100% + var(--panel-live, 0px) - 84rem) / 2), calc(100% - 84rem))
+      );
+      margin-inline-end: auto;
       padding-block: 16px 48px;
       padding-inline: 20px;
     }
@@ -370,7 +374,7 @@
       color: var(--text);
     }
 
-    .panel h2 {
+    .large-card h2 {
       font-size: 17px;
     }
 
@@ -424,16 +428,11 @@
       --c: 12px;
       --cut-fill: var(--surface);
       --cut-line: var(--border-subtle);
-      --cut-notch: var(--accent);
       display: grid;
       align-content: start;
       gap: 8px;
       min-inline-size: 0;
       padding: 18px;
-    }
-
-    .card.extra {
-      --cut-notch: var(--extra);
     }
 
     .card.extra .card-link {
@@ -447,9 +446,15 @@
       color: var(--text-muted);
     }
 
-    .panel {
+    .large-card {
+      display: flex;
+      flex-direction: column;
       gap: 14px;
       padding: 20px;
+    }
+
+    .large-card > .card-link {
+      margin-block-start: auto;
     }
 
     .feature-grid {
@@ -608,6 +613,7 @@
     }
 
     .sensor-list {
+      flex: 1;
       display: grid;
       gap: 10px;
     }

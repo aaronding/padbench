@@ -3256,10 +3256,13 @@ status bar.
   `Raw` button (in the workbench bar on the website, or in the top bar in Focus mode and the app) or
   by clicking the pad's name. From 45em it docks on the right beside the stage, level with it;
   entering Focus mode opens it automatically on docked desktop screens and restores its prior state
-  on exit. Its own width follows the window, narrower below 75em; dragging its left edge sets
-  another, from 16rem to as wide as leaves the stage 30rem, as the arrow keys do on the edge, in
-  larger steps with Shift, with Home and End at either bound, and a double-click gives it back its
-  own, remembered in this browser. The `Raw` button hides it again, giving the stage its column; the
+  on exit. Its own width follows the window (up to 23rem, narrower below 75em); dragging its left
+  edge sets another, from 16rem up to 36rem (and no wider than leaves the stage 30rem), as the arrow
+  keys do on the edge, in larger steps with Shift, with Home and End at either bound, and a
+  double-click gives it back its own, remembered in this browser. On wide website screens where the
+  page's right margin already fits the Raw panel, opening it leaves the 84rem page column centered
+  without shifting; once the panel reaches the column, the top bar, workbench, editorial guide and
+  footer shift inline-start together so their edges stay aligned. The `Raw` button hides it again, giving the stage its column; the
   panel has no header or close button of its own. Narrower than 45em, as at 400% zoom, the stage
   keeps the window's width and the Raw panel opens over the stage's right edge, leaving a strip of
   the stage beside it, with no edge to drag, until its button hides it again; wider again, it
@@ -3364,12 +3367,13 @@ status bar.
   as on a phone with no controller or a lone pad, there is nothing to set apart, and no divider. On a phone and in
   that window, while the tabs show, the logo stands alone beside them, the name kept for screen
   readers, which leaves the tabs room for their brands.
-- **A tab for each controller,** only while more than one is connected: a lone one is named at the
-  stage's head (see The stage), and has nothing to be told from. Each shows its number and its
-  brand, the model's once recognising it names one (see Model matching) or, for ids that are its
-  own, their maker's, and for a pad with neither, its short name: its name without the generic words
-  at its end, "Wireless Controller" and the like, unless too little would be left. Where the tabs
-  have no room for those, each shows only its number. Whatever a tab shows, its tooltip has the name
+- **A tab for each controller,** only while more than one is connected: on the website workbench, a
+  lone pad shows a matching active pill (`1` + concise model name + lamp) at the control bar's start
+  without a multi-controller tab bar. Each tab shows its number and its concise model name once
+  recognising it names one ("DualSense", "Beitong A1N2", "Switch Pro"), falling back where narrower
+  to its brand (the model's, or for ids that are its own, their maker's) and then to its number
+  alone; a pad no model names uses its short name without the generic words at its end, "Wireless
+  Controller" and the like, unless too little would be left. Whatever a tab shows, its tooltip has the name
   the pad reports and screen readers hear its full name, "1 Sony DualSense". The chosen tab is lit
   from its top edge in the accent, as a lamp shines down it, and bold. The tabs go in the
   order the pads came, a pad read through both sources in the place of the first of its readings,
@@ -3519,9 +3523,10 @@ screen readers, so the bar stays small beside the pad's name.
   run over them. On a phone the page scrolls through the landing and the cards; held sideways, the
   landing's heading and its line stand beside the demo pad on the first screen (see Layout).
 - **The chosen pad's name heads the stage:** its model's once recognising it names one (see Model
-  matching), or the name it reports, and under it its USB/Bluetooth IDs, mode (for multi-mode pads),
-  reported name (when different from the model name), what a copied id presents it as, and a
-  recording mark. Its connection and battery show on its drawing, and full source details plus
+  matching), or the name it reports, with its USB/Bluetooth IDs and any recording mark inline on the
+  first row so branded pads with their own IDs stay on one line; a second row shows only when a
+  copied id presents the pad as another controller, paired beside Layout in the drawing card's
+  header. Its connection and battery show on its drawing, and full source details plus
   "Which pad is this?" / "Not this pad?" live in the Raw panel.
   The name opens the Raw panel (or the phone menu at Raw), and takes focus when the control a
   keyboard user was on goes away, as a pad's switch to its other reading does. Its tools (see Pad
@@ -3843,10 +3848,7 @@ screen readers, so the bar stays small beside the pad's name.
   records, with the pad it records, how long it has run and "Stop and save", and once it stopped by
   itself, why, with "Save" and "Discard"; the recording open, whether it plays, has ended or stopped
   at a damaged line, with "Close recording", and a file refused as no recording this padbench can
-  play, until its X dismisses it; how long the browser passed on no input from a pad shown while its
-  tab was hidden, minimised or covered for a second or more, or in WebKit its window was not in
-  front, so nothing pressed or moved then is measured, with the advice to keep the tab in view,
-  until its X dismisses it; a pad padbench names but cannot read (see Known limits), as a DualShock
+  play, until its X dismisses it; a pad padbench names but cannot read (see Known limits), as a DualShock
   3, saying it is not supported, and why, "PadBench does not support the DualShock 3. It sends
   nothing until it is asked to, which PadBench does not do, so nothing pressed on it shows here.",
   alone of the notices about that pad, until the pad changes, as a copy that reports by itself

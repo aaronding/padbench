@@ -227,29 +227,6 @@ test.describe('in Safari', () => {
       notice.getByRole('button', { name: 'Name them by checking every control' })
     ).toBeEnabled();
   });
-
-  test('a notice says how long Safari passed on nothing while its window was not in front', async ({
-    page
-  }) => {
-    await fakeBrowser(page, 'safari', 'DualSense Wireless Controller Extended Gamepad');
-    const pad = fake(page);
-    await pad.reveal([0]);
-    await expect(page.locator('#stage [data-pad-name]')).toBeVisible();
-    const focus = (focused: boolean) =>
-      page.evaluate((focused) => {
-        document.hasFocus = () => focused;
-        window.dispatchEvent(new Event(focused ? 'focus' : 'blur'));
-      }, focused);
-
-    // Another window in front for over a second: said once it is back in front.
-    await focus(false);
-    await page.waitForTimeout(1_200);
-    await focus(true);
-    const notice = page.locator('[data-notice="hidden"]');
-    await expect(notice).toContainText(
-      'While this window was not in front, the browser passed on no controller input for 1 second'
-    );
-  });
 });
 
 test.describe('in Chrome on Windows', () => {

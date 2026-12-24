@@ -847,25 +847,6 @@ export const CHECKLIST: Checklist = {
     },
 
     'The notices': {
-      'A hidden tab, or a window not in front': {
-        gamepad: [
-          'controllers.test.ts › a notice says how long the browser passed on nothing while the tab was hidden',
-          'gamepad.test.ts › in Safari › a notice says how long Safari passed on nothing while its window was not in front'
-        ],
-        webhid: { not: "WebHID keeps passing on a pad's reports while its page is hidden." },
-        engine: {
-          not: 'The engine reads every pad whichever window is in front, a hidden page among them.'
-        },
-        keyboard: {
-          not: 'The keyboard is read only in its focused test area, and a page hidden or left lets go of every key it held.'
-        },
-        recording: {
-          not: 'A recording open keeps its own notice first on the stage, until Close recording takes its pads away, so the notice of a gap it carries from a hidden page waits behind it, counted in its "+1 more".',
-          shownBy: [
-            "recordings.test.ts › a recording's notice stays first while it is open, a hidden page's or a guessed layout's waiting behind it"
-          ]
-        }
-      },
       'A pad named but not read': {
         gamepad: [
           'gamepad.test.ts › in Chrome on Windows › a DualShock 3, which sends nothing, has a notice say it is not supported, and why'
@@ -947,7 +928,7 @@ export const CHECKLIST: Checklist = {
         recording: {
           not: 'A recording open keeps its own notice first on the stage, until Close recording takes its pads away, so the notice of a pad drawn by a guess waits behind it, counted in its "+1 more"; Layout draws the pad as chosen.',
           shownBy: [
-            "recordings.test.ts › a recording's notice stays first while it is open, a hidden page's or a guessed layout's waiting behind it"
+            "recordings.test.ts › a recording's notice stays first while it is open, a guessed layout's waiting behind it"
           ]
         }
       },

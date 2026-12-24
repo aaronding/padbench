@@ -12,8 +12,10 @@ export { laterNotices } from './screen/pad-notices';
 
 export { default as ButtonsCard } from './ButtonsCard.svelte';
 export { default as ControllerDetails } from './ControllerDetails.svelte';
+export { default as DirectionsCard } from './DirectionsCard.svelte';
 export { default as Explanation } from './Explanation.svelte';
 export { default as FrequencyNote } from './FrequencyNote.svelte';
+export { default as GamesCard } from './GamesCard.svelte';
 export { default as Leverless } from './pad/Leverless.svelte';
 export { default as LeverlessDirections } from './LeverlessDirections.svelte';
 export { default as LightPanel } from './LightPanel.svelte';
@@ -32,6 +34,7 @@ export { default as SonyPad } from './pad/SonyPad.svelte';
 export { default as SticksCard } from './SticksCard.svelte';
 export { default as SwitchLightPanel } from './SwitchLightPanel.svelte';
 export { default as TriggerMeters } from './TriggerMeters.svelte';
+export { default as TriggersCard } from './TriggersCard.svelte';
 export { default as TriggerTest } from './TriggerTest.svelte';
 export { default as XboxPad } from './pad/XboxPad.svelte';
 

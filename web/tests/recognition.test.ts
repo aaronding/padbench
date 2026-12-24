@@ -108,7 +108,6 @@ test('a copied id says what the pad presents as, and asks which pad it is', asyn
   await expect(heading(page).locator('[data-presents-as]')).toHaveText(
     'Presents as Microsoft Xbox 360 Controller'
   );
-  await expect(heading(page).locator('.about')).toContainText('Xbox 360 (XInput)');
   await expect(heading(page).locator('.name')).toHaveText('Open Stick Community GP2040-CE');
 
   await connect(page, 'Controller (STANDARD GAMEPAD Vendor: 045e Product: 028e)');

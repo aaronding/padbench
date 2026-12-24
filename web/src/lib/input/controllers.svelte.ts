@@ -213,10 +213,6 @@ export class Controller {
    * declared order, which lets it go `BRIEF_TOUCH_MS` after its own tap. */
   #brief = 0;
   #briefEnds: (ReturnType<typeof setTimeout> | undefined)[] = [];
-  /** The latest time the page was hidden, or out of focus where that stops the browser too, for
-   * long enough to say so, while the browser stopped reporting this pad, until its notice is
-   * dismissed (screen/Notices.svelte). */
-  hidden: { from: Micros; to: Micros; cause: 'hidden' | 'unfocused' } | undefined = $state.raw();
   /** The latest report of each report id, as the device sent it, from a source that sees them.
    * Not reactive: the raw report view reads it on its own frame. */
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -389,6 +385,16 @@ export class Controller {
   /** Clears seen button presses, chatter, and timed presses for this reading. */
   resetButtons(): void {
     this.stats.resetButtons();
+    this.version++;
+  }
+
+  /** Clears recorded trigger axis extremes for this reading. */
+  resetTriggers(): void {
+    const indices: number[] = [];
+    this.info.axes.forEach((axis, idx) => {
+      if (axis.id === 'left_trigger' || axis.id === 'right_trigger') indices.push(idx);
+    });
+    this.stats.resetTriggers(indices);
     this.version++;
   }
 
@@ -578,6 +584,9 @@ export class Controller {
       this.stats.right.sample(values[right[0]], values[right[1]], row[0]);
       if (this.check?.stick('right', values[right[0]], values[right[1]])) this.version++;
     }
+    const [lt, rt] = this.#triggerAxes;
+    if (lt >= 0) this.stats.leftTrigger.sample(values[lt]);
+    if (rt >= 0) this.stats.rightTrigger.sample(values[rt]);
     // Only while a test watches the pad, and with nothing allocated, as this runs for every row.
     this.dodge?.sample(
       left && values[left[0]],
@@ -692,10 +701,6 @@ const ANNOUNCEMENTS_KEPT = 8;
 /** Two sources reading one pad, the Gamepad API and WebHID, see its sequence end this close
  * together, in page microseconds; the same sequence counts once. */
 const SAME_SEQUENCE_US = 500_000;
-
-/** A page hidden for less than this, as a quick switch away and back is, missed too little for a
- * notice. */
-export const HIDDEN_NOTICE_US = 1_000_000;
 
 /** How long a reading whose source keeps listening for it stays after it goes, in milliseconds, as
  * WebHID's of a pad gone silent does: the pad's next reading, coming within it, takes its place
@@ -1246,20 +1251,12 @@ export class Controllers implements InputSink {
     }
   }
 
-  // After a gap the next state cannot be read against the old one. One a hidden page, or one out
-  // of focus, caused is said on the stage, since what was pressed then is not counted.
+  // After a gap the next state cannot be read against the old one, so intervals and held press
+  // timers break cleanly across it.
   gap(gap: InputGap): void {
     const controller = this.#byId.get(gap.device);
     if (!controller) return;
     controller.lose(gap.lost);
-    if (gap.cause && gap.to - gap.from >= HIDDEN_NOTICE_US) {
-      controller.hidden = { from: gap.from, to: gap.to, cause: gap.cause };
-    }
-  }
-
-  /** Dismisses the notice of the hidden page, for every pad it was about. */
-  dismissHidden(): void {
-    for (const controller of this.devices) controller.hidden = undefined;
   }
 
   /**
