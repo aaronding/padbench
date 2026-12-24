@@ -408,8 +408,7 @@ The project can be developed and built from Windows, macOS or Linux.
   time; when targeted end-to-end coverage is explicitly wanted for one module (the games,
   recordings' files, Nintendo's, Xbox's, Steam's and the arcade drawings, or About and Privacy),
   `just test-e2e` narrows by file name or by a tag in the tests' titles, such as `@games`.
-  `CLAUDE.md` and `AGENTS.md` hold the table of what each change runs, since every session follows
-  them.
+  `CLAUDE.md` holds the table of what each change runs, since every session follows it.
   `just lint` keeps Prettier's and ESLint's caches in `web/node_modules/.cache/`, so it rechecks
   only the files that changed. Two of the Svelte rules read types from other files, which ESLint's
   cache does not follow, so `just verify-web`, and with it `just verify`, runs `just lint-full`,
@@ -3302,8 +3301,9 @@ status bar.
   width, the open one underlined in the accent and bold, staying at the panel's top as what it
   holds scrolls; with none, as with no controller or in All, it holds Settings alone, with no
   tabs. Settings holds the mode and the language, then Open recording while the
-  debugging details are shown, page links (`Tester` and `Polling rate`), Games and Help, in two
-  columns where the screen is wider than it is tall. The panel is as tall as its tab: one taller than the
+  debugging details are shown, page links (`Tester` and `Polling rate`), Games and Help (plus
+  Feedback, About and Privacy only on the locked sideways home tester while a pad is connected and
+  the footer is hidden), in two columns where the screen is wider than it is tall. The panel is as tall as its tab: one taller than the
   screen leaves scrolls inside, and under a shorter one the stage shows. Its button is lit while it
   is open, and it closes on its button, on Escape, on a press beside it, on the stage under it, but
   in a dialog its tab opened, and once a link in Settings acts; it opens again at the tab last
@@ -3315,8 +3315,9 @@ status bar.
   web footer holds `© 2026 PadBench` and links to About, Privacy and Feedback, plus
   conditional source-attention and debugging chips when active (and the language picker in narrow
   desktop windows below `45em`, which have no phone menu). On a phone, About, Privacy and Feedback
-  live in the footer alone, while page navigation, the mode, the language, Games and Help live in
-  the phone menu's Settings. Inside the Windows app, the top bar
+  live in the footer alone wherever the footer shows (and in the phone menu's Settings only on the
+  locked sideways home tester where the footer is hidden), while page navigation, the mode, the
+  language, Games and Help live in the phone menu's Settings. Inside the Windows app, the top bar
   is the window's title bar for the controllers, and the bottom status bar holds Private by default,
   source and debugging chips, mode, language, Help, About and Feedback. High contrast is not
   offered as an in-app toggle; the default light and dark modes (alongside OS forced-colors support)
