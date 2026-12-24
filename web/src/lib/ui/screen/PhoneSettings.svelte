@@ -5,7 +5,8 @@
   does (the sentence itself is About's, which comes after the first paint); then Open recording
   while the debugging details are shown, page navigation (Tester, Polling rate), Games and Help,
   each of which closes the menu. About, Privacy and Feedback live in the bottom footer instead so
-  links are not duplicated between the footer and the hamburger menu. Help opens Help's home in a
+  links are not duplicated between the footer and the hamburger menu, and appear here only when the
+  connected sideways home tester hides the footer to fit one screen. Help opens Help's home in a
   new tab on the website, and in Help's own window in the app. In two columns where the screen is
   wide enough, as on a phone held sideways.
 -->
@@ -54,6 +55,18 @@
   /** A device whose main pointer is a finger: every row is a finger's height. A narrow window on a
    * computer keeps them an ordinary menu's. */
   const touch = new MediaQuery('pointer: coarse');
+  /** Whether the 1-line WebFooter is hidden (locked landscape home tester with a connected pad),
+   * in which case Feedback, About and Privacy appear here so they stay reachable without ever
+   * duplicating a visible footer. */
+  const footerHidden = $derived(
+    screen.view === 'home' &&
+      (screen.focusMode || (screen.sideways && screen.shownOf(controllers).length > 0))
+  );
+  const LINKS = [
+    ['feedback', m.feedback],
+    ['about', m.about],
+    ['privacy', m.privacy_title]
+  ] as const;
 
   const PAGES = [
     ['/', m.nav_tester],
@@ -157,6 +170,19 @@
         }}>{m.help_title()}</button
       >
     </li>
+    {#if footerHidden}
+      {#each LINKS as [dialog, text] (dialog)}
+        <li>
+          <button
+            type="button"
+            onclick={() => (
+              done(),
+              openDialog(dialog, undefined, { shallow: screen.view !== 'home' })
+            )}>{text()}</button
+          >
+        </li>
+      {/each}
+    {/if}
   </ul>
 </div>
 

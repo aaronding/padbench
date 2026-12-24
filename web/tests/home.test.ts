@@ -39,22 +39,29 @@ test('every page names its own address on padbench.com as the canonical one', as
   for (const tag of [canonical, url, title]) await expect(tag).toHaveCount(1);
 });
 
+// Guards WebKit's interleaved container-query layout pass (exercised under `just test-e2e-all`),
+// where replacing .pad-frame without a persistent .pad-carousel::before sizer transiently collapsed
+// the carousel and clamped scrollY upward near the bottom of the page.
 test('scrolling to the bottom of the home page holds steady while the landing preview cycles', async ({
   page
 }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   const xbox = page.getByRole('button', { name: 'Xbox', exact: true });
   const ps5 = page.getByRole('button', { name: 'PS5', exact: true });
   await expect(xbox).toHaveAttribute('aria-pressed', 'true');
 
-  const bottom = await page.evaluate(() => {
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    return window.scrollY;
+  const { bottom, maxScroll } = await page.evaluate(() => {
+    const root = document.documentElement;
+    const maxScroll = root.scrollHeight - window.innerHeight;
+    window.scrollTo(0, root.scrollHeight);
+    return { bottom: window.scrollY, maxScroll };
   });
-  expect(bottom).toBeGreaterThan(0);
+  expect(maxScroll).toBeGreaterThan(300);
+  expect(Math.abs(bottom - maxScroll)).toBeLessThanOrEqual(1);
 
   // Wait for the 4s auto-carousel to transition from Xbox to PS5 while scrolled to the bottom.
   await expect(ps5).toHaveAttribute('aria-pressed', 'true', { timeout: 6_000 });
-  expect(await page.evaluate(() => window.scrollY)).toBe(bottom);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - bottom)).toBeLessThanOrEqual(1);
 });

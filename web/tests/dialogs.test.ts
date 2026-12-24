@@ -323,6 +323,12 @@ test("on a phone, the top bar's menu holds settings and navigation, while the fo
   page
 }) => {
   await phoneBrowser(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [null, null, null, null]
+    });
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
@@ -351,6 +357,34 @@ test("on a phone, the top bar's menu holds settings and navigation, while the fo
   expect(Math.round(box.width)).toBe(390);
   await page.goBack();
   await expect(privacy).toBeHidden();
+
+  // Held sideways with a connected pad, the home tester locks to one screen and hides the footer,
+  // so Settings surfaces Feedback, About and Privacy there without ever duplicating a visible footer.
+  await page.setViewportSize({ width: 734, height: 343 });
+  await page.evaluate(() => {
+    const pad = {
+      id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b12)',
+      index: 0,
+      connected: true,
+      mapping: 'standard',
+      timestamp: performance.now(),
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
+    };
+    Object.defineProperty(Navigator.prototype, 'getGamepads', {
+      configurable: true,
+      value: () => [pad, null, null, null]
+    });
+    const event = new Event('gamepadconnected');
+    Object.defineProperty(event, 'gamepad', { value: pad });
+    window.dispatchEvent(event);
+  });
+  await expect(foot).toBeHidden();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await menu.getByRole('tab', { name: 'Settings', exact: true }).click();
+  for (const dialogLink of ['Feedback', 'About', 'Privacy']) {
+    await expect(menu.getByRole('button', { name: dialogLink, exact: true })).toBeVisible();
+  }
 });
 
 // The language is a box with its name drawn over it, so the name must be as tall as the box, and as
