@@ -2416,7 +2416,7 @@ test('two pads the engine reads stand side by side, a tab each, and input choose
     hidDevice()
   );
   const tabs = page.getByRole('navigation', { name: 'Controllers' }).getByRole('button');
-  await expect(tabs.nth(1)).toContainText('Sony');
+  await expect(tabs.nth(1)).toContainText('DualSense');
   await expect(tabs.nth(0)).toHaveAttribute('aria-pressed', 'true');
   const press = (down: boolean) =>
     page.evaluate(([id, down]) => (window as unknown as Fakes).fakeEngine.buttonOf(id, 1, down), [

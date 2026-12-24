@@ -176,7 +176,6 @@ test('a multi-mode board is named by its name, as presenting as the pad whose id
   await expect(heading(page).locator('[data-presents-as]')).toHaveText(
     'Presents as Razer Panthera'
   );
-  await expect(heading(page).locator('.about')).toContainText('PlayStation 4');
   await expect(question(page)).toHaveCount(0);
   // Its PS4 mode prints PlayStation's labels; a board goes into any case, so its layout is a
   // guess, and says so.

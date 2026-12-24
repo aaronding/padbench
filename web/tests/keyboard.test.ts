@@ -576,8 +576,9 @@ test('the fighting-game test watching the keyboard holds its test area, where a 
   page
 }) => {
   await keyboardOn(page);
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
-  await page.getByRole('button', { name: 'Fighting game', exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await nav.getByRole('button', { name: 'Games', exact: true }).click();
+  await nav.getByRole('button', { name: 'Fighting game', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Fighting-game test' });
   await expect(dialog.locator('[data-history]')).toBeAttached();
   // The keyboard's one test area is in the dialog, where it is played.
@@ -612,8 +613,9 @@ test("the shoot 'em up test watching the keyboard holds its test area, where the
   page
 }) => {
   await keyboardOn(page);
-  await page.getByRole('button', { name: 'Games', exact: true }).click();
-  await page.getByRole('button', { name: "Shoot 'em up", exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await nav.getByRole('button', { name: 'Games', exact: true }).click();
+  await nav.getByRole('button', { name: "Shoot 'em up", exact: true }).click();
   const dialog = page.getByRole('dialog', { name: "Shoot 'em up test" });
   const field = dialog.locator('[data-field]');
   await expect(field).toBeVisible();
