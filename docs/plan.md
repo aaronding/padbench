@@ -397,12 +397,14 @@ The project can be developed and built from Windows, macOS or Linux.
   cell for each source, so a new source asks for its cells, and `checklist.test.ts` beside it, a
   unit test Vitest runs with the rest, fails when a test it names is no longer one Playwright
   lists, or a reason disagrees with what that source declares, and counts the gaps as its todos.
-- **Fast checks per change, full verification before PR.** Each change or commit runs only the fast
-  checks of the part it touches (`just lint check test` for `web/`, `just worker-check worker-test`
-  for `worker/`, and the engine's or host's own checks for `engine/` or `desktop/`), skipping
-  end-to-end tests while iterating, and before its pull request (and each later push to it) a branch
-  runs every check of the parts it reaches: `just verify-web` for the website and the Worker, and
-  `just verify` once it reaches the engine or the host. A change to one part, or to its recipes in
+- **Fast checks per change, full verification only when opening an approved PR.** Each change or
+  commit runs only the fast checks of the part it touches (`just lint check test` for `web/`,
+  `just worker-check worker-test` for `worker/`, and the engine's or host's own checks for
+  `engine/` or `desktop/`), skipping end-to-end tests while iterating. A pull request is opened
+  only after the user has verified the change and given approval; only then (before opening the pull
+  request, and before each later push to it) does the branch run every check of the parts it
+  reaches: `just verify-web` for the website and the Worker, and `just verify` once it reaches the
+  engine or the host. A change to one part, or to its recipes in
   the `justfile`, needs nothing of the others, and a change to the docs needs no check at all, since
   nothing reads them. Within the website, the end-to-end tests take most of `just verify-web`'s
   time; when targeted end-to-end coverage is explicitly wanted for one module (the games,
@@ -3217,15 +3219,17 @@ status bar.
   desktop app, or in Focus mode on the website, the screen locks to the viewport with no page
   scroll: a grid of the top bar, the stage (its heading, with the chosen pad's name and its tools,
   the drawing and the cards in the unified page-view grid), the Raw panel docked on the right when
-  open, and (in the app) the compact status bar. On the website outside Focus mode, disconnecting
-  shows a clean `<h1>` banner ("Online Gamepad & Controller Tester") over a 12-column standby
-  hardware workbench (an auto-cycling sliding preview of real Xbox Series X|S, PS5 DualSense and
-  Switch Pro Controller drawings with click-to-highlight buttons on the left and four standby
-  diagnostic cards on the right), and connecting swaps that top workbench to the live tester framed
-  with its own workbench bar (Pad 1–4 tabs when multiple pads are connected, `Raw` toggle, and Focus
-  mode button) while keeping the below-the-fold guide, FAQs and 1-line website footer scrollable
-  beneath. The dedicated `/polling-rate-test` page shares the same shell so connected controllers
-  persist across navigation.
+  open, and (in the app) the compact status bar. On the website outside Focus mode, `/` keeps one
+  persistent three-row workbench skeleton before and after a controller connects (matching
+  `/polling-rate-test`): an `<h1>` banner ("Online Gamepad & Controller Tester"), a standalone
+  full-width control bar (`WAITING FOR CONTROLLER` + preview layout pills when disconnected;
+  the chosen controller's name or Pad 1–4 tabs, pad tools, `Raw` toggle, and Focus mode button when
+  connected), and a `1fr : 1fr` two-column workbench (the controller stage card with its two-row
+  Buttons footer on the left, and the four core Gamepad-API-capable diagnostic cards — Sticks/SOCD,
+  Triggers, Polling rate, and Vibrate/Game tests — in a `2×2` grid on the right, with WebHID
+  hardware cards such as Motion, Light and Adaptive Triggers in a secondary row beneath), while
+  keeping the below-the-fold guide, FAQs and 1-line website footer scrollable beneath. The dedicated
+  `/polling-rate-test` page shares the same shell so connected controllers persist across navigation.
   A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's reflow rule
   requires; in the app the top bar, its title bar, stays at the window's top as the page scrolls,
   so the window's buttons are always at hand. Nothing bounces past the page's edges, in a browser
@@ -3237,11 +3241,12 @@ status bar.
   bar, the Raw panel and the status bar keep the window's width.
 - **Still while it reads.** The drawing and the cards are laid out from the stage's width and the
   pad's capabilities, never from live input: outside phones, a wide stage (`>= 72rem`) places the
-  drawing above Buttons in the left column, the diagnostic cards (Sticks or Opposite directions,
-  Vibrate, Polling rate, Motion) in a 2×2 grid in the right column, and hardware write cards (Light,
-  Triggers) across the bottom row; narrower stages (including when Raw opens beside the stage) stack
-  the drawing, Buttons, diagnostic cards and extras cleanly with no wasted whitespace. A press or a
-  moving stick never resizes or moves the drawing: the Buttons card has a tile for every control
+  unified controller stage card (drawing above the two-row Buttons footer) in the left column, the
+  four universal diagnostic cards (Sticks/Opposite directions/Directions, Triggers, Polling rate,
+  and Vibrate or Game tests) in a locked `2×2` grid in the right column, and optional WebHID
+  hardware cards (Motion, Light, Adaptive Triggers) across the secondary bottom row; narrower stages
+  (including when Raw opens beside the stage) stack the left stage card, `2×2` diagnostic cards and
+  extras cleanly with no wasted whitespace. A press or a moving stick never resizes or moves the drawing: the Buttons card has a tile for every control
   from the start, and its tiles, the cards' cells and the stick circles keep their size whatever
   they say.
   Nor do the numbers flicker: a resting stick that drifts, as a DualSense's does, moves a little
@@ -4003,10 +4008,18 @@ source reports it:
   the Sticks card's place, which these have no sticks for, what the pad does with left and right,
   and with up and down, held together, as the Controller tab shows it (see Details panel), Not
   checked until the SOCD check or play says, with Check, which opens the check, and its "?", whose
-  Read more opens Help's article on SOCD.
-- **Polling rate,** where the source counts a rate, through WebHID and in the app, never through the
-  Gamepad API: in Hz, the latest, and at the end of its line, in smaller type, the highest since the
-  pad connected, and where it counts anything but every report, a word on what. Every report,
+  Read more opens Help's article on SOCD. A stickless arcade or fight-pad layout that does not take
+  the SOCD check shows live eight-way directional input (`Directions`) in that slot instead.
+- **Triggers,** in the top-right slot of the `2×2` grid: for analog triggers, twin left and right
+  vertical travel wells showing live 0–100% pull, release and press thresholds, peak hold marks, and
+  Peak, Min and State figures with Reset; for click-only triggers (such as a Switch Pro
+  Controller's ZL and ZR, arcade sticks, leverless boards or the keyboard), twin digital switch
+  indicators showing live pressed state and latest hold duration.
+- **Polling rate,** in the bottom-left slot of the `2×2` grid: through WebHID and in the app, in Hz, the latest, and at the end of its line, in smaller type, the highest since the
+  pad connected, and where it counts anything but every report, a word on what; through the
+  browser's Gamepad API, an on-demand browser-sampled rate (badged with the ~250 Hz browser cap)
+  alongside an inline one-click action encouraging the player to switch the controller to WebHID for
+  true USB report timing and jitter. Every report,
   through WebHID or the engine, needs none: the figure is the pad's polling rate. An Xbox pad in the
   app, whose state XInput passes on only when it changes, says "Rotate a stick to measure", since a
   moving stick changes in every report, so the rate then reaches the pad's; a count capped by the
