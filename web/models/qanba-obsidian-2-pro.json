@@ -1,0 +1,10 @@
+{
+  "brand": "Qanba",
+  "name": "Obsidian 2 Pro",
+  "layout": "arcade",
+  "labels": "playstation",
+  "family": "ps5",
+  "extras": ["touchpad"],
+  "ids": [{ "id": "2c22:2706", "bus": "usb" }],
+  "names": ["^(QANBA USA, ?LLC )?Qanba Obsidian 2 Pro Arcade Joystick$"]
+}
