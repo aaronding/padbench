@@ -25,6 +25,8 @@
   import { getScreen } from '../screen/screen-state.svelte';
   import { ROUTED, closeDialog, openDialog, openDialogOf, type ShallowDialog } from './dialogs';
 
+  let { standalone = false }: { standalone?: boolean } = $props();
+
   const open = $derived(openDialogOf(page));
   const close = () => closeDialog(page);
   const parts = $derived(laterParts());
@@ -75,8 +77,16 @@
   });
 </script>
 
-{#if About}<About open={open === 'about'} onclose={close} />{/if}
-{#if Privacy}<Privacy open={open === 'privacy'} onclose={close} />{/if}
+{#if About}<About
+    open={open === 'about'}
+    onclose={close}
+    primary={standalone && open === 'about'}
+  />{/if}
+{#if Privacy}<Privacy
+    open={open === 'privacy'}
+    onclose={close}
+    primary={standalone && open === 'privacy'}
+  />{/if}
 {#if parts}
   <parts.FeedbackDialog open={open === 'feedback'} onclose={close} />
   <parts.SourcesDialog open={open === 'source'} onclose={close} />

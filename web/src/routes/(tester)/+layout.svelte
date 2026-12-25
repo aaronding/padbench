@@ -14,6 +14,9 @@
   let baseView = $state<TesterView>('home');
   const routeId = $derived(page.route.id ?? '');
   const isDialogRoute = $derived(routeId.endsWith('/about') || routeId.endsWith('/privacy'));
+  // Direct/prerendered visits to /about or /privacy omit the homepage editorial content and H1
+  // so those routes do not duplicate /, while opening them from / keeps the page height steady.
+  const standaloneDialog = $derived(isDialogRoute && !page.state.fromTester);
 
   $effect.pre(() => {
     if (routeId.endsWith('/polling-rate-test')) baseView = 'polling';
@@ -25,4 +28,4 @@
   );
 </script>
 
-<Screen {view} {children} />
+<Screen {view} dialogRoute={standaloneDialog} {children} />

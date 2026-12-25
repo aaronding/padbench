@@ -82,6 +82,8 @@
   import { xboxMotorsShow, xboxStage } from './xbox';
   import { laterParts, loadLater } from '../later.svelte';
 
+  let { homeHeading = true }: { homeHeading?: boolean } = $props();
+
   let app = $state(inApp());
   onMount(() => {
     app = inApp();
@@ -382,7 +384,11 @@
 
   {#if webBench && padShown && parts}
     <div class="wb-banner">
-      <h1 class="page-h1">{m.site_home_h1()}</h1>
+      {#if homeHeading}
+        <h1 class="page-h1">{m.site_home_h1()}</h1>
+      {:else}
+        <p class="page-h1">{m.site_home_h1()}</p>
+      {/if}
       <span class="platforms">{m.site_home_platforms()}</span>
     </div>
     <div class="sub-bar">
@@ -587,7 +593,7 @@
     {/snippet}
     <div class="empty" class:landing>
       {#if landing}
-        <Landing pad={ghost} bind:paused {ended} onreplay={replay} />
+        <Landing pad={ghost} bind:paused {ended} {homeHeading} onreplay={replay} />
       {:else}
         <!-- Why there is no landing, over the empty pad. -->
         <div class="prompt">

@@ -38,7 +38,11 @@
   import { setLaterAccess } from '../later-context';
   import { laterFailed, laterParts, loadLater, loadLaterAfterPaint } from '../later.svelte';
 
-  let { view = 'home', children }: { view?: TesterView; children?: Snippet } = $props();
+  let {
+    view = 'home',
+    dialogRoute = false,
+    children
+  }: { view?: TesterView; dialogRoute?: boolean; children?: Snippet } = $props();
 
   const controllers = getControllers();
   const screen = new Screen(controllers);
@@ -197,7 +201,7 @@
 >
   <TopBar />
   {#if view === 'home'}
-    <Stage />
+    <Stage homeHeading={!dialogRoute} />
     <!-- On a phone the details are in its menu instead. -->
     {#if !screen.phone}
       <DetailsPanel />
@@ -207,7 +211,9 @@
     {/if}
     {#if !locked}
       <div class="below">
-        <HomeContent />
+        {#if !dialogRoute}
+          <HomeContent />
+        {/if}
         <WebFooter />
       </div>
     {/if}
@@ -229,7 +235,7 @@
   {@render children?.()}
 {/if}
 
-<Dialogs />
+<Dialogs standalone={dialogRoute} />
 <Announcer />
 
 <style>

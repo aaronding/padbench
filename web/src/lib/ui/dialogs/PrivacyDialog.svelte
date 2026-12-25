@@ -14,7 +14,11 @@
   import { inApp } from '../screen/window';
   import Dialog from './Dialog.svelte';
 
-  let { open, onclose }: { open: boolean; onclose: () => void } = $props();
+  let {
+    open,
+    onclose,
+    primary = false
+  }: { open: boolean; onclose: () => void; primary?: boolean } = $props();
 
   /** Inside the app, rather than on the website. */
   let app = $state(false);
@@ -30,6 +34,7 @@
 <Dialog
   {open}
   {onclose}
+  {primary}
   name="privacy"
   title={m.privacy_title()}
   address="padbench.com/privacy"

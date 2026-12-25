@@ -34,11 +34,13 @@
     pad,
     paused = $bindable(false),
     ended = false,
+    homeHeading = true,
     onreplay
   }: {
     pad: Snippet<[Snippet]>;
     paused?: boolean;
     ended?: boolean;
+    homeHeading?: boolean;
     onreplay?: () => void;
   } = $props();
 
@@ -224,7 +226,11 @@
 <div class="landing-wrap" data-landing>
   <section class="web-landing" aria-labelledby="landing-title">
     <div class="banner">
-      <h1 id="landing-title" class="page-h1">{m.site_home_h1()}</h1>
+      {#if homeHeading}
+        <h1 id="landing-title" class="page-h1">{m.site_home_h1()}</h1>
+      {:else}
+        <p id="landing-title" class="page-h1">{m.site_home_h1()}</p>
+      {/if}
       <span class="platforms">{m.site_home_platforms()}</span>
     </div>
 
