@@ -20,6 +20,7 @@
     title,
     address,
     name,
+    primary = false,
     wide = false,
     wider = false,
     widest = false,
@@ -33,6 +34,8 @@
     address?: string;
     /** Which dialog this is, for the page's tests. */
     name: string;
+    /** Whether the dialog's title is the page's main heading (standalone /about and /privacy). */
+    primary?: boolean;
     wide?: boolean;
     /** Wider still, for two columns side by side, as the shoot 'em up test's. */
     wider?: boolean;
@@ -110,7 +113,11 @@
     <div class="frame cut">
       <span class="scanlines" aria-hidden="true"></span>
       <div class="head">
-        <h2 {id}>{title}</h2>
+        {#if primary}
+          <h1 {id}>{title}</h1>
+        {:else}
+          <h2 {id}>{title}</h2>
+        {/if}
         {#if address}
           <span class="address">{address}</span>
         {/if}
@@ -229,6 +236,7 @@
       border-block-end: 1px solid var(--border-subtle);
     }
 
+    h1,
     h2 {
       margin: 0;
       font-size: 17px;

@@ -53,10 +53,20 @@ test('the close button goes back too, so Forward opens the dialog again', async 
 });
 
 test('/about and /privacy are prerendered, and open with their dialog', async ({ page }) => {
-  // What a search engine fetches: the dialog's text in the page's own HTML.
-  const html = await (await page.request.get('/privacy')).text();
-  expect(html).toContain('<title>Privacy · PadBench</title>');
-  expect(html).toContain('Your data stays on this device unless you choose to send it.');
+  // What a search engine fetches: the dialog's text in the page's own HTML, with its own <h1>
+  // and without the home page's below-the-fold SEO guide duplicated underneath it.
+  const privacyHtml = await (await page.request.get('/privacy')).text();
+  expect(privacyHtml).toContain('<title>Privacy · PadBench</title>');
+  expect(privacyHtml).toContain('Your data stays on this device unless you choose to send it.');
+  expect(privacyHtml).not.toContain('data-seo-content');
+  expect(privacyHtml).toMatch(/<h1\b[^>]*>Privacy<\/h1>/);
+  expect(privacyHtml).not.toMatch(/<h1\b[^>]*>Online Gamepad/);
+
+  const aboutHtml = await (await page.request.get('/about')).text();
+  expect(aboutHtml).toContain('<title>About · PadBench</title>');
+  expect(aboutHtml).not.toContain('data-seo-content');
+  expect(aboutHtml).toMatch(/<h1\b[^>]*>About PadBench<\/h1>/);
+  expect(aboutHtml).not.toMatch(/<h1\b[^>]*>Online Gamepad/);
 
   await page.goto('/about');
   const about = page.getByRole('dialog', { name: 'About PadBench' });
@@ -66,6 +76,9 @@ test('/about and /privacy are prerendered, and open with their dialog', async ({
   await expect(about).toBeHidden();
   await expect(page).toHaveURL(/\/$/);
   await expect(page).toHaveTitle('Gamepad Tester – Controller, Drift & Polling Rate · PadBench');
+  // Once on /, the homepage guide and its H1 are mounted.
+  await expect(page.locator('[data-seo-content]')).toBeVisible();
+  await expect(page.locator('h1#landing-title')).toHaveText('Online Gamepad & Controller Tester');
 });
 
 test("/privacy says what the website keeps and how to erase it, and nothing of the app's", async ({

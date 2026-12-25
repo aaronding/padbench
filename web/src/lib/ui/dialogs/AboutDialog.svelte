@@ -10,7 +10,11 @@
   import Dialog from './Dialog.svelte';
   import { version } from '../../../../package.json';
 
-  let { open, onclose }: { open: boolean; onclose: () => void } = $props();
+  let {
+    open,
+    onclose,
+    primary = false
+  }: { open: boolean; onclose: () => void; primary?: boolean } = $props();
 
   const CONTACT = 'contact@padbench.com';
 
@@ -31,7 +35,14 @@
   ] as const;
 </script>
 
-<Dialog {open} {onclose} name="about" title={m.about_title()} address="padbench.com/about">
+<Dialog
+  {open}
+  {onclose}
+  {primary}
+  name="about"
+  title={m.about_title()}
+  address="padbench.com/about"
+>
   <p>{m.about_what()}</p>
   <dl class="facts">
     <dt>{m.about_version()}</dt>
