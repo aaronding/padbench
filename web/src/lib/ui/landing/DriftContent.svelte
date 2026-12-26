@@ -97,15 +97,20 @@
           </li>
         {/each}
       </ol>
-      <a
-        class="card-link"
-        href={href('/help/sticks')}
-        target="_blank"
-        rel="noopener"
-        onclick={intoHelp}
-      >
-        {m.drift_guide_link()} →
-      </a>
+      <div class="card-links">
+        <a
+          class="card-link"
+          href={href('/help/sticks')}
+          target="_blank"
+          rel="noopener"
+          onclick={intoHelp}
+        >
+          {m.drift_guide_link()} →
+        </a>
+        <a class="card-link" href={href('/')}>
+          {m.drift_circularity_link()} →
+        </a>
+      </div>
     </article>
 
     <article class="card cut large-card">
@@ -240,8 +245,15 @@
       padding: 20px;
     }
 
-    .large-card > .card-link {
+    .large-card > .card-link,
+    .large-card > .card-links {
       margin-block-start: auto;
+    }
+
+    .card-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
     }
 
     .card-head {

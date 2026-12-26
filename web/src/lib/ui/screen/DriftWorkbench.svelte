@@ -47,9 +47,7 @@
   import Icon from '../Icon.svelte';
   import { getLaterAccess } from '../later-context';
   import { nameOf, tabNames } from '../names';
-  import { isPad } from '../pad/layouts';
   import PadFrame from '../pad/PadFrame.svelte';
-  import { DRAWINGS } from '../pad/skins';
   import XboxSeriesPreview from '../pad/XboxSeriesPreview.svelte';
   import { hasWebHid } from '../pad-source';
   import { getPadWrites } from '../pad-writes.svelte';
@@ -154,6 +152,11 @@
     maximumFractionDigits: 1,
     signDisplay: 'negative'
   });
+  const wholePercent = new Intl.NumberFormat(getLocale(), {
+    style: 'percent',
+    maximumFractionDigits: 0
+  });
+  const integer = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 0 });
   const decimal = new Intl.NumberFormat(getLocale(), {
     minimumFractionDigits: 3,
     maximumFractionDigits: 3
@@ -257,9 +260,11 @@
       const releases = combineReleases(completed, rest);
       const offset = Math.hypot(x, y);
       const moved = trace.moved(x, y, now);
-      const dirX = rest ? rest.latest.x : x;
-      const dirY = rest ? rest.latest.y : y;
-      const dirOffset = rest ? rest.latest.offset : offset;
+      // Derive Drift, Direction, and Rest jitter from the same governing release (`rest.settled`)
+      // so all three readings always describe the exact same measurement.
+      const dirX = rest ? rest.settled.x : x;
+      const dirY = rest ? rest.settled.y : y;
+      const dirOffset = rest ? rest.settled.offset : offset;
       return {
         present: true,
         approximate,
@@ -268,7 +273,7 @@
         offset,
         moved,
         drift: rest?.drift,
-        wander: rest?.latest.wander,
+        wander: rest?.settled.wander,
         radius: rest?.radius,
         high: Boolean(rest && !approximate && driftHigh(rest)),
         releaseCount: rest?.releases ?? 0,
@@ -331,6 +336,21 @@
   const rightFalse = $derived(countFalseMoves(rightStick.releases, rightDz));
   const totalReleases = $derived(leftStick.releases.length + rightStick.releases.length);
 
+  // A stick is outside its dead zone when any recorded release exceeds it, its measured resting
+  // drift exceeds it (including an untouched stick on connection), or it is currently resting past it.
+  const leftOutsideDz = $derived(
+    leftStick.present &&
+      (leftFalse.count > 0 ||
+        (leftStick.drift !== undefined && leftStick.drift > leftDz / 100 + 1e-9) ||
+        (!leftStick.moved && !leftOut.inside))
+  );
+  const rightOutsideDz = $derived(
+    rightStick.present &&
+      (rightFalse.count > 0 ||
+        (rightStick.drift !== undefined && rightStick.drift > rightDz / 100 + 1e-9) ||
+        (!rightStick.moved && !rightOut.inside))
+  );
+
   const recommendedShared = $derived.by(() => {
     const vals = [leftStick.recommendedPct, rightStick.recommendedPct].filter(
       (v): v is number => v !== undefined
@@ -341,7 +361,7 @@
   const overallStatus = $derived.by((): 'standby' | 'ok' | 'warn' | 'high' => {
     if (!controller || (!leftStick.present && !rightStick.present)) return 'standby';
     if (leftStick.high || rightStick.high) return 'high';
-    if (leftFalse.count > 0 || rightFalse.count > 0) return 'warn';
+    if (leftOutsideDz || rightOutsideDz) return 'warn';
     if (leftStick.drift === undefined && rightStick.drift === undefined) return 'standby';
     return 'ok';
   });
@@ -413,35 +433,41 @@
         : controller.info.source === 'engine'
           ? m.polling_ui_src_engine()
           : m.polling_ui_src_api();
-    const text = formatDriftSummary({
-      controllerName: nameOf(controller, controllers),
-      sourceLabel,
-      recommendedSharedPct: recommendedShared,
-      left: {
-        label: m.drift_ui_left_stick(),
-        present: leftStick.present,
-        approximate: leftStick.approximate,
-        drift: leftStick.drift,
-        wander: leftStick.wander,
-        releases: leftStick.releaseCount,
-        recommendedPct: leftStick.recommendedPct,
-        deadZonePct: leftDz,
-        falseMoves: leftFalse.count,
-        falseTotal: leftFalse.total
-      },
-      right: {
-        label: m.drift_ui_right_stick(),
-        present: rightStick.present,
-        approximate: rightStick.approximate,
-        drift: rightStick.drift,
-        wander: rightStick.wander,
-        releases: rightStick.releaseCount,
-        recommendedPct: rightStick.recommendedPct,
-        deadZonePct: rightDz,
-        falseMoves: rightFalse.count,
-        falseTotal: rightFalse.total
-      }
+    const stickSummary = (
+      label: string,
+      stick: StickView,
+      dzPct: number,
+      falseMoves: { count: number; total: number }
+    ) => ({
+      label,
+      present: stick.present,
+      driftText: formatDriftValue(stick),
+      directionText: stick.present ? DIR_LABELS[stick.direction]() : '—',
+      wanderText: formatWanderValue(stick),
+      releasesText: integer.format(stick.releaseCount),
+      recommendedText:
+        stick.recommendedPct === undefined ? '—' : wholePercent.format(stick.recommendedPct / 100),
+      deadZoneText: wholePercent.format(dzPct / 100),
+      falseHitsText: integer.format(falseMoves.count),
+      falseTotalText: integer.format(falseMoves.total)
     });
+    const text = formatDriftSummary(
+      {
+        controllerName: nameOf(controller, controllers),
+        sourceLabel,
+        recommendedSharedText:
+          recommendedShared === undefined
+            ? undefined
+            : wholePercent.format(recommendedShared / 100),
+        left: stickSummary(m.drift_ui_left_stick(), leftStick, leftDz, leftFalse),
+        right: stickSummary(m.drift_ui_right_stick(), rightStick, rightDz, rightFalse)
+      },
+      {
+        header: m.drift_summary_header,
+        recommended: m.drift_summary_rec,
+        stick: m.drift_summary_stick
+      }
+    );
     try {
       await navigator.clipboard.writeText(text);
       copied = true;
@@ -660,11 +686,6 @@
                   skin={drawn.skin}
                 />
               {/key}
-              <parts.PadStatus
-                {controller}
-                board={!isPad(drawn.layout)}
-                at={drawn.skin && DRAWINGS[drawn.skin].status}
-              />
             {:else}
               <PadFrame layout="pad" skin="xbox-series"><XboxSeriesPreview /></PadFrame>
             {/if}
@@ -695,7 +716,7 @@
 
             <dl class="metric-row">
               <div>
-                <dt>{m.drift_ui_max_offset()}</dt>
+                <dt>{m.stick_drift()}</dt>
                 <dd
                   class="num"
                   class:accent-val={row.stick.drift !== undefined && !row.stick.high}
@@ -761,7 +782,7 @@
         <div class="legend-items">
           <span><i class="leg-ring"></i>{m.drift_ui_legend_releases()}</span>
           <span><i class="leg-dot"></i>{m.drift_ui_legend_rest()}</span>
-          <span><i class="leg-max"></i>{m.drift_ui_legend_max()}</span>
+          <span><i class="leg-max"></i>{m.stick_drift()}</span>
           <span><i class="leg-thresh"></i>{m.drift_ui_legend_threshold()}</span>
         </div>
         <a
@@ -789,6 +810,7 @@
             class:ok={overallStatus === 'ok'}
             class:warn={overallStatus === 'warn'}
             class:high={overallStatus === 'high'}
+            data-dz-status={overallStatus}
           >
             <span class="ok-dot"></span>
             {overallStatusText}
@@ -880,11 +902,7 @@
           </div>
         </div>
 
-        <div
-          class="verdict-line"
-          class:warn={leftFalse.count > 0 || rightFalse.count > 0}
-          data-false-moves
-        >
+        <div class="verdict-line" class:warn={leftOutsideDz || rightOutsideDz} data-false-moves>
           <span class="verdict-icon" aria-hidden="true">i</span>
           <span>
             {m.drift_ui_dz_false_moves({
@@ -1139,16 +1157,27 @@
       align-items: stretch;
     }
 
-    @media (max-width: 64em) {
-      .drift-grid {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-
     .right-col {
       display: grid;
       gap: 14px;
       align-content: start;
+    }
+
+    @media (max-width: 64em) {
+      .drift-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .right-col {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+      }
+    }
+
+    @media (max-width: 48em) {
+      .right-col {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
 
     .card {
@@ -1289,8 +1318,9 @@
 
     /* Grid-paper dual-reticle stage */
     .visual-stage {
+      flex: 1 1 auto;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(130px, 0.85fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1.2fr) minmax(110px, 0.72fr) minmax(0, 1.2fr);
       align-items: center;
       gap: 10px;
       padding: 18px 16px;
@@ -1311,22 +1341,12 @@
       user-select: none;
     }
 
-    @media (max-width: 44em) {
-      .visual-stage {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .center-pad {
-        display: none;
-      }
-    }
-
     .reticle-wrap {
       position: relative;
       display: grid;
       place-items: center;
       inline-size: 100%;
-      max-inline-size: 210px;
+      max-inline-size: 252px;
       margin-inline: auto;
     }
 
@@ -1455,8 +1475,10 @@
     .center-pad {
       display: flex;
       align-items: center;
+      align-self: end;
       gap: 6px;
       min-inline-size: 0;
+      padding-block-end: 8px;
     }
 
     .leader {
@@ -1468,9 +1490,33 @@
 
     .pad-mini {
       position: relative;
-      flex: 0 1 160px;
+      flex: 0 1 136px;
       inline-size: 100%;
       container-type: inline-size;
+    }
+
+    @media (max-width: 48em) {
+      .visual-stage {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px 10px;
+      }
+
+      .center-pad {
+        grid-column: 1 / -1;
+        order: 3;
+        align-self: center;
+        justify-content: center;
+        padding-block: 10px 0;
+        border-block-start: 1px dashed var(--border-subtle);
+      }
+
+      .leader {
+        display: none;
+      }
+
+      .pad-mini {
+        flex: 0 1 180px;
+      }
     }
 
     /* Per-stick metrics & dead-zone sliders */
@@ -1498,16 +1544,25 @@
 
     .stick-head {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px 8px;
+      gap: 8px;
+      min-block-size: 24px;
+      min-inline-size: 0;
+    }
+
+    .stick-head h3 {
+      flex: none;
+      white-space: nowrap;
     }
 
     .rest-badge {
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      min-inline-size: 0;
+      max-inline-size: 100%;
       padding: 2px 7px;
       border: 1px solid var(--border-subtle);
       background: var(--surface);
@@ -1515,6 +1570,9 @@
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .rest-badge.ok {
@@ -1548,6 +1606,7 @@
       font-size: 11px;
       color: var(--text-muted);
       margin-block-end: 2px;
+      white-space: nowrap;
     }
 
     .metric-row dd {

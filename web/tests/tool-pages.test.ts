@@ -10,14 +10,14 @@ async function fakeGamepad(page: Page): Promise<void> {
       value: () => [...slots]
     });
     Object.assign(window, {
-      connectPad() {
+      connectPad(axes: [number, number, number, number] = [0, 0, 0, 0]) {
         const pad = {
           id,
           index: 0,
           connected: true,
           mapping: 'standard',
           timestamp: performance.now(),
-          axes: [0, 0, 0, 0],
+          axes: [...axes],
           buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }))
         };
         slots[0] = pad;
@@ -69,13 +69,14 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
 }) => {
   await fakeGamepad(page);
   await page.goto('/stick-drift-test');
-  await expect(page).toHaveTitle('Stick Drift & Circularity Test – Dead Zone Checker · PadBench');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Stick Drift & Circularity Test'
-  );
+  await expect(page).toHaveTitle('Stick Drift Test – Dead Zone & Centering Checker · PadBench');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Stick Drift Test');
   await expect(page.locator('footer.status')).toHaveAttribute('data-gamepad', 'live');
   await expect(page.getByText('Waiting for controller')).toBeVisible();
   await expect(page.locator('[data-tool-page="drift"] [data-empty-pad]')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /Test 32-sector circularity in the full tester/ })
+  ).toHaveAttribute('href', '/');
 
   // Top navigation keeps Polling rate 2nd and Stick drift 3rd.
   const navLinks = page
@@ -83,42 +84,114 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
     .locator('.tool-links a');
   await expect(navLinks).toHaveText(['Tester', 'Polling rate', 'Stick drift']);
 
-  // Connect controller and simulate a push + spring-back release settling at 8% East on Left stick.
-  await page.evaluate(() => (window as unknown as { connectPad(): void }).connectPad());
+  // At 1024px, Dead zone guide and Each release sit side by side.
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const resultBox = await page.locator('.result-card').boundingBox();
+  const historyBox = await page.locator('.history-card').boundingBox();
+  expect(resultBox).not.toBeNull();
+  expect(historyBox).not.toBeNull();
+  expect(Math.abs(resultBox!.y - historyBox!.y)).toBeLessThan(4);
+  expect(historyBox!.x).toBeGreaterThanOrEqual(resultBox!.x + resultBox!.width - 2);
+
+  // At 701px, both reticles sit side by side on row 1 with the controller drawing centered below.
+  await page.setViewportSize({ width: 701, height: 900 });
+  const leftReticle = await page.locator('[data-reticle="left"]').boundingBox();
+  const rightReticle = await page.locator('[data-reticle="right"]').boundingBox();
+  const centerPad = await page.locator('.center-pad').boundingBox();
+  expect(leftReticle).not.toBeNull();
+  expect(rightReticle).not.toBeNull();
+  expect(centerPad).not.toBeNull();
+  expect(Math.abs(leftReticle!.y - rightReticle!.y)).toBeLessThan(4);
+  expect(rightReticle!.x).toBeGreaterThan(leftReticle!.x);
+  expect(centerPad!.height).toBeGreaterThan(20);
+  expect(centerPad!.y).toBeGreaterThanOrEqual(leftReticle!.y + leftReticle!.height - 2);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // Connect controller with left stick already resting 8% east (0 releases).
+  await page.evaluate(() =>
+    (window as unknown as { connectPad(axes?: [number, number, number, number]): void }).connectPad(
+      [0.08, 0, 0, 0]
+    )
+  );
   await expect(page.locator('[data-tool-page="drift"] [data-empty-pad]')).toHaveCount(0);
-
-  await page.evaluate(() =>
-    (window as unknown as { setAxes(a: [number, number, number, number]): void }).setAxes([
-      1, 0, 0, 0
-    ])
-  );
-  await page.waitForTimeout(80);
-  await page.evaluate(() =>
-    (window as unknown as { setAxes(a: [number, number, number, number]): void }).setAxes([
-      0.08, 0, 0, 0
-    ])
-  );
-
-  // Wait for RestTrace's 250ms still window + 150ms kept stretch to register the release.
   await expect(page.locator('[data-drift-value="left"]')).toContainText('8%', { timeout: 5_000 });
-  await expect(page.locator('[data-drift-dir="left"]')).toHaveText('E');
-  await expect(page.locator('[data-release-count]')).toContainText('1');
-  await expect(page.locator('[data-recommended-dz]')).toHaveText('8%');
 
-  // Lowering the left dead zone below 8% flags a false move.
+  // Lowering dead zone to 5% with zero releases must warn rather than report "Centering OK".
   const leftSlider = page.getByRole('slider', { name: 'Left stick Dead zone' });
   await leftSlider.fill('5');
-  await expect(page.locator('[data-false-moves]')).toContainText('L 5% (1/1)');
+  await expect(page.locator('[data-stick-col="left"]')).toContainText('Past dead zone');
+  await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'warn');
 
-  // Applying recommended dead zone brings false moves back to 0/1.
+  // Left card fills down to its legend bar without dead bottom whitespace, and both stick heads
+  // stay the same height with no wrapping layout shift.
+  const mainBox = await page.locator('.main-card').boundingBox();
+  const legendBox = await page.locator('.legend-bar').boundingBox();
+  const leftHead = await page.locator('[data-stick-col="left"] .stick-head').boundingBox();
+  const rightHead = await page.locator('[data-stick-col="right"] .stick-head').boundingBox();
+  expect(mainBox).not.toBeNull();
+  expect(legendBox).not.toBeNull();
+  expect(leftHead).not.toBeNull();
+  expect(rightHead).not.toBeNull();
+  expect(mainBox!.y + mainBox!.height - (legendBox!.y + legendBox!.height)).toBeLessThanOrEqual(24);
+  expect(Math.abs(leftHead!.height - rightHead!.height)).toBeLessThan(2);
+
+  const release = async (pushX: number, restX: number, expectedCount: string) => {
+    await page.evaluate(
+      (x) =>
+        (window as unknown as { setAxes(a: [number, number, number, number]): void }).setAxes([
+          x,
+          0,
+          0,
+          0
+        ]),
+      pushX
+    );
+    await page.waitForTimeout(80);
+    await page.evaluate(
+      (x) =>
+        (window as unknown as { setAxes(a: [number, number, number, number]): void }).setAxes([
+          x,
+          0,
+          0,
+          0
+        ]),
+      restX
+    );
+    await expect(page.locator('[data-release-count]')).toContainText(expectedCount, {
+      timeout: 5_000
+    });
+  };
+
+  // Three releases (18% E, 6% W, 2% E): governing 2nd-largest release is 6% W, not 6% paired with E.
+  await release(1, 0.18, '1');
+  await release(-1, -0.06, '2');
+  await release(1, 0.02, '3');
+
+  await expect(page.locator('[data-drift-value="left"]')).toContainText('6%');
+  await expect(page.locator('[data-drift-dir="left"]')).toHaveText('W');
+  await expect(page.locator('[data-recommended-dz]')).toHaveText('6%');
+  await expect(page.locator('[data-false-moves]')).toContainText('L 5% (2/3)');
+
+  // Applying recommended dead zone updates the slider to 6% (leaving only the 18% outlier past it).
   await page.getByRole('button', { name: 'Apply recommended' }).click();
-  await expect(page.locator('[data-false-moves]')).toContainText('L 8% (0/1)');
+  await expect(page.locator('[data-false-moves]')).toContainText('L 6% (1/3)');
 
-  // Navigating to the full tester keeps the connected controller intact.
+  // Raising dead zone to 18% clears all false moves and brings the guide status to OK.
+  await leftSlider.fill('18');
+  await expect(page.locator('[data-false-moves]')).toContainText('L 18% (0/3)');
+  await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'ok');
+
+  // Navigating to the full tester keeps the connected controller intact and exposes the Sticks
+  // card's "Full test →" link back to /stick-drift-test.
   await page
     .getByRole('navigation', { name: 'Main navigation' })
     .getByRole('link', { name: 'Tester' })
     .click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('#stage [data-pad-name]')).toContainText('Sony DualSense');
+  await expect(page.locator('#stage [data-tile="sticks"] a.full-test')).toHaveAttribute(
+    'href',
+    '/stick-drift-test'
+  );
 });

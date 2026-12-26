@@ -77,7 +77,10 @@ export interface Rest {
 /** What is known of a stick's rest at a moment, from its releases so far. */
 export interface RestMeasure {
   /** The latest release, the one still going on included. */
-  readonly latest: Rest;
+  latest: Rest;
+  /** The release governing `drift`: untouched rest before any release, the furthest for 1–2
+   * releases, or the second furthest from 3 onward. */
+  settled: Rest;
   /** How far from centre it reads once let go: the furthest release, or the second furthest once
    * there are three. */
   drift: number;
@@ -176,6 +179,8 @@ interface Stretch {
   y: number;
 }
 
+const zero = (): Rest => ({ x: 0, y: 0, offset: 0, wander: 0 });
+
 /** One stick's rest, from its releases. Feed it every reading in order with `sample`; ask it with
  * `measure`. Not reactive. */
 export class RestTrace {
@@ -203,10 +208,10 @@ export class RestTrace {
   readonly #stretchSums = new Sums();
   /** The releases so far: how many, the two furthest, the latest, the latest wanders, and a
    * flat ring buffer (x, y, offset, wander) of the latest completed releases. */
-  #releases = 0;
-  #furthest = 0;
-  #second = 0;
-  readonly #latest: Rest = { x: 0, y: 0, offset: 0, wander: 0 };
+  historyCount = 0;
+  #furthest = zero();
+  #second = zero();
+  readonly #latest = zero();
   readonly #wanders = new Float64Array(WANDER_KEPT);
   /** Flat ring buffer of the latest `RELEASES_KEPT` completed releases (`[x, y, offset, wander]`). */
   readonly historyBuffer = new Float64Array(RELEASES_KEPT * 4);
@@ -214,29 +219,25 @@ export class RestTrace {
   historyVersion = 0;
   /** Before any release, the latest untouched stretch stands in for one. */
   #untouched = false;
-  readonly #untouchedRest: Rest = { x: 0, y: 0, offset: 0, wander: 0 };
+  readonly #untouchedRest = zero();
   /** Scratch for a window's halves, what a stretch leaves out, the stretch going on as it would
    * be kept, and the wanders' median, so that measuring allocates nothing. */
   readonly #early = new Sums();
   readonly #late = new Sums();
   readonly #lag = new Sums();
   readonly #kept = new Sums();
-  readonly #going: Rest = { x: 0, y: 0, offset: 0, wander: 0 };
+  readonly #going = zero();
   readonly #sorted = new Float64Array(WANDER_KEPT + 1);
   /** What `measure` answers, written afresh by each call. */
   readonly #measured: RestMeasure = {
-    latest: { x: 0, y: 0, offset: 0, wander: 0 },
+    latest: zero(),
+    settled: zero(),
     drift: 0,
     radius: 0,
     releases: 0,
     agreed: false,
     ongoing: false
   };
-
-  /** Total completed releases written to `historyBuffer` since connection or reset. */
-  get historyCount(): number {
-    return this.#releases;
-  }
 
   /** Takes a reading at `t`, normalised, with up negative. A row that comes after a later time
    * was asked for, as a batch after a stall does, counts from that time. */
@@ -272,7 +273,7 @@ export class RestTrace {
         ? this.#kept.rest(this.#going)
         : undefined;
     const counted = stretch?.kind === 'release' && going !== undefined;
-    const releases = this.#releases + (counted ? 1 : 0);
+    const releases = this.historyCount + (counted ? 1 : 0);
     const measured = this.#measured;
     measured.releases = releases;
     measured.ongoing = counted;
@@ -284,7 +285,7 @@ export class RestTrace {
             ? this.#untouchedRest
             : undefined;
       if (!rest) return undefined;
-      Object.assign(measured.latest, rest);
+      measured.latest = measured.settled = rest;
       measured.drift = rest.offset;
       measured.radius = Math.min(STILL_WITHIN, rest.offset + 3 * rest.wander);
       measured.agreed = false;
@@ -293,14 +294,16 @@ export class RestTrace {
     let furthest = this.#furthest;
     let second = this.#second;
     if (counted) {
-      if (going.offset > furthest) {
+      if (going.offset > furthest.offset) {
         second = furthest;
-        furthest = going.offset;
-      } else if (going.offset > second) second = going.offset;
+        furthest = going;
+      } else if (going.offset > second.offset) second = going;
     }
-    Object.assign(measured.latest, counted ? going : this.#latest);
-    measured.drift = releases >= 3 ? second : furthest;
-    measured.agreed = releases >= 2 && second >= measured.drift - DRIFT_AGREE;
+    const settled = releases >= 3 ? second : furthest;
+    measured.latest = counted ? going : this.#latest;
+    measured.settled = settled;
+    measured.drift = settled.offset;
+    measured.agreed = releases >= 2 && second.offset >= measured.drift - DRIFT_AGREE;
     const wander = this.#typicalWander(counted ? going.wander : undefined);
     measured.radius = Math.min(STILL_WITHIN, measured.drift + 3 * wander);
     return measured;
@@ -309,8 +312,9 @@ export class RestTrace {
   /** Forgets the releases, so they are measured again; a stick still now starts a stretch that
    * counts as untouched, as at connection. */
   reset(): void {
-    this.#releases = 0;
-    this.#furthest = this.#second = 0;
+    this.historyCount = 0;
+    this.#furthest = zero();
+    this.#second = zero();
     this.#untouched = false;
     this.#touched = false;
     this.#sprung = undefined;
@@ -321,7 +325,7 @@ export class RestTrace {
   /** The median wander of the latest releases, and of the one going on, if any. */
   #typicalWander(going: number | undefined): number {
     const sorted = this.#sorted;
-    const kept = Math.min(this.#releases, WANDER_KEPT);
+    const kept = Math.min(this.historyCount, WANDER_KEPT);
     const n = kept + (going === undefined ? 0 : 1);
     // Sorted by insertion, in place, so that asking allocates nothing.
     for (let k = 0; k < n; k++) {
@@ -470,20 +474,23 @@ export class RestTrace {
       return;
     }
     const rest = kept.rest(this.#latest);
-    this.#wanders[this.#releases % WANDER_KEPT] = rest.wander;
-    const base = (this.#releases % RELEASES_KEPT) * 4;
-    this.historyBuffer[base] = rest.x;
-    this.historyBuffer[base + 1] = rest.y;
-    this.historyBuffer[base + 2] = rest.offset;
-    this.historyBuffer[base + 3] = rest.wander;
-    this.#releases++;
+    this.#wanders[this.historyCount % WANDER_KEPT] = rest.wander;
+    const b = this.historyBuffer;
+    const base = (this.historyCount % RELEASES_KEPT) * 4;
+    b[base] = rest.x;
+    b[base + 1] = rest.y;
+    b[base + 2] = rest.offset;
+    b[base + 3] = rest.wander;
+    this.historyCount++;
     this.historyVersion++;
     // One push makes one release: a stretch that opens again in the same rest is not another,
     // while a push since this stretch began still counts.
     if (this.#sprung !== undefined && this.#sprung <= stretch.began) this.#sprung = undefined;
-    if (rest.offset > this.#furthest) {
+    if (rest.offset > this.#furthest.offset) {
       this.#second = this.#furthest;
-      this.#furthest = rest.offset;
-    } else if (rest.offset > this.#second) this.#second = rest.offset;
+      this.#furthest = { ...rest };
+    } else if (rest.offset > this.#second.offset) {
+      this.#second = { ...rest };
+    }
   }
 }

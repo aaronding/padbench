@@ -124,8 +124,8 @@ script runs, and its words come from `web/messages/` like every other string.
   security policy needs no hash for it, and SvelteKit adds none.
 - **Headings:** on the website, the logo and the name sit in a link (`<a>`) in the top bar, and
   each page's own title is its `<h1>`: the home page's banner ("Online Gamepad & Controller
-  Tester"), the dedicated tool pages' headings ("Controller Polling Rate Test" and "Stick Drift &
-  Circularity Test"), and Help's titles (Help, Frequently asked
+  Tester"), the dedicated tool pages' headings ("Controller Polling Rate Test" and "Stick Drift
+  Test"), and Help's titles (Help, Frequently asked
   questions, or the article's title), with sections as `<h2>` and subheadings as `<h3>`. In the
   desktop app, the logo and the name stay the `<h1>` in the title bar and the empty state's
   headline is an `<h2>`.

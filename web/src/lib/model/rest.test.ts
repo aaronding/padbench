@@ -85,14 +85,33 @@ describe('RestTrace', () => {
     let t = release(trace, 0, 0.02, 0);
     t = release(trace, t, 0, 0.06);
     expect(trace.measure(t)!.drift).toBeCloseTo(0.06, 2);
+    expect(trace.measure(t)!.settled).toMatchObject({
+      x: expect.closeTo(0, 2),
+      y: expect.closeTo(0.06, 2),
+      offset: expect.closeTo(0.06, 2)
+    });
     t = release(trace, t, 0.03, 0);
     const rest = trace.measure(t)!;
     expect(rest.releases).toBe(3);
     expect(rest.drift).toBeCloseTo(0.03, 2);
     expect(rest.latest.offset).toBeCloseTo(0.03, 2);
+    expect(rest.settled.x).toBeCloseTo(0.03, 2);
     // Pushed again, so the third is kept and none is going on: still the second furthest.
     t = feed(trace, t, t + 150_000, 4000, () => [1, 0]);
     expect(trace.measure(t)).toMatchObject({ releases: 3, drift: expect.closeTo(0.03, 2) });
+
+    // Governing release keeps its own direction and wander even when the latest release is elsewhere.
+    const mixed = new RestTrace();
+    let m = release(mixed, 0, 0.18, 0);
+    m = release(mixed, m, -0.06, 0);
+    m = release(mixed, m, 0.02, 0);
+    const settled = mixed.measure(m)!;
+    expect(settled.releases).toBe(3);
+    expect(settled.drift).toBeCloseTo(0.06, 2);
+    expect(settled.latest.x).toBeCloseTo(0.02, 2);
+    expect(settled.settled.x).toBeCloseTo(-0.06, 2);
+    expect(settled.settled.y).toBeCloseTo(0, 2);
+    expect(settled.settled.offset).toBeCloseTo(0.06, 2);
   });
 
   it('reads a drift past 10% as high only once two releases agree on it', () => {

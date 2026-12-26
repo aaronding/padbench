@@ -28,9 +28,9 @@ const PAGES: Record<string, { title: string; description: string }> = {
       "Measure your controller's true polling rate (125–1000 Hz), report interval median, jitter, and dropped packet gaps over USB or Bluetooth using WebHID in Chrome or Edge."
   },
   '/stick-drift-test': {
-    title: 'Stick Drift & Circularity Test – Dead Zone Checker · PadBench',
+    title: 'Stick Drift Test – Dead Zone & Centering Checker · PadBench',
     description:
-      'Test your controller for stick drift, resting offset, recommended game dead zone, and 32-sector circularity in your browser. Works with PS5, Xbox, and Switch controllers.'
+      'Test your controller for stick drift, resting offset, per-release scatter, and recommended game dead zone in your browser. Works with PS5, Xbox, and Switch controllers.'
   },
   '/about': {
     title: 'About · PadBench',

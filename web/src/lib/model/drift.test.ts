@@ -30,6 +30,7 @@ describe('drift helpers', () => {
     expect(recommendedDeadZonePct(undefined)).toBeUndefined();
     const make = (radius: number): RestMeasure => ({
       latest: { x: 0, y: 0, offset: 0, wander: 0 },
+      settled: { x: 0, y: 0, offset: 0, wander: 0 },
       drift: radius,
       radius,
       agreed: true,
@@ -71,6 +72,7 @@ describe('drift helpers', () => {
     }));
     const ongoing: RestMeasure = {
       latest: { x: 0.12, y: 0, offset: 0.12, wander: 0.005 },
+      settled: { x: 0.12, y: 0, offset: 0.12, wander: 0.005 },
       drift: 0.12,
       radius: 0.135,
       agreed: true,
@@ -84,45 +86,55 @@ describe('drift helpers', () => {
     expect(combineReleases(completed, { ...ongoing, ongoing: false })).toBe(completed);
   });
 
-  it('counts false moves past the chosen dead zone and formats bar positions & summary', () => {
+  it('counts false moves past the chosen dead zone and formats localized summaries', () => {
     const releases = [{ offset: 0.02 }, { offset: 0.08 }, { offset: 0.11 }, { offset: 0.15 }];
     expect(countFalseMoves(releases, 10)).toEqual({ count: 2, total: 4 });
     expect(countFalseMoves(releases, 15)).toEqual({ count: 0, total: 4 });
     expect(barPercent(0.1)).toBeCloseTo(33.333, 2);
 
-    const text = formatDriftSummary({
-      controllerName: 'Sony DualSense',
-      sourceLabel: 'WebHID',
-      recommendedSharedPct: 8,
-      left: {
-        label: 'Left stick',
-        present: true,
-        approximate: false,
-        drift: 0.042,
-        wander: 0.003,
-        releases: 6,
-        recommendedPct: 6,
-        deadZonePct: 10,
-        falseMoves: 0,
-        falseTotal: 6
+    const text = formatDriftSummary(
+      {
+        controllerName: 'Sony DualSense',
+        sourceLabel: 'WebHID',
+        recommendedSharedText: '8%',
+        left: {
+          label: '左スティック',
+          present: true,
+          driftText: '4.2%',
+          directionText: '東',
+          wanderText: '±0.003',
+          releasesText: '6',
+          recommendedText: '6%',
+          deadZoneText: '10%',
+          falseHitsText: '0',
+          falseTotalText: '6'
+        },
+        right: {
+          label: '右スティック',
+          present: true,
+          driftText: '約6.8%',
+          directionText: '西',
+          wanderText: '±0.004',
+          releasesText: '6',
+          recommendedText: '8%',
+          deadZoneText: '10%',
+          falseHitsText: '1',
+          falseTotalText: '6'
+        }
       },
-      right: {
-        label: 'Right stick',
-        present: true,
-        approximate: true,
-        drift: 0.068,
-        wander: 0.004,
-        releases: 6,
-        recommendedPct: 8,
-        deadZonePct: 10,
-        falseMoves: 1,
-        falseTotal: 6
+      {
+        header: ({ controller, source }) => `PadBench ドリフトテスト — ${controller} (${source})`,
+        recommended: ({ pct }) => `推奨デッドゾーン: ${pct}`,
+        stick: ({ label, drift, dir, wander, releases: count, rec, dz, hits, total }) =>
+          `${label}: ドリフト ${drift} · 方向 ${dir} · ジッター ${wander} · リリース ${count} · 推奨 ${rec} · 誤入力(${dz}): ${hits}/${total}`
       }
-    });
-    expect(text).toContain('Sony DualSense (WebHID)');
-    expect(text).toContain('Recommended dead zone: 8%');
-    expect(text).toContain('Left stick: Drift 4.2%');
-    expect(text).toContain('Right stick: Drift ≈6.8%');
+    );
+    expect(text).toContain('PadBench ドリフトテスト — Sony DualSense (WebHID)');
+    expect(text).toContain('推奨デッドゾーン: 8%');
+    expect(text).toContain('左スティック: ドリフト 4.2% · 方向 東');
+    expect(text).toContain('右スティック: ドリフト 約6.8% · 方向 西');
+    expect(text).not.toContain('Recommended dead zone');
+    expect(text).not.toContain('False moves');
   });
 
   it('decodes RestTrace ring buffer chronologically after wrapping past 40 releases', () => {

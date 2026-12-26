@@ -84,11 +84,16 @@ export class StickTrace {
   readonly reach = new Float64Array(SECTORS);
   /** Moves on whenever the reach grows or is forgotten, so a drawing of it is redrawn only then. */
   reachVersion = 0;
-  readonly restTrace = new RestTrace();
+  readonly #rest = new RestTrace();
+
+  /** Exposes the underlying RestTrace for per-release history inspection. */
+  get restTrace(): RestTrace {
+    return this.#rest;
+  }
 
   /** Takes a reading at `t`, with up negative, as the axes are normalised. */
   sample(x: number, y: number, t: Micros): void {
-    this.restTrace.sample(x, y, t);
+    this.#rest.sample(x, y, t);
     // Not Math.hypot, which allocates in V8.
     const r = Math.sqrt(x * x + y * y);
     if (r > REACHING_PAST) {
@@ -103,19 +108,19 @@ export class StickTrace {
 
   /** Where it rests once let go, and its drift, by `now` (see RestTrace). */
   rest(now: Micros): RestMeasure | undefined {
-    return this.restTrace.measure(now);
+    return this.#rest.measure(now);
   }
 
   /** How far from centre it reads once let go, by `now`. */
   drift(now: Micros): number | undefined {
-    return this.restTrace.measure(now)?.drift;
+    return this.#rest.measure(now)?.drift;
   }
 
   /** Whether a reading at `now` shows the stick at rest: within its drift and three times its
    * typical wander of centre, once it has been let go. The Raw tab asks this, and the stage's
    * drawing and the Sticks card through `moved`, so they agree. */
   atRest(x: number, y: number, now: Micros): boolean {
-    const rest = this.restTrace.measure(now);
+    const rest = this.#rest.measure(now);
     return rest !== undefined && Math.sqrt(x * x + y * y) <= rest.radius + REST_SLACK;
   }
 
@@ -168,7 +173,7 @@ export class StickTrace {
   reset(): void {
     this.reach.fill(0);
     this.reachVersion++;
-    this.restTrace.reset();
+    this.#rest.reset();
   }
 }
 

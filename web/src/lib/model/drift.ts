@@ -149,36 +149,61 @@ export function countFalseMoves(
 export interface StickSummaryInput {
   readonly label: string;
   readonly present: boolean;
-  readonly approximate: boolean;
-  readonly drift: number | undefined;
-  readonly wander: number | undefined;
-  readonly releases: number;
-  readonly recommendedPct: number | undefined;
-  readonly deadZonePct: number;
-  readonly falseMoves: number;
-  readonly falseTotal: number;
+  readonly driftText: string;
+  readonly directionText: string;
+  readonly wanderText: string;
+  readonly releasesText: string;
+  readonly recommendedText: string;
+  readonly deadZoneText: string;
+  readonly falseHitsText: string;
+  readonly falseTotalText: string;
 }
 
-/** Formats a concise plain-text stick drift report for clipboard sharing / warranty claims. */
-export function formatDriftSummary(input: {
-  controllerName: string;
-  sourceLabel: string;
-  recommendedSharedPct: number | undefined;
-  left: StickSummaryInput;
-  right: StickSummaryInput;
-}): string {
-  const lines = [`PadBench Stick Drift Test — ${input.controllerName} (${input.sourceLabel})`];
-  if (input.recommendedSharedPct !== undefined) {
-    lines.push(`Recommended dead zone: ${input.recommendedSharedPct}%`);
+export interface DriftSummaryTemplates {
+  readonly header: (args: { controller: string; source: string }) => string;
+  readonly recommended: (args: { pct: string }) => string;
+  readonly stick: (args: {
+    label: string;
+    drift: string;
+    dir: string;
+    wander: string;
+    releases: string;
+    rec: string;
+    dz: string;
+    hits: string;
+    total: string;
+  }) => string;
+}
+
+/** Formats a localized plain-text stick drift report for clipboard sharing / warranty claims. */
+export function formatDriftSummary(
+  input: {
+    controllerName: string;
+    sourceLabel: string;
+    recommendedSharedText: string | undefined;
+    left: StickSummaryInput;
+    right: StickSummaryInput;
+  },
+  templates: DriftSummaryTemplates
+): string {
+  const lines = [templates.header({ controller: input.controllerName, source: input.sourceLabel })];
+  if (input.recommendedSharedText !== undefined) {
+    lines.push(templates.recommended({ pct: input.recommendedSharedText }));
   }
   for (const stick of [input.left, input.right]) {
     if (!stick.present) continue;
-    const prefix = stick.approximate ? '≈' : '';
-    const drift = stick.drift === undefined ? '—' : `${prefix}${(stick.drift * 100).toFixed(1)}%`;
-    const wander = stick.wander === undefined ? '—' : `±${(stick.wander * 100).toFixed(1)}%`;
-    const rec = stick.recommendedPct === undefined ? '—' : `${stick.recommendedPct}%`;
     lines.push(
-      `${stick.label}: Drift ${drift} · Wander ${wander} · Releases ${stick.releases} · Rec. DZ ${rec} · False moves @${stick.deadZonePct}%: ${stick.falseMoves}/${stick.falseTotal}`
+      templates.stick({
+        label: stick.label,
+        drift: stick.driftText,
+        dir: stick.directionText,
+        wander: stick.wanderText,
+        releases: stick.releasesText,
+        rec: stick.recommendedText,
+        dz: stick.deadZoneText,
+        hits: stick.falseHitsText,
+        total: stick.falseTotalText
+      })
     );
   }
   return lines.join('\n');

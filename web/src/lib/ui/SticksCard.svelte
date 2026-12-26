@@ -23,6 +23,8 @@
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { resolve } from '$app/paths';
+  import type { Pathname } from '$app/types';
   import { normalizeAxis } from '$lib/input/contract';
   import type { Controller } from '$lib/input/controllers.svelte';
   import { webUsb } from '$lib/input/hid/webusb-types';
@@ -30,8 +32,9 @@
   import { NumberPace } from '$lib/model/axes';
   import { driftHigh } from '$lib/model/rest';
   import { m } from '$lib/paraglide/messages.js';
-  import { getLocale } from '$lib/paraglide/runtime';
+  import { getLocale, localizeHref } from '$lib/paraglide/runtime';
   import Explain from './Explain.svelte';
+  import Icon from './Icon.svelte';
   import { getPadWrites } from './pad-writes.svelte';
   import StickCircle from './StickCircle.svelte';
   import SticksFrame, { type Figure, type StickSide } from './SticksFrame.svelte';
@@ -210,9 +213,15 @@
 
 {#snippet actions()}
   <Explain explanation={EXPLAINED.sticks} />
-  <button type="button" class="link reset" onclick={() => controller.stats.resetTraces()}
-    >{m.sticks_reset()}</button
-  >
+  <span class="head-actions">
+    <button type="button" class="link reset" onclick={() => controller.stats.resetTraces()}
+      >{m.sticks_reset()}</button
+    >
+    <a class="full-test" href={resolve(localizeHref('/stick-drift-test') as Pathname)}>
+      <Icon name="crosshair" />
+      <span>{m.tile_rate_more()}</span>
+    </a>
+  </span>
 {/snippet}
 
 <SticksFrame
@@ -258,8 +267,53 @@
     }
 
     /* At the head's end. */
-    .reset {
+    .head-actions {
       margin-inline-start: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .full-test {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      block-size: 22px;
+      padding-inline: 8px;
+      border: 1px solid color-mix(in oklab, var(--accent) 58%, var(--extra));
+      border-radius: 2px;
+      background: linear-gradient(
+        135deg,
+        color-mix(in oklab, var(--accent) 16%, var(--surface)),
+        color-mix(in oklab, var(--extra) 18%, var(--surface))
+      );
+      color: var(--accent-text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      transition:
+        background 140ms ease,
+        border-color 140ms ease,
+        color 140ms ease,
+        box-shadow 140ms ease;
+    }
+
+    .full-test :global(.icon) {
+      inline-size: 12px;
+      block-size: 12px;
+    }
+
+    .full-test:hover {
+      border-color: var(--accent);
+      background: linear-gradient(135deg, var(--fill-start), var(--fill-end));
+      color: var(--on-accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+
+    :global(:where(:root[data-app])) .full-test {
+      display: none;
     }
 
     .link:hover {
