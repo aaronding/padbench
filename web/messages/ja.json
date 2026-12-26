@@ -1236,7 +1236,6 @@
   "drift_diag_wear_b": "静止ジッターが大きくバラつきが見られます。清掃またはスティックモジュールの交換を検討してください。",
   "drift_diag_snag_t": "特定方向の引っかかり ({dir}から)",
   "drift_diag_snag_b": "通常は戻りますが、{dir}から離した際に大きくズレます。キャップや外枠の干渉を確認してください。",
-  "drift_preset_label": "プリセット",
   "drift_preset_default": "標準",
   "drift_ui_tab_wave": "X/Y波形",
   "drift_ui_wave_p2p": "ノイズ {value}",

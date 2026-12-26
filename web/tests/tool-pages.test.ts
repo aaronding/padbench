@@ -84,21 +84,20 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
     .locator('.tool-links a');
   await expect(navLinks).toHaveText(['Tester', 'Polling rate', 'Stick drift']);
 
-  // At 1024px, Dead zone guide and Each release sit side by side, with Snapback stacked below Each release.
+  // At 1024px, Row 2 puts Live X/Y across the top with Each release and Snapback side by side below it.
   await page.setViewportSize({ width: 1024, height: 800 });
-  const resultBox = await page.locator('.result-card').boundingBox();
+  const waveBox1024 = await page.locator('.wave-card').boundingBox();
   const historyBox = await page.locator('.history-card').boundingBox();
   const snapbackBox = await page.locator('.snapback-card').boundingBox();
-  expect(resultBox).not.toBeNull();
+  expect(waveBox1024).not.toBeNull();
   expect(historyBox).not.toBeNull();
   expect(snapbackBox).not.toBeNull();
-  expect(Math.abs(resultBox!.y - historyBox!.y)).toBeLessThan(4);
-  expect(historyBox!.x).toBeGreaterThanOrEqual(resultBox!.x + resultBox!.width - 2);
-  expect(Math.abs(snapbackBox!.x - historyBox!.x)).toBeLessThan(4);
-  expect(snapbackBox!.y).toBeGreaterThanOrEqual(historyBox!.y + historyBox!.height - 2);
+  expect(Math.abs(historyBox!.y - snapbackBox!.y)).toBeLessThan(4);
+  expect(snapbackBox!.x).toBeGreaterThanOrEqual(historyBox!.x + historyBox!.width - 2);
+  expect(historyBox!.y).toBeGreaterThanOrEqual(waveBox1024!.y + waveBox1024!.height - 2);
 
   // At 701px, the controller drawing sits at the top with both reticles side by side below it,
-  // directly above the Left/Right stick settings.
+  // directly above the Offset per release histogram.
   await page.setViewportSize({ width: 701, height: 900 });
   const leftReticle = await page.locator('[data-reticle="left"]').boundingBox();
   const rightReticle = await page.locator('[data-reticle="right"]').boundingBox();
@@ -111,7 +110,23 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   expect(centerPad!.height).toBeGreaterThan(20);
   expect(centerPad!.y + centerPad!.height).toBeLessThanOrEqual(leftReticle!.y + 4);
 
+  // At 1280px desktop, Workbench and Result sit side by side on Row 1, and Live X/Y, Each release,
+  // and Snapback sit side by side on Row 2.
   await page.setViewportSize({ width: 1280, height: 800 });
+  const mainDesktop = await page.locator('.main-card').boundingBox();
+  const resultDesktop = await page.locator('.result-card').boundingBox();
+  const waveDesktop = await page.locator('.wave-card').boundingBox();
+  const histDesktop = await page.locator('.history-card').boundingBox();
+  const snapDesktop = await page.locator('.snapback-card').boundingBox();
+  expect(mainDesktop).not.toBeNull();
+  expect(resultDesktop).not.toBeNull();
+  expect(waveDesktop).not.toBeNull();
+  expect(histDesktop).not.toBeNull();
+  expect(snapDesktop).not.toBeNull();
+  expect(Math.abs(mainDesktop!.y - resultDesktop!.y)).toBeLessThan(4);
+  expect(resultDesktop!.x).toBeGreaterThanOrEqual(mainDesktop!.x + mainDesktop!.width - 2);
+  expect(Math.abs(waveDesktop!.y - histDesktop!.y)).toBeLessThan(4);
+  expect(Math.abs(histDesktop!.y - snapDesktop!.y)).toBeLessThan(4);
 
   // Connect controller with left stick already resting 8% east (0 releases).
   await page.evaluate(() =>
@@ -123,15 +138,15 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-drift-value="left"]')).toContainText('8%', { timeout: 5_000 });
 
   // Clicking the Apex 3% preset lowers both dead zones to 3% and flags the 8% resting stick as
-  // past dead zone. Copy summary sits in the workbench header beside the status pill.
+  // past dead zone. Copy summary sits in the Result card header beside the status pill.
   await expect(
-    page.locator('.main-card .card-head').getByRole('button', { name: 'Copy summary' })
+    page.locator('.result-card .card-head').getByRole('button', { name: 'Copy summary' })
   ).toBeVisible();
   await page.locator('[data-preset="apex"]').click();
   await expect(page.locator('[data-stick-col="left"]')).toContainText('Past dead zone');
 
-  // Dead-zone adjustment lives solely on the draggable Dead zone guide strip chart (no duplicate
-  // sliders inside the left stick panels). Lowering to 5% with zero releases must still warn.
+  // Dead-zone adjustment lives solely on the draggable Offset per release histogram (no duplicate
+  // sliders inside the stick panels). Lowering to 5% with zero releases must still warn.
   await expect(page.locator('[data-stick-col] input[type="range"]')).toHaveCount(0);
   const leftSlider = page.locator('[data-strip-row="left"] input[type="range"]');
   await leftSlider.fill('5');
@@ -208,19 +223,10 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-false-moves]')).toContainText('L 18% (0/3)');
   await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'ok');
 
-  // Live X/Y oscilloscopes sit inside the workbench directly below each circle (flanking the pad)
-  // at ±1.0 scale, with shared legends and ±0.25 zoom toggle in the workbench footer.
-  await expect(page.locator('.visual-stage [data-wave="left"] .wave-line-x')).toBeVisible({
+  // Standalone Live X/Y oscilloscope card sits in Row 2 at ±1.0 scale and toggles to ±0.25 zoom.
+  await expect(page.locator('[data-wave-card] [data-wave="left"] .wave-line-x')).toBeVisible({
     timeout: 5_000
   });
-  const stageReticle = await page.locator('[data-reticle="left"]').boundingBox();
-  const leftWaveBox = await page.locator('[data-wave="left"]').boundingBox();
-  const leftPanelBox = await page.locator('[data-stick-col="left"]').boundingBox();
-  expect(stageReticle).not.toBeNull();
-  expect(leftWaveBox).not.toBeNull();
-  expect(leftPanelBox).not.toBeNull();
-  expect(leftWaveBox!.y).toBeGreaterThanOrEqual(stageReticle!.y + stageReticle!.height - 4);
-  expect(leftPanelBox!.y).toBeGreaterThanOrEqual(leftWaveBox!.y + leftWaveBox!.height - 4);
   await expect(page.locator('[data-wave-stage] [data-wave-scale="full"]')).toHaveAttribute(
     'aria-pressed',
     'true'

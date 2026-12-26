@@ -1238,7 +1238,6 @@
   "drift_diag_wear_b": "Elevated resting jitter and scatter point to a dirty or worn potentiometer. Clean or replace the module.",
   "drift_diag_snag_t": "Directional snag (from {dir})",
   "drift_diag_snag_b": "Most releases return cleanly, with a far outlier when released from {dir}. Inspect the stick cap and gate.",
-  "drift_preset_label": "Presets",
   "drift_preset_default": "Default",
   "drift_ui_tab_wave": "Live X/Y",
   "drift_ui_wave_p2p": "Noise {value}",

@@ -1236,7 +1236,6 @@
   "drift_diag_wear_b": "静止抖动偏大且落点分散，常见于电位器磨损或积灰，可尝试清洁或更换模组。",
   "drift_diag_snag_t": "单向卡滞（自{dir}松手）",
   "drift_diag_snag_b": "多数松手回中正常，但从{dir}方向松手时出现大幅偏移，请检查摇杆帽与限位圈。",
-  "drift_preset_label": "预设",
   "drift_preset_default": "默认",
   "drift_ui_tab_wave": "实时波形",
   "drift_ui_wave_p2p": "峰峰值 {value}",
