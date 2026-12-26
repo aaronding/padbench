@@ -1430,5 +1430,11 @@
   "tile_directions": "方向入力",
   "directions_neutral": "ニュートラル",
   "wb_connect_prompt": "USB または Bluetooth で接続し、いずれかのボタンを押してください",
-  "wb_rate_badge": "~250 Hz / WebHID 1000+ Hz"
+  "wb_rate_badge": "~250 Hz / WebHID 1000+ Hz",
+  "drift_ui_view_auto": "自動",
+  "drift_ui_view_zoom": "拡大",
+  "drift_ui_view_wave": "波形",
+  "drift_ui_center_zoom": "中心拡大",
+  "drift_ui_zoom_scatter": "静止散布",
+  "drift_ui_diag_details": "診断の詳細"
 }

@@ -1430,5 +1430,11 @@
   "tile_directions": "方向鍵",
   "directions_neutral": "回中",
   "wb_connect_prompt": "透過 USB 或藍牙連接控制器，按任意鍵開始測試",
-  "wb_rate_badge": "~250 Hz / WebHID 1000+ Hz"
+  "wb_rate_badge": "~250 Hz / WebHID 1000+ Hz",
+  "drift_ui_view_auto": "自動",
+  "drift_ui_view_zoom": "放大",
+  "drift_ui_view_wave": "波形",
+  "drift_ui_center_zoom": "中心放大",
+  "drift_ui_zoom_scatter": "靜止散點",
+  "drift_ui_diag_details": "診斷詳情"
 }

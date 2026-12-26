@@ -84,20 +84,26 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
     .locator('.tool-links a');
   await expect(navLinks).toHaveText(['Tester', 'Polling rate', 'Stick drift']);
 
-  // At 1024px, Row 2 puts Live X/Y across the top with Each release and Snapback side by side below it.
+  // At 1024px, the main workbench sits full-width on top with the 4 right-side cards in a 2×2 below.
   await page.setViewportSize({ width: 1024, height: 800 });
-  const waveBox1024 = await page.locator('.wave-card').boundingBox();
+  const mainBox1024 = await page.locator('.main-card').boundingBox();
+  const leftCard1024 = await page.locator('[data-stick-col="left"]').boundingBox();
+  const rightCard1024 = await page.locator('[data-stick-col="right"]').boundingBox();
   const historyBox = await page.locator('.history-card').boundingBox();
   const snapbackBox = await page.locator('.snapback-card').boundingBox();
-  expect(waveBox1024).not.toBeNull();
+  expect(mainBox1024).not.toBeNull();
+  expect(leftCard1024).not.toBeNull();
+  expect(rightCard1024).not.toBeNull();
   expect(historyBox).not.toBeNull();
   expect(snapbackBox).not.toBeNull();
+  expect(leftCard1024!.y).toBeGreaterThanOrEqual(mainBox1024!.y + mainBox1024!.height - 2);
+  expect(Math.abs(leftCard1024!.y - rightCard1024!.y)).toBeLessThan(4);
+  expect(rightCard1024!.x).toBeGreaterThanOrEqual(leftCard1024!.x + leftCard1024!.width - 2);
   expect(Math.abs(historyBox!.y - snapbackBox!.y)).toBeLessThan(4);
   expect(snapbackBox!.x).toBeGreaterThanOrEqual(historyBox!.x + historyBox!.width - 2);
-  expect(historyBox!.y).toBeGreaterThanOrEqual(waveBox1024!.y + waveBox1024!.height - 2);
 
   // At 701px, the controller drawing sits at the top with both reticles side by side below it,
-  // directly above the Offset per release histogram.
+  // directly above the unified Dead zone / Offset per release panel.
   await page.setViewportSize({ width: 701, height: 900 });
   const leftReticle = await page.locator('[data-reticle="left"]').boundingBox();
   const rightReticle = await page.locator('[data-reticle="right"]').boundingBox();
@@ -110,23 +116,25 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   expect(centerPad!.height).toBeGreaterThan(20);
   expect(centerPad!.y + centerPad!.height).toBeLessThanOrEqual(leftReticle!.y + 4);
 
-  // At 1280px desktop, Workbench and Result sit side by side on Row 1, and Live X/Y, Each release,
-  // and Snapback sit side by side on Row 2.
+  // At 1280px desktop, the main card occupies the left 50% beside the 2×2 right-side grid
+  // (Left stick | Right stick over Each release | Snapback), matching /.
   await page.setViewportSize({ width: 1280, height: 800 });
   const mainDesktop = await page.locator('.main-card').boundingBox();
-  const resultDesktop = await page.locator('.result-card').boundingBox();
-  const waveDesktop = await page.locator('.wave-card').boundingBox();
+  const leftDesktop = await page.locator('[data-stick-col="left"]').boundingBox();
+  const rightDesktop = await page.locator('[data-stick-col="right"]').boundingBox();
   const histDesktop = await page.locator('.history-card').boundingBox();
   const snapDesktop = await page.locator('.snapback-card').boundingBox();
   expect(mainDesktop).not.toBeNull();
-  expect(resultDesktop).not.toBeNull();
-  expect(waveDesktop).not.toBeNull();
+  expect(leftDesktop).not.toBeNull();
+  expect(rightDesktop).not.toBeNull();
   expect(histDesktop).not.toBeNull();
   expect(snapDesktop).not.toBeNull();
-  expect(Math.abs(mainDesktop!.y - resultDesktop!.y)).toBeLessThan(4);
-  expect(resultDesktop!.x).toBeGreaterThanOrEqual(mainDesktop!.x + mainDesktop!.width - 2);
-  expect(Math.abs(waveDesktop!.y - histDesktop!.y)).toBeLessThan(4);
+  expect(Math.abs(mainDesktop!.y - leftDesktop!.y)).toBeLessThan(4);
+  expect(leftDesktop!.x).toBeGreaterThanOrEqual(mainDesktop!.x + mainDesktop!.width - 2);
+  expect(Math.abs(leftDesktop!.y - rightDesktop!.y)).toBeLessThan(4);
+  expect(rightDesktop!.x).toBeGreaterThanOrEqual(leftDesktop!.x + leftDesktop!.width - 2);
   expect(Math.abs(histDesktop!.y - snapDesktop!.y)).toBeLessThan(4);
+  expect(snapDesktop!.x).toBeGreaterThanOrEqual(histDesktop!.x + histDesktop!.width - 2);
 
   // Connect controller with left stick already resting 8% east (0 releases).
   await page.evaluate(() =>
@@ -138,9 +146,9 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-drift-value="left"]')).toContainText('8%', { timeout: 5_000 });
 
   // Clicking the Apex 3% preset lowers both dead zones to 3% and flags the 8% resting stick as
-  // past dead zone. Copy summary sits in the Result card header beside the status pill.
+  // past dead zone. Copy summary sits in the main card header beside the status pill.
   await expect(
-    page.locator('.result-card .card-head').getByRole('button', { name: 'Copy summary' })
+    page.locator('.main-card .card-head').getByRole('button', { name: 'Copy summary' })
   ).toBeVisible();
   await page.locator('[data-preset="apex"]').click();
   await expect(page.locator('[data-stick-col="left"]')).toContainText('Past dead zone');
@@ -153,17 +161,19 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-stick-col="left"]')).toContainText('Past dead zone');
   await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'warn');
 
-  // Left card fills down to its bottom Offset-per-release strip without dead bottom whitespace,
-  // drops the "Not showing up?" link, and keeps both stick heads equal height with no shift.
+  // Left card fills down to its unified Dead zone panel without dead bottom whitespace, drops the
+  // "Not showing up?" link, and keeps both stick heads equal height with no shift.
   const mainBox = await page.locator('.main-card').boundingBox();
-  const stripBox = await page.locator('.main-card .strip-section').boundingBox();
+  const dzPanelBox = await page.locator('.main-card .dz-panel').boundingBox();
   const leftHead = await page.locator('[data-stick-col="left"] .stick-head').boundingBox();
   const rightHead = await page.locator('[data-stick-col="right"] .stick-head').boundingBox();
   expect(mainBox).not.toBeNull();
-  expect(stripBox).not.toBeNull();
+  expect(dzPanelBox).not.toBeNull();
   expect(leftHead).not.toBeNull();
   expect(rightHead).not.toBeNull();
-  expect(mainBox!.y + mainBox!.height - (stripBox!.y + stripBox!.height)).toBeLessThanOrEqual(24);
+  expect(mainBox!.y + mainBox!.height - (dzPanelBox!.y + dzPanelBox!.height)).toBeLessThanOrEqual(
+    24
+  );
   expect(Math.abs(leftHead!.height - rightHead!.height)).toBeLessThan(2);
   await expect(page.locator('.main-card .missing')).toHaveCount(0);
 
@@ -223,19 +233,17 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-false-moves]')).toContainText('L 18% (0/3)');
   await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'ok');
 
-  // Standalone Live X/Y oscilloscope card sits in Row 2 at ±1.0 scale and toggles to ±0.25 zoom.
-  await expect(page.locator('[data-wave-card] [data-wave="left"] .wave-line-x')).toBeVisible({
+  // Smart viewport inside each stick card shows the zoomed center scatter at rest (auto-widened to
+  // ±0.10 for the 6% drifting left stick) and pins cleanly to the ±1.0 Live X/Y sine wave.
+  const leftPane = page.locator('[data-smart-pane="left"]');
+  await leftPane.locator('[data-view-mode="zoom"]').click();
+  await expect(leftPane).toHaveAttribute('data-active-pane', 'zoom');
+  await expect(leftPane.locator('[data-zoom="left"]')).toHaveAttribute('data-zoom-scale', '0.10');
+  await leftPane.locator('[data-view-mode="wave"]').click();
+  await expect(leftPane).toHaveAttribute('data-active-pane', 'wave');
+  await expect(leftPane.locator('[data-wave="left"] .wave-line-x')).toBeVisible({
     timeout: 5_000
   });
-  await expect(page.locator('[data-wave-stage] [data-wave-scale="full"]')).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
-  await page.locator('[data-wave-stage] [data-wave-scale="zoom"]').click();
-  await expect(page.locator('[data-wave-stage] [data-wave-scale="zoom"]')).toHaveAttribute(
-    'aria-pressed',
-    'true'
-  );
   await expect(page.locator('[data-snapback-card]')).toBeVisible();
   await expect(page.locator('[data-snapback-status]')).toHaveAttribute(
     'data-snapback-status',
