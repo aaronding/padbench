@@ -26,9 +26,9 @@ export const SNAPBACK_HOLD_US = 80_000;
 export const SNAPBACK_WARN = 0.15;
 export const SNAPBACK_HIGH = 0.25;
 
-/** Oscilloscope ring buffer capacity and sampling step (~4 s window at 40 Hz). */
-export const WAVE_POINTS = 160;
-export const WAVE_STEP_US = 25_000;
+/** Oscilloscope ring buffer capacity and sampling step (~4 s window at 50 Hz). */
+export const WAVE_POINTS = 200;
+export const WAVE_STEP_US = 20_000;
 
 export interface SectorStats {
   readonly dir: CompassDir;
@@ -409,7 +409,7 @@ export class StickDiagnostics {
   wavePaths(
     width = 240,
     height = 68,
-    scale = STILL_WITHIN
+    scale = 1
   ): { xPath: string; yPath: string; peakToPeak: number } {
     const count = this.waveCount;
     if (count < 2) return { xPath: '', yPath: '', peakToPeak: 0 };

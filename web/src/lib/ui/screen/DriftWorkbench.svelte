@@ -88,6 +88,7 @@
     sectors: readonly SectorStats[];
     testedDirs: number;
     maxSnapback: number;
+    latestSnapback: number;
     diagnosis: StickDiagnosis;
     paired: readonly PairedRelease[];
   }
@@ -132,6 +133,7 @@
     sectors: EMPTY_SECTORS,
     testedDirs: 0,
     maxSnapback: 0,
+    latestSnapback: 0,
     diagnosis: EMPTY_DIAG,
     paired: []
   };
@@ -149,6 +151,9 @@
     { id: 'fortnite', label: () => 'Fortnite', dz: 8 },
     { id: 'default', label: m.drift_preset_default, dz: 10 }
   ] as const;
+
+  const SNAPBACK_SCALE = 0.5;
+  const SNAPBACK_TICKS = ['0%', '15%', '25%', '50%'] as const;
 
   const controllers = getControllers();
   const screen = getScreen();
@@ -191,8 +196,8 @@
   let leftStick = $state<StickView>(EMPTY_STICK);
   let rightStick = $state<StickView>(EMPTY_STICK);
 
-  // Live X/Y oscilloscope traces & active Card 2 view tab.
-  let historyTab = $state<'releases' | 'wave'>('releases');
+  // Live X/Y sine-wave oscilloscope traces (full ±1.0 by default, optional ±0.25 micro-jitter zoom).
+  let waveZoom = $state<'full' | 'zoom'>('full');
   let leftWave = $state<WaveView>(EMPTY_WAVE);
   let rightWave = $state<WaveView>(EMPTY_WAVE);
 
@@ -397,6 +402,7 @@
         sectors: diag.sectors.map((s) => ({ ...s })),
         testedDirs: diagnosis.testedDirs,
         maxSnapback: diag.maxSnapback,
+        latestSnapback: diag.latestSnapback,
         diagnosis,
         paired: diag.paired.slice()
       };
@@ -414,6 +420,7 @@
         a.releases.length !== b.releases.length ||
         a.testedDirs !== b.testedDirs ||
         Math.abs(a.maxSnapback - b.maxSnapback) > 1e-4 ||
+        Math.abs(a.latestSnapback - b.latestSnapback) > 1e-4 ||
         a.diagnosis.kind !== b.diagnosis.kind ||
         a.diagnosis.worstDir !== b.diagnosis.worstDir ||
         Math.abs(a.x - b.x) > 1e-4 ||
@@ -437,6 +444,7 @@
       return true;
     }
 
+    let lastWaveZoom = waveZoom;
     let frame = 0;
     const tick = () => {
       const nowMs = performance.now();
@@ -478,11 +486,16 @@
         }
       }
 
-      // Refresh live X/Y oscilloscope SVG paths at ~25 Hz when that tab is visible.
-      if (historyTab === 'wave' && nowMs - lastWaveDrawMs >= 40) {
+      // Refresh Live X/Y sine-wave oscilloscope traces below each stick (~30 Hz, or immediately on zoom toggle).
+      const zoomChanged = waveZoom !== lastWaveZoom;
+      if (zoomChanged || nowMs - lastWaveDrawMs >= 33) {
+        lastWaveZoom = waveZoom;
         lastWaveDrawMs = nowMs;
-        leftWave = nextLeft.present ? leftDiag.wavePaths(240, 62) : EMPTY_WAVE;
-        rightWave = nextRight.present ? rightDiag.wavePaths(240, 62) : EMPTY_WAVE;
+        const scale = waveZoom === 'full' ? 1 : DRIFT_RETICLE_SCALE;
+        const lw = nextLeft.present ? leftDiag.wavePaths(240, 56, scale) : EMPTY_WAVE;
+        const rw = nextRight.present ? rightDiag.wavePaths(240, 56, scale) : EMPTY_WAVE;
+        if (lw.xPath !== leftWave.xPath || lw.yPath !== leftWave.yPath) leftWave = lw;
+        if (rw.xPath !== rightWave.xPath || rw.yPath !== rightWave.yPath) rightWave = rw;
       }
 
       frame = requestAnimationFrame(tick);
@@ -801,12 +814,45 @@
       (rightStick.recommendedPct !== undefined && rightStick.recommendedPct !== rightDz)
   );
 
+  const snapHasData = $derived(
+    leftStick.releaseCount > 0 ||
+      rightStick.releaseCount > 0 ||
+      leftStick.maxSnapback > 0 ||
+      rightStick.maxSnapback > 0
+  );
+  const leftSnapPassesDz = $derived(
+    leftStick.present && leftStick.maxSnapback > leftDz / 100 + 1e-9
+  );
+  const rightSnapPassesDz = $derived(
+    rightStick.present && rightStick.maxSnapback > rightDz / 100 + 1e-9
+  );
+  const peakSnapback = $derived(Math.max(leftStick.maxSnapback, rightStick.maxSnapback));
+  const snapbackStatus = $derived.by((): 'standby' | 'ok' | 'warn' | 'high' => {
+    if (!controller || !snapHasData) return 'standby';
+    if (peakSnapback >= SNAPBACK_HIGH) return 'high';
+    if (peakSnapback >= SNAPBACK_WARN || leftSnapPassesDz || rightSnapPassesDz) return 'warn';
+    return 'ok';
+  });
+  const snapbackStatusText = $derived.by(() => {
+    if (snapbackStatus === 'high') return m.drift_snap_high();
+    if (snapbackStatus === 'warn') return m.drift_snap_warn();
+    if (snapbackStatus === 'ok') return m.drift_snap_ok();
+    return m.wb_standby();
+  });
+  const snapbackVerdict = $derived.by(() => {
+    if (!controller || !snapHasData) return m.drift_snap_hint();
+    if (leftSnapPassesDz || rightSnapPassesDz) return m.drift_snap_verdict_warn();
+    if (peakSnapback >= SNAPBACK_WARN) return m.drift_snap_verdict_masked();
+    return m.drift_snap_verdict_ok();
+  });
+
   const stickRows = $derived([
     {
       side: 'left' as Side,
       sideShort: m.drift_ui_side_l(),
       title: m.drift_ui_left_stick(),
       stick: leftStick,
+      wave: leftWave,
       out: leftOut,
       status: leftStatus,
       dz: leftDz,
@@ -817,6 +863,7 @@
       sideShort: m.drift_ui_side_r(),
       title: m.drift_ui_right_stick(),
       stick: rightStick,
+      wave: rightWave,
       out: rightOut,
       status: rightStatus,
       dz: rightDz,
@@ -1026,6 +1073,9 @@
       <!-- Dual Stick Metrics & Dead-Zone Simulator Sliders -->
       <div class="sticks-split">
         {#each stickRows as row (row.side)}
+          {@const scale = waveZoom === 'full' ? 1 : DRIFT_RETICLE_SCALE}
+          {@const dzHalf = Math.min(24, (row.dz / (scale * 100)) * 24)}
+          {@const guideHalf = ((waveZoom === 'full' ? 0.5 : DRIFT_THRESHOLD) / scale) * 24}
           <div class="stick-col" data-stick-col={row.side}>
             <div class="stick-head">
               <h3>{row.title}</h3>
@@ -1065,18 +1115,6 @@
                   {formatWanderValue(row.stick)}
                 </dd>
               </div>
-              <div title={m.drift_ui_snapback_note()}>
-                <dt>{m.drift_ui_snapback()}</dt>
-                <dd
-                  class="num"
-                  class:warn-val={row.stick.maxSnapback >= SNAPBACK_WARN &&
-                    row.stick.maxSnapback < SNAPBACK_HIGH}
-                  class:bad-val={row.stick.maxSnapback >= SNAPBACK_HIGH}
-                  data-drift-snapback={row.side}
-                >
-                  {formatSnapbackValue(row.stick)}
-                </dd>
-              </div>
             </dl>
 
             <label class="dz-control">
@@ -1111,6 +1149,73 @@
                   >{formatCoord(-row.out.y)}</span
                 >
               </span>
+            </div>
+
+            <!-- Live X/Y sine-wave oscilloscope directly under each stick -->
+            <div class="stick-wave" data-wave={row.side}>
+              <div class="wave-head">
+                <div class="wave-labels">
+                  <span class="wave-name">{m.drift_ui_tab_wave()}</span>
+                  <span><i class="wl-x"></i>{m.stick_x()}</span>
+                  <span><i class="wl-y"></i>{m.stick_y()}</span>
+                </div>
+                <div class="wave-tools">
+                  {#if waveZoom === 'zoom' && row.stick.present}
+                    <span class="wave-p2p">
+                      {m.drift_ui_wave_p2p({ value: decimal.format(row.wave.peakToPeak) })}
+                    </span>
+                  {/if}
+                  <div class="scale-toggle" role="group" aria-label={m.drift_ui_tab_wave()}>
+                    <button
+                      type="button"
+                      class:active={waveZoom === 'full'}
+                      aria-pressed={waveZoom === 'full'}
+                      data-wave-scale="full"
+                      onclick={() => (waveZoom = 'full')}
+                    >
+                      ±1.0
+                    </button>
+                    <button
+                      type="button"
+                      class:active={waveZoom === 'zoom'}
+                      aria-pressed={waveZoom === 'zoom'}
+                      data-wave-scale="zoom"
+                      onclick={() => (waveZoom = 'zoom')}
+                    >
+                      ±0.25
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <svg
+                class="wave-svg"
+                viewBox="0 0 240 56"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <rect x="0" y={28 - dzHalf} width="240" height={dzHalf * 2} class="wave-dz-band" />
+                <line x1="0" y1="28" x2="240" y2="28" class="wave-zero" />
+                <line
+                  x1="0"
+                  y1={28 - guideHalf}
+                  x2="240"
+                  y2={28 - guideHalf}
+                  class={waveZoom === 'zoom' ? 'wave-thresh' : 'wave-guide'}
+                />
+                <line
+                  x1="0"
+                  y1={28 + guideHalf}
+                  x2="240"
+                  y2={28 + guideHalf}
+                  class={waveZoom === 'zoom' ? 'wave-thresh' : 'wave-guide'}
+                />
+                {#if row.wave.xPath}
+                  <polyline points={row.wave.xPath} class="wave-line-x" />
+                {/if}
+                {#if row.wave.yPath}
+                  <polyline points={row.wave.yPath} class="wave-line-y" />
+                {/if}
+              </svg>
             </div>
           </div>
         {/each}
@@ -1371,150 +1476,155 @@
         </div>
       </article>
 
-      <!-- Per-Release Sparkline History + Live X/Y Oscilloscope Card -->
+      <!-- Per-Release Sparkline History Card (Last 40 releases) -->
       <article class="card cut history-card">
         <div class="card-head">
           <div class="head-title">
             <span class="head-icon" aria-hidden="true"><Icon name="bars" /></span>
             <div>
-              <h2>
-                {historyTab === 'releases' ? m.drift_ui_history_title() : m.drift_ui_tab_wave()}
-              </h2>
-              <p class="sub-note">
-                {historyTab === 'releases' ? m.drift_ui_history_sub() : m.drift_ui_wave_sub()}
-              </p>
+              <h2>{m.drift_ui_history_title()}</h2>
+              <p class="sub-note">{m.drift_ui_history_sub()}</p>
             </div>
           </div>
-          <div class="history-tools">
-            <div class="tab-switch" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={historyTab === 'releases'}
-                class:active={historyTab === 'releases'}
-                data-history-tab="releases"
-                onclick={() => (historyTab = 'releases')}
-              >
-                {m.drift_ui_history_title()}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={historyTab === 'wave'}
-                class:active={historyTab === 'wave'}
-                data-history-tab="wave"
-                onclick={() => (historyTab = 'wave')}
-              >
-                {m.drift_ui_tab_wave()}
-              </button>
+          <span class="count-pill" data-release-count>
+            {m.drift_ui_releases_count({ count: String(totalReleases) })}
+          </span>
+        </div>
+
+        <div class="history-rows" onpointerleave={() => (hoveredBar = null)} role="presentation">
+          {#if hoveredTip}
+            <div class="float-tip hist-tip" role="status">{hoveredTip}</div>
+          {/if}
+          {#each [{ side: 'left' as Side, label: m.drift_ui_side_l(), dz: leftDz, releases: leftStick.releases }, { side: 'right' as Side, label: m.drift_ui_side_r(), dz: rightDz, releases: rightStick.releases }] as row (row.side)}
+            {@const threshBottom = (DRIFT_THRESHOLD / DRIFT_RETICLE_SCALE) * 100}
+            {@const dzBottom = Math.min(100, (row.dz / (DRIFT_RETICLE_SCALE * 100)) * 100)}
+            <div class="hist-row">
+              <span class="row-side">{row.label}</span>
+              <div class="hist-track">
+                <span class="hist-thresh" style:inset-block-end="{threshBottom}%"></span>
+                <span class="hist-dz" style:inset-block-end="{dzBottom}%"></span>
+                <div class="hist-bars">
+                  {#each HISTORY_INDICES as idx (idx)}
+                    {@const item = row.releases[idx]}
+                    {#if item}
+                      {@const tone = dotTone(item.offset, row.dz)}
+                      {@const pct = Math.max(
+                        8,
+                        Math.min(100, (item.offset / DRIFT_RETICLE_SCALE) * 100)
+                      )}
+                      <span
+                        role="presentation"
+                        class="hist-slot filled"
+                        class:warn={tone === 'warn'}
+                        class:bad={tone === 'bad'}
+                        class:hovered={hoveredBar?.side === row.side && hoveredBar?.index === idx}
+                        style:block-size="{pct}%"
+                        onpointerenter={() => (hoveredBar = { side: row.side, index: idx })}
+                      ></span>
+                    {:else}
+                      <span class="hist-slot"></span>
+                    {/if}
+                  {/each}
+                </div>
+              </div>
             </div>
-            {#if historyTab === 'releases'}
-              <span class="count-pill" data-release-count>
-                {m.drift_ui_releases_count({ count: String(totalReleases) })}
-              </span>
-            {/if}
+          {/each}
+        </div>
+      </article>
+
+      <!-- Dedicated Snapback / Rebound Overshoot Card -->
+      <article class="card cut snapback-card" data-snapback-card>
+        <div class="card-head">
+          <div class="head-title">
+            <span class="head-icon" aria-hidden="true"><Icon name="timing" /></span>
+            <div>
+              <h2>{m.drift_ui_snapback()}</h2>
+              <p class="sub-note">{m.drift_snap_sub()}</p>
+            </div>
+          </div>
+          <span
+            class="ok-pill"
+            class:ok={snapbackStatus === 'ok'}
+            class:warn={snapbackStatus === 'warn'}
+            class:high={snapbackStatus === 'high'}
+            data-snapback-status={snapbackStatus}
+          >
+            <span class="ok-dot"></span>
+            {snapbackStatusText}
+          </span>
+        </div>
+
+        <div class="snap-meters" title={m.drift_ui_snapback_note()}>
+          {#each [{ side: 'left' as Side, label: m.drift_ui_side_l(), stick: leftStick, dz: leftDz }, { side: 'right' as Side, label: m.drift_ui_side_r(), stick: rightStick, dz: rightDz }] as row (row.side)}
+            {@const peakPct = barPercent(row.stick.maxSnapback, SNAPBACK_SCALE)}
+            {@const latestPct = barPercent(row.stick.latestSnapback, SNAPBACK_SCALE)}
+            {@const dzPct = barPercent(row.dz / 100, SNAPBACK_SCALE)}
+            {@const tone =
+              row.stick.maxSnapback >= SNAPBACK_HIGH
+                ? 'bad'
+                : row.stick.maxSnapback >= SNAPBACK_WARN ||
+                    row.stick.maxSnapback > row.dz / 100 + 1e-9
+                  ? 'warn'
+                  : 'ok'}
+            <div class="snap-row">
+              <span class="row-side">{row.label}</span>
+              <div class="snap-track">
+                <span class="safe-band" style:inline-size="{dzPct}%"></span>
+                <span
+                  class="snap-mark warn"
+                  style:inset-inline-start="{barPercent(SNAPBACK_WARN, SNAPBACK_SCALE)}%"
+                ></span>
+                <span
+                  class="snap-mark bad"
+                  style:inset-inline-start="{barPercent(SNAPBACK_HIGH, SNAPBACK_SCALE)}%"
+                ></span>
+                {#if row.stick.maxSnapback > 0}
+                  <span
+                    class="snap-fill"
+                    class:warn={tone === 'warn'}
+                    class:bad={tone === 'bad'}
+                    style:inline-size="{peakPct}%"
+                  ></span>
+                {/if}
+                {#if row.stick.latestSnapback > 0}
+                  <span class="snap-latest-dot" style:inset-inline-start="{latestPct}%"></span>
+                {/if}
+              </div>
+              <div class="snap-nums">
+                <span class="snap-peak">
+                  <small>{m.drift_snap_peak()}</small>
+                  <strong
+                    class="num"
+                    class:warn-val={tone === 'warn'}
+                    class:bad-val={tone === 'bad'}
+                    data-drift-snapback={row.side}
+                  >
+                    {formatSnapbackValue(row.stick)}
+                  </strong>
+                </span>
+                <small class="snap-last">
+                  {m.drift_snap_latest()}
+                  {row.stick.releaseCount > 0 || row.stick.latestSnapback > 0
+                    ? percent.format(row.stick.latestSnapback)
+                    : '—'}
+                </small>
+              </div>
+            </div>
+          {/each}
+          <div class="snap-scale">
+            {#each SNAPBACK_TICKS as tick (tick)}
+              <span>{tick}</span>
+            {/each}
           </div>
         </div>
 
-        {#if historyTab === 'releases'}
-          <div class="history-rows" onpointerleave={() => (hoveredBar = null)} role="presentation">
-            {#if hoveredTip}
-              <div class="float-tip hist-tip" role="status">{hoveredTip}</div>
-            {/if}
-            {#each [{ side: 'left' as Side, label: m.drift_ui_side_l(), dz: leftDz, releases: leftStick.releases }, { side: 'right' as Side, label: m.drift_ui_side_r(), dz: rightDz, releases: rightStick.releases }] as row (row.side)}
-              {@const threshBottom = (DRIFT_THRESHOLD / DRIFT_RETICLE_SCALE) * 100}
-              {@const dzBottom = Math.min(100, (row.dz / (DRIFT_RETICLE_SCALE * 100)) * 100)}
-              <div class="hist-row">
-                <span class="row-side">{row.label}</span>
-                <div class="hist-track">
-                  <span class="hist-thresh" style:inset-block-end="{threshBottom}%"></span>
-                  <span class="hist-dz" style:inset-block-end="{dzBottom}%"></span>
-                  <div class="hist-bars">
-                    {#each HISTORY_INDICES as idx (idx)}
-                      {@const item = row.releases[idx]}
-                      {#if item}
-                        {@const tone = dotTone(item.offset, row.dz)}
-                        {@const pct = Math.max(
-                          8,
-                          Math.min(100, (item.offset / DRIFT_RETICLE_SCALE) * 100)
-                        )}
-                        <span
-                          role="presentation"
-                          class="hist-slot filled"
-                          class:warn={tone === 'warn'}
-                          class:bad={tone === 'bad'}
-                          class:hovered={hoveredBar?.side === row.side && hoveredBar?.index === idx}
-                          style:block-size="{pct}%"
-                          onpointerenter={() => (hoveredBar = { side: row.side, index: idx })}
-                        ></span>
-                      {:else}
-                        <span class="hist-slot"></span>
-                      {/if}
-                    {/each}
-                  </div>
-                </div>
-              </div>
-            {/each}
-          </div>
-        {:else}
-          <div class="wave-rows" data-wave-panel>
-            {#each [{ side: 'left' as Side, label: m.drift_ui_side_l(), dz: leftDz, wave: leftWave, present: leftStick.present }, { side: 'right' as Side, label: m.drift_ui_side_r(), dz: rightDz, wave: rightWave, present: rightStick.present }] as row (row.side)}
-              {@const dzHalf = Math.min(27, (row.dz / (DRIFT_RETICLE_SCALE * 100)) * 27)}
-              {@const threshHalf = (DRIFT_THRESHOLD / DRIFT_RETICLE_SCALE) * 27}
-              <div class="wave-row">
-                <div class="wave-side">
-                  <span class="row-side">{row.label}</span>
-                  <span class="wave-p2p">
-                    {row.present ? decimal.format(row.wave.peakToPeak) : '—'}
-                  </span>
-                </div>
-                <svg
-                  class="wave-svg"
-                  viewBox="0 0 240 62"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <rect
-                    x="0"
-                    y={31 - dzHalf}
-                    width="240"
-                    height={dzHalf * 2}
-                    class="wave-dz-band"
-                  />
-                  <line x1="0" y1="31" x2="240" y2="31" class="wave-zero" />
-                  <line
-                    x1="0"
-                    y1={31 - threshHalf}
-                    x2="240"
-                    y2={31 - threshHalf}
-                    class="wave-thresh"
-                  />
-                  <line
-                    x1="0"
-                    y1={31 + threshHalf}
-                    x2="240"
-                    y2={31 + threshHalf}
-                    class="wave-thresh"
-                  />
-                  {#if row.wave.xPath}
-                    <polyline points={row.wave.xPath} class="wave-line-x" />
-                  {/if}
-                  {#if row.wave.yPath}
-                    <polyline points={row.wave.yPath} class="wave-line-y" />
-                  {/if}
-                </svg>
-              </div>
-            {/each}
-            <div class="wave-legend">
-              <span><i class="wl-x"></i>{m.stick_x()}</span>
-              <span><i class="wl-y"></i>{m.stick_y()}</span>
-              <span class="wl-note">
-                {m.drift_ui_wave_p2p({
-                  value: `${m.drift_ui_side_l()} ${decimal.format(leftWave.peakToPeak)} · ${m.drift_ui_side_r()} ${decimal.format(rightWave.peakToPeak)}`
-                })}
-              </span>
-            </div>
-          </div>
+        <div class="verdict-line" class:warn={leftSnapPassesDz || rightSnapPassesDz}>
+          <span class="verdict-icon" aria-hidden="true">i</span>
+          <span>{snapbackVerdict}</span>
+        </div>
+
+        {#if controller && controller.info.source === 'gamepad'}
+          <p class="snap-api-note">{m.drift_snap_api_note()}</p>
         {/if}
       </article>
     </div>
@@ -1717,11 +1827,19 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: stretch;
       }
+
+      .result-card {
+        grid-row: span 2;
+      }
     }
 
     @media (max-width: 48em) {
       .right-col {
         grid-template-columns: minmax(0, 1fr);
+      }
+
+      .result-card {
+        grid-row: auto;
       }
     }
 
@@ -2140,16 +2258,10 @@
 
     .metric-row {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, auto));
+      grid-template-columns: repeat(3, minmax(0, auto));
       justify-content: space-between;
-      gap: 6px 10px;
+      gap: 6px 12px;
       margin: 0;
-    }
-
-    @media (max-width: 30em) {
-      .metric-row {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
     }
 
     .metric-row dt {
@@ -2163,7 +2275,7 @@
 
     .metric-row dd {
       margin: 0;
-      font-size: 13.5px;
+      font-size: 15px;
       font-weight: 700;
       color: var(--text);
       font-variant-numeric: tabular-nums;
@@ -2176,10 +2288,6 @@
 
     .metric-row dd.accent-val {
       color: var(--accent-text);
-    }
-
-    .metric-row dd.warn-val {
-      color: var(--warn);
     }
 
     .metric-row dd.bad-val {
@@ -2879,14 +2987,14 @@
     }
 
     .side-toggle,
-    .tab-switch {
+    .scale-toggle {
       display: inline-flex;
       border: 1px solid var(--border-subtle);
       background: var(--surface);
     }
 
     .side-toggle button,
-    .tab-switch button {
+    .scale-toggle button {
       padding: 2px 7px;
       border: 0;
       background: transparent;
@@ -2899,7 +3007,7 @@
     }
 
     .side-toggle button.active,
-    .tab-switch button.active {
+    .scale-toggle button.active {
       background: var(--accent-soft);
       color: var(--accent-text);
     }
@@ -2994,29 +3102,49 @@
       fill: var(--warn);
     }
 
-    /* Card 2 header controls & live X/Y oscilloscope */
-    .history-tools {
+    /* Inline per-stick Live X/Y sine-wave oscilloscope */
+    .stick-wave {
+      display: grid;
+      gap: 6px;
+      padding-block-start: 8px;
+      border-block-start: 1px solid var(--border-faint);
+      min-inline-size: 0;
+    }
+
+    .wave-head {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
+      justify-content: space-between;
+      gap: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
     }
 
-    .wave-rows {
-      display: grid;
-      gap: 8px;
-    }
-
-    .wave-row {
-      display: grid;
-      grid-template-columns: 44px minmax(0, 1fr);
+    .wave-labels {
+      display: inline-flex;
       align-items: center;
       gap: 8px;
     }
 
-    .wave-side {
-      display: grid;
-      gap: 2px;
+    .wave-labels span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .wave-name {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .wave-tools {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .wave-p2p {
@@ -3024,14 +3152,20 @@
       font-size: 10px;
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .scale-toggle button {
+      padding: 1px 6px;
+      font-size: 10px;
     }
 
     .wave-svg {
       display: block;
       inline-size: 100%;
-      block-size: 62px;
+      block-size: 56px;
       border: 1px solid var(--border-subtle);
-      background: var(--surface-raised);
+      background: var(--surface);
     }
 
     .wave-dz-band {
@@ -3041,6 +3175,12 @@
     .wave-zero {
       stroke: var(--border-subtle);
       stroke-width: 1;
+    }
+
+    .wave-guide {
+      stroke: color-mix(in oklab, var(--border) 55%, transparent);
+      stroke-width: 0.8;
+      stroke-dasharray: 2 3;
     }
 
     .wave-thresh {
@@ -3066,26 +3206,10 @@
       stroke: var(--extra);
     }
 
-    .wave-legend {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px 12px;
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--text-muted);
-    }
-
-    .wave-legend span {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
     .wl-x,
     .wl-y {
       display: inline-block;
-      inline-size: 12px;
+      inline-size: 10px;
       block-size: 2px;
     }
 
@@ -3097,9 +3221,133 @@
       background: var(--extra);
     }
 
-    .wl-note {
-      margin-inline-start: auto;
+    /* Dedicated Snapback / Rebound Overshoot Card */
+    .snap-meters {
+      display: grid;
+      gap: 10px;
+      padding: 12px 12px 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+    }
+
+    .snap-row {
+      display: grid;
+      grid-template-columns: 22px minmax(0, 1fr) 92px;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .snap-track {
+      position: relative;
+      block-size: 22px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+    }
+
+    .snap-mark {
+      position: absolute;
+      inset-block: 0;
+      inline-size: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .snap-mark.warn {
+      border-inline-start: 1.5px dashed var(--warn);
+      opacity: 0.75;
+    }
+
+    .snap-mark.bad {
+      border-inline-start: 1.5px dashed var(--bad);
+      opacity: 0.75;
+    }
+
+    .snap-fill {
+      position: absolute;
+      inset-block: 4px;
+      inset-inline-start: 0;
+      background: color-mix(in oklab, var(--accent) 55%, transparent);
+      border-inline-end: 2px solid var(--accent);
+      z-index: 2;
+    }
+
+    .snap-fill.warn {
+      background: color-mix(in oklab, var(--warn) 38%, transparent);
+      border-inline-end-color: var(--warn);
+    }
+
+    .snap-fill.bad {
+      background: color-mix(in oklab, var(--bad) 42%, transparent);
+      border-inline-end-color: var(--bad);
+    }
+
+    .snap-latest-dot {
+      position: absolute;
+      inset-block-start: 50%;
+      inline-size: 7px;
+      block-size: 7px;
+      border-radius: 50%;
+      background: var(--text);
+      border: 1.5px solid var(--surface);
+      transform: translate(-50%, -50%);
+      z-index: 3;
+    }
+
+    .snap-nums {
+      display: grid;
+      justify-items: end;
+      gap: 1px;
+      font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .snap-peak {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .snap-peak small {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .snap-peak strong {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .snap-peak strong.warn-val {
+      color: var(--warn);
+    }
+
+    .snap-peak strong.bad-val {
+      color: var(--bad);
+    }
+
+    .snap-last {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .snap-scale {
+      display: flex;
+      justify-content: space-between;
+      padding-inline-start: 30px;
+      padding-inline-end: 100px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .snap-api-note {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--text-muted);
     }
   }
 </style>

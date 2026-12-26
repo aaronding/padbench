@@ -84,14 +84,18 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
     .locator('.tool-links a');
   await expect(navLinks).toHaveText(['Tester', 'Polling rate', 'Stick drift']);
 
-  // At 1024px, Dead zone guide and Each release sit side by side.
+  // At 1024px, Dead zone guide and Each release sit side by side, with Snapback stacked below Each release.
   await page.setViewportSize({ width: 1024, height: 800 });
   const resultBox = await page.locator('.result-card').boundingBox();
   const historyBox = await page.locator('.history-card').boundingBox();
+  const snapbackBox = await page.locator('.snapback-card').boundingBox();
   expect(resultBox).not.toBeNull();
   expect(historyBox).not.toBeNull();
+  expect(snapbackBox).not.toBeNull();
   expect(Math.abs(resultBox!.y - historyBox!.y)).toBeLessThan(4);
   expect(historyBox!.x).toBeGreaterThanOrEqual(resultBox!.x + resultBox!.width - 2);
+  expect(Math.abs(snapbackBox!.x - historyBox!.x)).toBeLessThan(4);
+  expect(snapbackBox!.y).toBeGreaterThanOrEqual(historyBox!.y + historyBox!.height - 2);
 
   // At 701px, the controller drawing sits at the top with both reticles side by side below it,
   // directly above the Left/Right stick settings.
@@ -194,12 +198,22 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-false-moves]')).toContainText('L 18% (0/3)');
   await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'ok');
 
-  // Switching Card 2 to the Live X/Y oscilloscope tab renders live waveform traces.
-  await page.locator('[data-history-tab="wave"]').click();
-  await expect(page.locator('[data-wave-panel]')).toBeVisible();
-  await expect(page.locator('[data-wave-panel] .wave-line-x').first()).toBeVisible({
-    timeout: 5_000
-  });
+  // Live X/Y oscilloscopes sit directly under each stick at ±1.0 scale and toggle to ±0.25 zoom.
+  await expect(page.locator('[data-wave="left"] .wave-line-x')).toBeVisible({ timeout: 5_000 });
+  await expect(page.locator('[data-wave="left"] [data-wave-scale="full"]')).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await page.locator('[data-wave="left"] [data-wave-scale="zoom"]').click();
+  await expect(page.locator('[data-wave="left"] [data-wave-scale="zoom"]')).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(page.locator('[data-snapback-card]')).toBeVisible();
+  await expect(page.locator('[data-snapback-status]')).toHaveAttribute(
+    'data-snapback-status',
+    'ok'
+  );
 
   // Navigating to the full tester keeps the connected controller intact and exposes the Sticks
   // card's "Full test →" link back to /stick-drift-test.
