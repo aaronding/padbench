@@ -22,7 +22,7 @@
   import { onMount, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
-  import { NOT_DETECTED, STICKS_DRIFT } from '$lib/help/entries';
+  import { STICKS_DRIFT } from '$lib/help/entries';
   import { normalizeAxis } from '$lib/input/contract';
   import { getControllers } from '$lib/input/controllers.svelte';
   import { webUsb } from '$lib/input/hid/webusb-types';
@@ -563,42 +563,16 @@
   const aimCx = $derived(120 + aimX * 112);
   const aimCy = $derived(38 + aimY * 34);
 
-  // Pick the most actionable live root-cause diagnosis across both sticks (fault > healthy > progress).
-  const activeDiagnosis = $derived.by(() => {
-    const rank = (k: StickDiagnosis['kind']) =>
-      k === 'wear' || k === 'snag'
-        ? 4
-        : k === 'spring' || k === 'calibration'
-          ? 3
-          : k === 'healthy'
-            ? 2
-            : 1;
-    const candidates: { side: Side; sideShort: string; diag: StickDiagnosis }[] = [];
-    if (leftStick.present) {
-      candidates.push({ side: 'left', sideShort: m.drift_ui_side_l(), diag: leftStick.diagnosis });
-    }
-    if (rightStick.present) {
-      candidates.push({
-        side: 'right',
-        sideShort: m.drift_ui_side_r(),
-        diag: rightStick.diagnosis
-      });
-    }
-    if (candidates.length === 0) return undefined;
-    candidates.sort(
-      (a, b) =>
-        rank(b.diag.kind) - rank(a.diag.kind) ||
-        b.diag.testedDirs - a.diag.testedDirs ||
-        b.diag.releases - a.diag.releases
-    );
-    const top = candidates[0];
-    const d = top.diag;
-
+  function formatDiagnosis(d: StickDiagnosis): {
+    kind: StickDiagnosis['kind'];
+    tone: 'info' | 'ok' | 'warn' | 'high';
+    title: string;
+    body: string;
+  } {
     if (d.kind === 'need_more') {
       return {
         kind: d.kind,
-        tone: 'info' as const,
-        sideShort: undefined as string | undefined,
+        tone: 'info',
         title: m.drift_diag_need_more_t({ done: integer.format(d.testedDirs) }),
         body: m.drift_diag_need_more_b()
       };
@@ -606,8 +580,7 @@
     if (d.kind === 'healthy') {
       return {
         kind: d.kind,
-        tone: 'ok' as const,
-        sideShort: undefined as string | undefined,
+        tone: 'ok',
         title: m.drift_diag_healthy_t(),
         body: m.drift_diag_healthy_b()
       };
@@ -616,8 +589,7 @@
       const dir = DIR_LABELS[d.offsetDir ?? 'centered']();
       return {
         kind: d.kind,
-        tone: 'warn' as const,
-        sideShort: top.sideShort,
+        tone: 'warn',
         title: m.drift_diag_calibration_t({ dir }),
         body: m.drift_diag_calibration_b()
       };
@@ -625,8 +597,7 @@
     if (d.kind === 'spring') {
       return {
         kind: d.kind,
-        tone: 'warn' as const,
-        sideShort: top.sideShort,
+        tone: 'warn',
         title: m.drift_diag_spring_t(),
         body: m.drift_diag_spring_b()
       };
@@ -635,20 +606,18 @@
       const dir = DIR_LABELS[d.worstDir ?? 'n']();
       return {
         kind: d.kind,
-        tone: 'high' as const,
-        sideShort: top.sideShort,
+        tone: 'high',
         title: m.drift_diag_snag_t({ dir }),
         body: m.drift_diag_snag_b({ dir })
       };
     }
     return {
       kind: d.kind,
-      tone: 'high' as const,
-      sideShort: top.sideShort,
+      tone: 'high',
       title: m.drift_diag_wear_t(),
       body: m.drift_diag_wear_b()
     };
-  });
+  }
 
   function stickStatus(
     stick: StickView,
@@ -848,6 +817,7 @@
       wave: leftWave,
       out: leftOut,
       status: leftStatus,
+      diag: formatDiagnosis(leftStick.diagnosis),
       dz: leftDz,
       setDz: (v: number) => (leftDz = v)
     },
@@ -859,6 +829,7 @@
       wave: rightWave,
       out: rightOut,
       status: rightStatus,
+      diag: formatDiagnosis(rightStick.diagnosis),
       dz: rightDz,
       setDz: (v: number) => (rightDz = v)
     }
@@ -941,6 +912,50 @@
     <span class="dir-tag" class:done={stick.testedDirs === 8} data-dirs={side}>
       {stick.testedDirs}/8
     </span>
+  </div>
+{/snippet}
+
+{#snippet waveTrace(
+  side: Side,
+  wave: { xPath: string; yPath: string; peakToPeak: number },
+  stick: StickView,
+  dz: number,
+  sideShort: string
+)}
+  {@const scale = waveZoom === 'full' ? 1 : DRIFT_RETICLE_SCALE}
+  {@const dzHalf = Math.min(24, (dz / (scale * 100)) * 24)}
+  {@const guideHalf = ((waveZoom === 'full' ? 0.5 : DRIFT_THRESHOLD) / scale) * 24}
+  <div class="wave-cell" data-wave={side}>
+    <span class="wave-side-tag">{sideShort}</span>
+    {#if waveZoom === 'zoom' && stick.present}
+      <span class="wave-p2p">
+        {m.drift_ui_wave_p2p({ value: decimal.format(wave.peakToPeak) })}
+      </span>
+    {/if}
+    <svg class="wave-svg" viewBox="0 0 240 56" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y={28 - dzHalf} width="240" height={dzHalf * 2} class="wave-dz-band" />
+      <line x1="0" y1="28" x2="240" y2="28" class="wave-zero" />
+      <line
+        x1="0"
+        y1={28 - guideHalf}
+        x2="240"
+        y2={28 - guideHalf}
+        class={waveZoom === 'zoom' ? 'wave-thresh' : 'wave-guide'}
+      />
+      <line
+        x1="0"
+        y1={28 + guideHalf}
+        x2="240"
+        y2={28 + guideHalf}
+        class={waveZoom === 'zoom' ? 'wave-thresh' : 'wave-guide'}
+      />
+      {#if wave.xPath}
+        <polyline points={wave.xPath} class="wave-line-x" />
+      {/if}
+      {#if wave.yPath}
+        <polyline points={wave.yPath} class="wave-line-y" />
+      {/if}
+    </svg>
   </div>
 {/snippet}
 
@@ -1036,12 +1051,14 @@
         <p class="no-sticks" role="status">{m.drift_no_sticks()}</p>
       {/if}
 
-      <!-- Zoomed 0..0.25 center reticles flanking the controller diagram -->
+      <!-- Zoomed 0..0.25 center reticles + live X/Y sine waves flanking the controller diagram -->
       <div class="visual-stage">
-        {@render reticle('left', leftStick, leftDz)}
+        <div class="stage-side">
+          {@render reticle('left', leftStick, leftDz)}
+          {@render waveTrace('left', leftWave, leftStick, leftDz, m.drift_ui_side_l())}
+        </div>
 
         <div class="center-pad" aria-hidden="true">
-          <span class="leader"></span>
           <div class="pad-mini">
             {#if controller && parts && drawn && decoded}
               {#key `${controller.info.id}:${drawn.layout}:${drawn.skin ?? ''}:${drawn.labels}`}
@@ -1057,17 +1074,19 @@
               <PadFrame layout="pad" skin="xbox-series"><XboxSeriesPreview /></PadFrame>
             {/if}
           </div>
-          <span class="leader"></span>
         </div>
 
-        {@render reticle('right', rightStick, rightDz)}
-      </div>
+        <div class="stage-side">
+          {@render reticle('right', rightStick, rightDz)}
+          {@render waveTrace('right', rightWave, rightStick, rightDz, m.drift_ui_side_r())}
+        </div>
 
-      <!-- Live X/Y sine-wave oscilloscopes directly below the two reticles -->
-      <div class="wave-stage" data-wave-stage>
-        <div class="wave-head">
-          <div class="wave-labels">
-            <span class="wave-name">{m.drift_ui_tab_wave()}</span>
+        <div class="stage-footer" data-wave-stage>
+          <div class="legend-items">
+            <span><i class="leg-ring"></i>{m.drift_ui_legend_releases()}</span>
+            <span><i class="leg-dot"></i>{m.drift_ui_legend_rest()}</span>
+            <span><i class="leg-max"></i>{m.stick_drift()}</span>
+            <span><i class="leg-thresh"></i>{m.drift_ui_legend_threshold()}</span>
             <span><i class="wl-x"></i>{m.stick_x()}</span>
             <span><i class="wl-y"></i>{m.stick_y()}</span>
           </div>
@@ -1092,53 +1111,9 @@
             </button>
           </div>
         </div>
-        <div class="wave-split">
-          {#each stickRows as row (row.side)}
-            {@const scale = waveZoom === 'full' ? 1 : DRIFT_RETICLE_SCALE}
-            {@const dzHalf = Math.min(24, (row.dz / (scale * 100)) * 24)}
-            {@const guideHalf = ((waveZoom === 'full' ? 0.5 : DRIFT_THRESHOLD) / scale) * 24}
-            <div class="wave-cell" data-wave={row.side}>
-              <span class="wave-side-tag">{row.sideShort}</span>
-              {#if waveZoom === 'zoom' && row.stick.present}
-                <span class="wave-p2p">
-                  {m.drift_ui_wave_p2p({ value: decimal.format(row.wave.peakToPeak) })}
-                </span>
-              {/if}
-              <svg
-                class="wave-svg"
-                viewBox="0 0 240 56"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <rect x="0" y={28 - dzHalf} width="240" height={dzHalf * 2} class="wave-dz-band" />
-                <line x1="0" y1="28" x2="240" y2="28" class="wave-zero" />
-                <line
-                  x1="0"
-                  y1={28 - guideHalf}
-                  x2="240"
-                  y2={28 - guideHalf}
-                  class={waveZoom === 'zoom' ? 'wave-thresh' : 'wave-guide'}
-                />
-                <line
-                  x1="0"
-                  y1={28 + guideHalf}
-                  x2="240"
-                  y2={28 + guideHalf}
-                  class={waveZoom === 'zoom' ? 'wave-thresh' : 'wave-guide'}
-                />
-                {#if row.wave.xPath}
-                  <polyline points={row.wave.xPath} class="wave-line-x" />
-                {/if}
-                {#if row.wave.yPath}
-                  <polyline points={row.wave.yPath} class="wave-line-y" />
-                {/if}
-              </svg>
-            </div>
-          {/each}
-        </div>
       </div>
 
-      <!-- Dual Stick Metrics & Dead-Zone Simulator Sliders -->
+      <!-- Dual Stick Metrics & Per-Stick Diagnosis -->
       <div class="sticks-split">
         {#each stickRows as row (row.side)}
           <div class="stick-col" data-stick-col={row.side}>
@@ -1199,32 +1174,100 @@
               </span>
               <span class="coord-dz" title={m.drift_ui_deadzone()}>{row.dz}%</span>
             </div>
+
+            {#if controller && row.stick.present}
+              <div
+                class="stick-diag"
+                class:ok={row.diag.tone === 'ok'}
+                class:warn={row.diag.tone === 'warn'}
+                class:high={row.diag.tone === 'high'}
+                data-diagnosis={row.side}
+                data-diagnosis-kind={row.diag.kind}
+                role="status"
+              >
+                <span class="diag-dot" aria-hidden="true"></span>
+                <div class="diag-copy">
+                  <strong>{row.diag.title}</strong>
+                  <p>{row.diag.body}</p>
+                </div>
+              </div>
+            {/if}
           </div>
         {/each}
       </div>
 
-      <!-- Live 8-direction root-cause diagnosis banner -->
-      {#if activeDiagnosis}
-        <div
-          class="diag-strip"
-          class:ok={activeDiagnosis.tone === 'ok'}
-          class:warn={activeDiagnosis.tone === 'warn'}
-          class:high={activeDiagnosis.tone === 'high'}
-          data-diagnosis={activeDiagnosis.kind}
-          role="status"
-        >
-          <span class="diag-dot" aria-hidden="true"></span>
-          <div class="diag-copy">
-            <div class="diag-head">
-              {#if activeDiagnosis.sideShort}
-                <span class="diag-side">{activeDiagnosis.sideShort}</span>
-              {/if}
-              <strong>{activeDiagnosis.title}</strong>
+      <!-- Interactive draggable dead-zone release histogram directly below the workbench -->
+      <div class="strip-section">
+        <div class="strip-head">
+          <span>{m.drift_ui_dz_per_release()}</span>
+          <span>{m.drift_ui_dz_drag_hint()}</span>
+        </div>
+
+        <div class="strip-chart">
+          {#each stickRows as row (row.side)}
+            {@const dzPos = barPercent(row.dz / 100, DRIFT_BAR_SCALE)}
+            {@const recPct = row.stick.recommendedPct}
+            {@const buckets = bucketReleases(row.stick.releases)}
+            {@const maxBinCount = Math.max(4, ...buckets.map((b) => b.count))}
+            <div class="strip-row" data-strip-row={row.side}>
+              <span class="row-side">{row.sideShort}</span>
+              <div class="strip-track">
+                <span class="safe-band" style:inline-size="{dzPos}%"></span>
+                <span class="thresh-line" style:inset-inline-start="{THRESHOLD_PCT}%"></span>
+                {#if recPct !== undefined}
+                  <span
+                    class="rec-line"
+                    style:inset-inline-start="{barPercent(recPct / 100, DRIFT_BAR_SCALE)}%"
+                    data-rec-marker={row.side}
+                  >
+                    {#if Math.abs(recPct - row.dz) >= 4}
+                      <span class="rec-pill">{recPct}%</span>
+                    {/if}
+                  </span>
+                {/if}
+                {#each buckets as b (b.bin)}
+                  {@const tone = dotTone(b.maxOffset, row.dz)}
+                  {@const hPct = Math.max(20, Math.min(82, (b.count / maxBinCount) * 82))}
+                  <span
+                    class="strip-bar"
+                    class:warn={tone === 'warn'}
+                    class:bad={tone === 'bad'}
+                    style:inset-inline-start="{(b.bin / MAX_DEADZONE_PCT) * 100}%"
+                    style:inline-size="calc({100 / MAX_DEADZONE_PCT}% - 1px)"
+                    style:block-size="{hPct}%"
+                    data-strip-bin={b.bin}
+                  >
+                    {#if b.count >= 2}
+                      <span class="strip-count">{b.count}</span>
+                    {/if}
+                  </span>
+                {/each}
+                <span class="dz-line" style:inset-inline-start="{dzPos}%">
+                  <span class="dz-pill">{row.dz}%</span>
+                  <span class="dz-grip" aria-hidden="true"></span>
+                </span>
+                <input
+                  type="range"
+                  class="strip-range"
+                  min="0"
+                  max={MAX_DEADZONE_PCT}
+                  step="1"
+                  value={row.dz}
+                  aria-label="{row.title} {m.drift_ui_deadzone()}"
+                  oninput={(e) => row.setDz(Number(e.currentTarget.value))}
+                />
+              </div>
             </div>
-            <p>{activeDiagnosis.body}</p>
+          {/each}
+          <div class="scale-row">
+            {#each SCALE_TICKS as tick (tick)}
+              <span class:warn-tick={tick === '0.10'}>
+                {tick === '0.10' ? m.drift_ui_dz_threshold_label() : tick}
+              </span>
+            {/each}
           </div>
         </div>
-      {/if}
+      </div>
 
       {#if estimateNote && controller}
         <p class="estimate-note">
@@ -1233,24 +1276,6 @@
           {#if reach}<UsbReach device={controller.info.id} {reach} />{/if}
         </p>
       {/if}
-
-      <div class="legend-bar">
-        <div class="legend-items">
-          <span><i class="leg-ring"></i>{m.drift_ui_legend_releases()}</span>
-          <span><i class="leg-dot"></i>{m.drift_ui_legend_rest()}</span>
-          <span><i class="leg-max"></i>{m.stick_drift()}</span>
-          <span><i class="leg-thresh"></i>{m.drift_ui_legend_threshold()}</span>
-        </div>
-        <a
-          class="missing"
-          href={href(NOT_DETECTED)}
-          target="_blank"
-          rel="noopener"
-          onclick={intoHelp}
-        >
-          {m.landing_missing()}
-        </a>
-      </div>
     </article>
 
     <!-- RIGHT COLUMN: Dead-Zone Guide + Aim Simulator & Release History / Live X-Y Wave -->
@@ -1399,78 +1424,6 @@
               <circle cx={aimCx} cy={aimCy} r="2" class="aim-dot" />
             </g>
           </svg>
-        </div>
-
-        <div class="strip-section">
-          <div class="strip-head">
-            <span>{m.drift_ui_dz_per_release()}</span>
-            <span>{m.drift_ui_dz_drag_hint()}</span>
-          </div>
-
-          <div class="strip-chart">
-            {#each stickRows as row (row.side)}
-              {@const dzPos = barPercent(row.dz / 100, DRIFT_BAR_SCALE)}
-              {@const recPct = row.stick.recommendedPct}
-              {@const buckets = bucketReleases(row.stick.releases)}
-              {@const maxBinCount = Math.max(4, ...buckets.map((b) => b.count))}
-              <div class="strip-row" data-strip-row={row.side}>
-                <span class="row-side">{row.sideShort}</span>
-                <div class="strip-track">
-                  <span class="safe-band" style:inline-size="{dzPos}%"></span>
-                  <span class="thresh-line" style:inset-inline-start="{THRESHOLD_PCT}%"></span>
-                  {#if recPct !== undefined}
-                    <span
-                      class="rec-line"
-                      style:inset-inline-start="{barPercent(recPct / 100, DRIFT_BAR_SCALE)}%"
-                      data-rec-marker={row.side}
-                    >
-                      {#if Math.abs(recPct - row.dz) >= 4}
-                        <span class="rec-pill">{recPct}%</span>
-                      {/if}
-                    </span>
-                  {/if}
-                  {#each buckets as b (b.bin)}
-                    {@const tone = dotTone(b.maxOffset, row.dz)}
-                    {@const hPct = Math.max(20, Math.min(82, (b.count / maxBinCount) * 82))}
-                    <span
-                      class="strip-bar"
-                      class:warn={tone === 'warn'}
-                      class:bad={tone === 'bad'}
-                      style:inset-inline-start="{(b.bin / MAX_DEADZONE_PCT) * 100}%"
-                      style:inline-size="calc({100 / MAX_DEADZONE_PCT}% - 1px)"
-                      style:block-size="{hPct}%"
-                      data-strip-bin={b.bin}
-                    >
-                      {#if b.count >= 2}
-                        <span class="strip-count">{b.count}</span>
-                      {/if}
-                    </span>
-                  {/each}
-                  <span class="dz-line" style:inset-inline-start="{dzPos}%">
-                    <span class="dz-pill">{row.dz}%</span>
-                    <span class="dz-grip" aria-hidden="true"></span>
-                  </span>
-                  <input
-                    type="range"
-                    class="strip-range"
-                    min="0"
-                    max={MAX_DEADZONE_PCT}
-                    step="1"
-                    value={row.dz}
-                    aria-label="{row.title} {m.drift_ui_deadzone()}"
-                    oninput={(e) => row.setDz(Number(e.currentTarget.value))}
-                  />
-                </div>
-              </div>
-            {/each}
-            <div class="scale-row">
-              {#each SCALE_TICKS as tick (tick)}
-                <span class:warn-tick={tick === '0.10'}>
-                  {tick === '0.10' ? m.drift_ui_dz_threshold_label() : tick}
-                </span>
-              {/each}
-            </div>
-          </div>
         </div>
 
         <div class="verdict-line" class:warn={leftOutsideDz || rightOutsideDz} data-false-moves>
@@ -1989,14 +1942,15 @@
       font-size: 12.5px;
     }
 
-    /* Grid-paper dual-reticle stage */
+    /* Grid-paper dual-reticle & live wave workbench */
     .visual-stage {
       flex: 1 1 auto;
       display: grid;
       grid-template-columns: minmax(0, 1.2fr) minmax(110px, 0.72fr) minmax(0, 1.2fr);
-      align-items: center;
+      align-content: center;
+      align-items: end;
       gap: 10px;
-      padding: 18px 16px;
+      padding: 14px 16px 10px;
       border: 1px solid var(--border-subtle);
       background-color: var(--surface-raised);
       background-image:
@@ -2014,12 +1968,31 @@
       user-select: none;
     }
 
+    .stage-side {
+      display: grid;
+      gap: 8px;
+      min-inline-size: 0;
+    }
+
+    .stage-footer {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      padding-block-start: 8px;
+      border-block-start: 1px dashed var(--border-subtle);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
     .reticle-wrap {
       position: relative;
       display: grid;
       place-items: center;
       inline-size: 100%;
-      max-inline-size: 252px;
+      max-inline-size: 244px;
       margin-inline: auto;
     }
 
@@ -2148,22 +2121,15 @@
     .center-pad {
       display: flex;
       align-items: center;
+      justify-content: center;
       align-self: end;
-      gap: 6px;
       min-inline-size: 0;
-      padding-block-end: 8px;
-    }
-
-    .leader {
-      flex: 1 1 8px;
-      block-size: 1px;
-      border-block-start: 1px dashed var(--border);
-      min-inline-size: 6px;
+      padding-block-end: 2px;
     }
 
     .pad-mini {
       position: relative;
-      flex: 0 1 136px;
+      flex: 0 1 142px;
       inline-size: 100%;
       container-type: inline-size;
     }
@@ -2171,33 +2137,27 @@
     @media (max-width: 48em) {
       .visual-stage {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px 10px;
+        gap: 10px;
       }
 
       .center-pad {
         grid-column: 1 / -1;
         order: -1;
         align-self: center;
-        justify-content: center;
-        padding-block: 0 10px;
+        padding-block: 0 8px;
         border-block-end: 1px dashed var(--border-subtle);
       }
 
-      .leader {
-        display: none;
-      }
-
       .pad-mini {
-        flex: 0 1 170px;
+        flex: 0 1 164px;
       }
     }
 
-    /* Per-stick metrics & dead-zone sliders */
+    /* Per-stick metrics & diagnosis */
     .sticks-split {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-      padding-block-start: 2px;
+      gap: 14px;
     }
 
     @media (max-width: 44em) {
@@ -2208,6 +2168,7 @@
 
     .stick-col {
       display: grid;
+      align-content: start;
       gap: 10px;
       padding: 12px 14px;
       border: 1px solid var(--border-subtle);
@@ -2362,23 +2323,11 @@
       color: var(--text-muted);
     }
 
-    .legend-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px 14px;
-      padding-block-start: 8px;
-      border-block-start: 1px solid var(--border-faint);
-      font-size: 11.5px;
-      color: var(--text-muted);
-    }
-
     .legend-items {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 14px;
+      gap: 6px 12px;
     }
 
     .legend-items span {
@@ -2412,19 +2361,6 @@
 
     .leg-thresh {
       border: 1.5px dashed var(--warn);
-    }
-
-    .missing {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--accent-text);
-      text-decoration: none;
-    }
-
-    .missing:hover {
-      text-decoration: underline;
-      text-underline-offset: 3px;
     }
 
     /* Right column: Dead zone guide instrument card */
@@ -2894,49 +2830,49 @@
       color: var(--good);
     }
 
-    /* Live root-cause diagnosis banner */
-    .diag-strip {
+    /* Per-stick live root-cause diagnosis strip */
+    .stick-diag {
       display: flex;
       align-items: flex-start;
-      gap: 10px;
-      padding: 10px 12px;
+      gap: 8px;
+      padding: 7px 9px;
       border: 1px solid var(--border-subtle);
       border-inline-start: 3px solid var(--accent);
-      background: var(--surface-raised);
-      font-size: 12px;
-      line-height: 1.45;
+      background: var(--surface);
+      font-size: 11.5px;
+      line-height: 1.4;
     }
 
-    .diag-strip.ok {
+    .stick-diag.ok {
       border-inline-start-color: var(--good);
     }
 
-    .diag-strip.warn {
+    .stick-diag.warn {
       border-inline-start-color: var(--warn);
     }
 
-    .diag-strip.high {
+    .stick-diag.high {
       border-inline-start-color: var(--bad);
     }
 
     .diag-dot {
-      inline-size: 7px;
-      block-size: 7px;
+      inline-size: 6px;
+      block-size: 6px;
       border-radius: 50%;
       margin-block-start: 5px;
       background: var(--accent);
       flex: none;
     }
 
-    .diag-strip.ok .diag-dot {
+    .stick-diag.ok .diag-dot {
       background: var(--good);
     }
 
-    .diag-strip.warn .diag-dot {
+    .stick-diag.warn .diag-dot {
       background: var(--warn);
     }
 
-    .diag-strip.high .diag-dot {
+    .stick-diag.high .diag-dot {
       background: var(--bad);
     }
 
@@ -2946,21 +2882,8 @@
       min-inline-size: 0;
     }
 
-    .diag-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
+    .diag-copy strong {
       color: var(--text);
-    }
-
-    .diag-side {
-      padding: 0 5px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      font-weight: 700;
     }
 
     .diag-copy p {
@@ -3164,53 +3087,7 @@
       fill: var(--warn);
     }
 
-    /* Live X/Y sine-wave oscilloscope strip directly below the two reticles */
-    .wave-stage {
-      display: grid;
-      gap: 8px;
-      padding: 10px 12px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface-raised);
-      min-inline-size: 0;
-    }
-
-    .wave-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px 8px;
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--text-muted);
-    }
-
-    .wave-labels {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .wave-labels span {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .wave-name {
-      font-family: var(--font-sans);
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .wave-split {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      min-inline-size: 0;
-    }
-
+    /* Live X/Y sine-wave oscilloscope traces inside .visual-stage */
     .wave-cell {
       position: relative;
       min-inline-size: 0;

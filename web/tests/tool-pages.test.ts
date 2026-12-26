@@ -136,18 +136,19 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-stick-col="left"]')).toContainText('Past dead zone');
   await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'warn');
 
-  // Left card fills down to its legend bar without dead bottom whitespace, and both stick heads
-  // stay the same height with no wrapping layout shift.
+  // Left card fills down to its bottom Offset-per-release strip without dead bottom whitespace,
+  // drops the "Not showing up?" link, and keeps both stick heads equal height with no shift.
   const mainBox = await page.locator('.main-card').boundingBox();
-  const legendBox = await page.locator('.legend-bar').boundingBox();
+  const stripBox = await page.locator('.main-card .strip-section').boundingBox();
   const leftHead = await page.locator('[data-stick-col="left"] .stick-head').boundingBox();
   const rightHead = await page.locator('[data-stick-col="right"] .stick-head').boundingBox();
   expect(mainBox).not.toBeNull();
-  expect(legendBox).not.toBeNull();
+  expect(stripBox).not.toBeNull();
   expect(leftHead).not.toBeNull();
   expect(rightHead).not.toBeNull();
-  expect(mainBox!.y + mainBox!.height - (legendBox!.y + legendBox!.height)).toBeLessThanOrEqual(24);
+  expect(mainBox!.y + mainBox!.height - (stripBox!.y + stripBox!.height)).toBeLessThanOrEqual(24);
   expect(Math.abs(leftHead!.height - rightHead!.height)).toBeLessThan(2);
+  await expect(page.locator('.main-card .missing')).toHaveCount(0);
 
   const release = async (pushX: number, restX: number, expectedCount: string) => {
     await page.evaluate(
@@ -177,7 +178,7 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   };
 
   // Three releases (18% E, 6% W, 2% E): governing 2nd-largest release is 6% W, not 6% paired with E,
-  // and compass coverage records 2 tested directions (E & W).
+  // and compass coverage records 2 tested directions (E & W). Each stick shows its own diagnosis.
   await release(1, 0.18, '1');
   await release(-1, -0.06, '2');
   await release(1, 0.02, '3');
@@ -185,7 +186,8 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-drift-value="left"]')).toContainText('6%');
   await expect(page.locator('[data-drift-dir="left"]')).toHaveText('W');
   await expect(page.locator('[data-dirs="left"]')).toHaveText('2/8');
-  await expect(page.locator('[data-diagnosis]')).toBeVisible();
+  await expect(page.locator('[data-stick-col="left"] [data-diagnosis="left"]')).toBeVisible();
+  await expect(page.locator('[data-stick-col="right"] [data-diagnosis="right"]')).toBeVisible();
   await expect(page.locator('[data-recommended-dz]')).toHaveText('6%');
   await expect(page.locator('[data-rec-marker="left"]')).toBeVisible();
   await expect(page.locator('[data-strip-row="left"] [data-strip-bin]')).toHaveCount(3);
@@ -202,9 +204,11 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-false-moves]')).toContainText('L 18% (0/3)');
   await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'ok');
 
-  // Live X/Y oscilloscopes sit directly below the two reticles (above the stick panels) at ±1.0
-  // scale and toggle together to ±0.25 zoom.
-  await expect(page.locator('[data-wave="left"] .wave-line-x')).toBeVisible({ timeout: 5_000 });
+  // Live X/Y oscilloscopes sit inside the workbench directly below each circle (flanking the pad)
+  // at ±1.0 scale, with shared legends and ±0.25 zoom toggle in the workbench footer.
+  await expect(page.locator('.visual-stage [data-wave="left"] .wave-line-x')).toBeVisible({
+    timeout: 5_000
+  });
   const stageReticle = await page.locator('[data-reticle="left"]').boundingBox();
   const leftWaveBox = await page.locator('[data-wave="left"]').boundingBox();
   const leftPanelBox = await page.locator('[data-stick-col="left"]').boundingBox();
