@@ -589,11 +589,6 @@
     );
     const top = candidates[0];
     const d = top.diag;
-    const maxSnap = Math.max(leftStick.maxSnapback, rightStick.maxSnapback);
-    const snapWarn =
-      maxSnap >= SNAPBACK_WARN
-        ? m.drift_diag_snapback_warn({ pct: percent.format(maxSnap) })
-        : undefined;
 
     if (d.kind === 'need_more') {
       return {
@@ -601,8 +596,7 @@
         tone: 'info' as const,
         sideShort: undefined as string | undefined,
         title: m.drift_diag_need_more_t({ done: integer.format(d.testedDirs) }),
-        body: m.drift_diag_need_more_b(),
-        snapWarn
+        body: m.drift_diag_need_more_b()
       };
     }
     if (d.kind === 'healthy') {
@@ -611,8 +605,7 @@
         tone: 'ok' as const,
         sideShort: undefined as string | undefined,
         title: m.drift_diag_healthy_t(),
-        body: m.drift_diag_healthy_b(),
-        snapWarn
+        body: m.drift_diag_healthy_b()
       };
     }
     if (d.kind === 'calibration') {
@@ -622,8 +615,7 @@
         tone: 'warn' as const,
         sideShort: top.sideShort,
         title: m.drift_diag_calibration_t({ dir }),
-        body: m.drift_diag_calibration_b(),
-        snapWarn
+        body: m.drift_diag_calibration_b()
       };
     }
     if (d.kind === 'spring') {
@@ -632,8 +624,7 @@
         tone: 'warn' as const,
         sideShort: top.sideShort,
         title: m.drift_diag_spring_t(),
-        body: m.drift_diag_spring_b(),
-        snapWarn
+        body: m.drift_diag_spring_b()
       };
     }
     if (d.kind === 'snag') {
@@ -643,8 +634,7 @@
         tone: 'high' as const,
         sideShort: top.sideShort,
         title: m.drift_diag_snag_t({ dir }),
-        body: m.drift_diag_snag_b({ dir }),
-        snapWarn
+        body: m.drift_diag_snag_b({ dir })
       };
     }
     return {
@@ -652,8 +642,7 @@
       tone: 'high' as const,
       sideShort: top.sideShort,
       title: m.drift_diag_wear_t(),
-      body: m.drift_diag_wear_b(),
-      snapWarn
+      body: m.drift_diag_wear_b()
     };
   });
 
@@ -1070,12 +1059,84 @@
         {@render reticle('right', rightStick, rightDz)}
       </div>
 
+      <!-- Live X/Y sine-wave oscilloscopes directly below the two reticles -->
+      <div class="wave-stage" data-wave-stage>
+        <div class="wave-head">
+          <div class="wave-labels">
+            <span class="wave-name">{m.drift_ui_tab_wave()}</span>
+            <span><i class="wl-x"></i>{m.stick_x()}</span>
+            <span><i class="wl-y"></i>{m.stick_y()}</span>
+          </div>
+          <div class="scale-toggle" role="group" aria-label={m.drift_ui_tab_wave()}>
+            <button
+              type="button"
+              class:active={waveZoom === 'full'}
+              aria-pressed={waveZoom === 'full'}
+              data-wave-scale="full"
+              onclick={() => (waveZoom = 'full')}
+            >
+              ±1.0
+            </button>
+            <button
+              type="button"
+              class:active={waveZoom === 'zoom'}
+              aria-pressed={waveZoom === 'zoom'}
+              data-wave-scale="zoom"
+              onclick={() => (waveZoom = 'zoom')}
+            >
+              ±0.25
+            </button>
+          </div>
+        </div>
+        <div class="wave-split">
+          {#each stickRows as row (row.side)}
+            {@const scale = waveZoom === 'full' ? 1 : DRIFT_RETICLE_SCALE}
+            {@const dzHalf = Math.min(24, (row.dz / (scale * 100)) * 24)}
+            {@const guideHalf = ((waveZoom === 'full' ? 0.5 : DRIFT_THRESHOLD) / scale) * 24}
+            <div class="wave-cell" data-wave={row.side}>
+              <span class="wave-side-tag">{row.sideShort}</span>
+              {#if waveZoom === 'zoom' && row.stick.present}
+                <span class="wave-p2p">
+                  {m.drift_ui_wave_p2p({ value: decimal.format(row.wave.peakToPeak) })}
+                </span>
+              {/if}
+              <svg
+                class="wave-svg"
+                viewBox="0 0 240 56"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <rect x="0" y={28 - dzHalf} width="240" height={dzHalf * 2} class="wave-dz-band" />
+                <line x1="0" y1="28" x2="240" y2="28" class="wave-zero" />
+                <line
+                  x1="0"
+                  y1={28 - guideHalf}
+                  x2="240"
+                  y2={28 - guideHalf}
+                  class={waveZoom === 'zoom' ? 'wave-thresh' : 'wave-guide'}
+                />
+                <line
+                  x1="0"
+                  y1={28 + guideHalf}
+                  x2="240"
+                  y2={28 + guideHalf}
+                  class={waveZoom === 'zoom' ? 'wave-thresh' : 'wave-guide'}
+                />
+                {#if row.wave.xPath}
+                  <polyline points={row.wave.xPath} class="wave-line-x" />
+                {/if}
+                {#if row.wave.yPath}
+                  <polyline points={row.wave.yPath} class="wave-line-y" />
+                {/if}
+              </svg>
+            </div>
+          {/each}
+        </div>
+      </div>
+
       <!-- Dual Stick Metrics & Dead-Zone Simulator Sliders -->
       <div class="sticks-split">
         {#each stickRows as row (row.side)}
-          {@const scale = waveZoom === 'full' ? 1 : DRIFT_RETICLE_SCALE}
-          {@const dzHalf = Math.min(24, (row.dz / (scale * 100)) * 24)}
-          {@const guideHalf = ((waveZoom === 'full' ? 0.5 : DRIFT_THRESHOLD) / scale) * 24}
           <div class="stick-col" data-stick-col={row.side}>
             <div class="stick-head">
               <h3>{row.title}</h3>
@@ -1150,73 +1211,6 @@
                 >
               </span>
             </div>
-
-            <!-- Live X/Y sine-wave oscilloscope directly under each stick -->
-            <div class="stick-wave" data-wave={row.side}>
-              <div class="wave-head">
-                <div class="wave-labels">
-                  <span class="wave-name">{m.drift_ui_tab_wave()}</span>
-                  <span><i class="wl-x"></i>{m.stick_x()}</span>
-                  <span><i class="wl-y"></i>{m.stick_y()}</span>
-                </div>
-                <div class="wave-tools">
-                  {#if waveZoom === 'zoom' && row.stick.present}
-                    <span class="wave-p2p">
-                      {m.drift_ui_wave_p2p({ value: decimal.format(row.wave.peakToPeak) })}
-                    </span>
-                  {/if}
-                  <div class="scale-toggle" role="group" aria-label={m.drift_ui_tab_wave()}>
-                    <button
-                      type="button"
-                      class:active={waveZoom === 'full'}
-                      aria-pressed={waveZoom === 'full'}
-                      data-wave-scale="full"
-                      onclick={() => (waveZoom = 'full')}
-                    >
-                      ±1.0
-                    </button>
-                    <button
-                      type="button"
-                      class:active={waveZoom === 'zoom'}
-                      aria-pressed={waveZoom === 'zoom'}
-                      data-wave-scale="zoom"
-                      onclick={() => (waveZoom = 'zoom')}
-                    >
-                      ±0.25
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <svg
-                class="wave-svg"
-                viewBox="0 0 240 56"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                <rect x="0" y={28 - dzHalf} width="240" height={dzHalf * 2} class="wave-dz-band" />
-                <line x1="0" y1="28" x2="240" y2="28" class="wave-zero" />
-                <line
-                  x1="0"
-                  y1={28 - guideHalf}
-                  x2="240"
-                  y2={28 - guideHalf}
-                  class={waveZoom === 'zoom' ? 'wave-thresh' : 'wave-guide'}
-                />
-                <line
-                  x1="0"
-                  y1={28 + guideHalf}
-                  x2="240"
-                  y2={28 + guideHalf}
-                  class={waveZoom === 'zoom' ? 'wave-thresh' : 'wave-guide'}
-                />
-                {#if row.wave.xPath}
-                  <polyline points={row.wave.xPath} class="wave-line-x" />
-                {/if}
-                {#if row.wave.yPath}
-                  <polyline points={row.wave.yPath} class="wave-line-y" />
-                {/if}
-              </svg>
-            </div>
           </div>
         {/each}
       </div>
@@ -1238,9 +1232,6 @@
                 <span class="diag-side">{activeDiagnosis.sideShort}</span>
               {/if}
               <strong>{activeDiagnosis.title}</strong>
-              {#if activeDiagnosis.snapWarn}
-                <span class="snap-pill">{activeDiagnosis.snapWarn}</span>
-              {/if}
             </div>
             <p>{activeDiagnosis.body}</p>
           </div>
@@ -2891,16 +2882,6 @@
       font-weight: 700;
     }
 
-    .snap-pill {
-      padding: 1px 6px;
-      border: 1px solid var(--warn);
-      background: color-mix(in oklab, var(--warn) 12%, transparent);
-      color: var(--warn);
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      font-weight: 600;
-    }
-
     .diag-copy p {
       margin: 0;
       color: var(--text-muted);
@@ -3102,12 +3083,13 @@
       fill: var(--warn);
     }
 
-    /* Inline per-stick Live X/Y sine-wave oscilloscope */
-    .stick-wave {
+    /* Live X/Y sine-wave oscilloscope strip directly below the two reticles */
+    .wave-stage {
       display: grid;
-      gap: 6px;
-      padding-block-start: 8px;
-      border-block-start: 1px solid var(--border-faint);
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
       min-inline-size: 0;
     }
 
@@ -3125,7 +3107,7 @@
     .wave-labels {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
     }
 
     .wave-labels span {
@@ -3136,22 +3118,45 @@
 
     .wave-name {
       font-family: var(--font-sans);
-      font-size: 11px;
+      font-size: 11.5px;
       font-weight: 600;
       color: var(--text);
     }
 
-    .wave-tools {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+    .wave-split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      min-inline-size: 0;
+    }
+
+    .wave-cell {
+      position: relative;
+      min-inline-size: 0;
+    }
+
+    .wave-side-tag,
+    .wave-p2p {
+      position: absolute;
+      inset-block-start: 4px;
+      padding: 0 4px;
+      background: color-mix(in oklab, var(--surface) 88%, transparent);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.4;
+      pointer-events: none;
+    }
+
+    .wave-side-tag {
+      inset-inline-start: 5px;
+      font-weight: 700;
+      color: var(--text-muted);
     }
 
     .wave-p2p {
-      font-family: var(--font-mono);
-      font-size: 10px;
+      inset-inline-end: 5px;
       color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
 

@@ -1236,7 +1236,6 @@
   "drift_diag_wear_b": "静止ジッターが大きくバラつきが見られます。清掃またはスティックモジュールの交換を検討してください。",
   "drift_diag_snag_t": "特定方向の引っかかり ({dir}から)",
   "drift_diag_snag_b": "通常は戻りますが、{dir}から離した際に大きくズレます。キャップや外枠の干渉を確認してください。",
-  "drift_diag_snapback_warn": "スナップバック {pct} — 素早く離すと反対方向の誤入力が起きることがあります。",
   "drift_preset_label": "プリセット",
   "drift_preset_default": "標準",
   "drift_sim_title": "ゲーム照準ドリフト再現",

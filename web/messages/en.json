@@ -1238,7 +1238,6 @@
   "drift_diag_wear_b": "Elevated resting jitter and scatter point to a dirty or worn potentiometer. Clean or replace the module.",
   "drift_diag_snag_t": "Directional snag (from {dir})",
   "drift_diag_snag_b": "Most releases return cleanly, with a far outlier when released from {dir}. Inspect the stick cap and gate.",
-  "drift_diag_snapback_warn": "Snapback {pct} — fast flicks can trigger opposite inputs.",
   "drift_preset_label": "Presets",
   "drift_preset_default": "Default",
   "drift_sim_title": "In-game aim preview",

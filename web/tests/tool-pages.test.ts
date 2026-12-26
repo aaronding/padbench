@@ -198,14 +198,23 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-false-moves]')).toContainText('L 18% (0/3)');
   await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'ok');
 
-  // Live X/Y oscilloscopes sit directly under each stick at ±1.0 scale and toggle to ±0.25 zoom.
+  // Live X/Y oscilloscopes sit directly below the two reticles (above the stick panels) at ±1.0
+  // scale and toggle together to ±0.25 zoom.
   await expect(page.locator('[data-wave="left"] .wave-line-x')).toBeVisible({ timeout: 5_000 });
-  await expect(page.locator('[data-wave="left"] [data-wave-scale="full"]')).toHaveAttribute(
+  const stageReticle = await page.locator('[data-reticle="left"]').boundingBox();
+  const leftWaveBox = await page.locator('[data-wave="left"]').boundingBox();
+  const leftPanelBox = await page.locator('[data-stick-col="left"]').boundingBox();
+  expect(stageReticle).not.toBeNull();
+  expect(leftWaveBox).not.toBeNull();
+  expect(leftPanelBox).not.toBeNull();
+  expect(leftWaveBox!.y).toBeGreaterThanOrEqual(stageReticle!.y + stageReticle!.height - 4);
+  expect(leftPanelBox!.y).toBeGreaterThanOrEqual(leftWaveBox!.y + leftWaveBox!.height - 4);
+  await expect(page.locator('[data-wave-stage] [data-wave-scale="full"]')).toHaveAttribute(
     'aria-pressed',
     'true'
   );
-  await page.locator('[data-wave="left"] [data-wave-scale="zoom"]').click();
-  await expect(page.locator('[data-wave="left"] [data-wave-scale="zoom"]')).toHaveAttribute(
+  await page.locator('[data-wave-stage] [data-wave-scale="zoom"]').click();
+  await expect(page.locator('[data-wave-stage] [data-wave-scale="zoom"]')).toHaveAttribute(
     'aria-pressed',
     'true'
   );

@@ -1236,7 +1236,6 @@
   "drift_diag_wear_b": "靜止抖動偏大且落點分散，常見於電位器磨損或積灰，建議清潔或更換模組。",
   "drift_diag_snag_t": "單向卡滯（自{dir}放開）",
   "drift_diag_snag_b": "多數放開回中正常，但自{dir}方向放開時出現大幅偏移，請檢查搖桿帽與限位圈。",
-  "drift_diag_snapback_warn": "回彈過衝 {pct} — 快速撥桿放開可能觸發反向誤觸。",
   "drift_preset_label": "預設",
   "drift_preset_default": "預設",
   "drift_sim_title": "遊戲準星飄移模擬",
