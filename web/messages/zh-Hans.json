@@ -1181,7 +1181,7 @@
   "drift_ui_dz_recommended": "建议死区",
   "drift_ui_dz_single_hint": "游戏只能统一设时取较大的一个",
   "drift_ui_dz_per_release": "每次松手的偏移",
-  "drift_ui_dz_one_dot": "一点 = 一次松手",
+  "drift_ui_dz_drag_hint": "拖动竖线调节死区",
   "drift_ui_dz_threshold_label": "阈值 0.10",
   "drift_ui_dz_false_moves": "按你设的死区会误动：左 {left}% ({leftHits}/{leftTotal}次)，右 {right}% ({rightHits}/{rightTotal}次)",
   "drift_summary_header": "PadBench 摇杆漂移测试 — {controller}（{source}）",

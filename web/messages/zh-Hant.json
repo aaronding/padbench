@@ -1181,7 +1181,7 @@
   "drift_ui_dz_recommended": "建議死區",
   "drift_ui_dz_single_hint": "遊戲只能統一設定時取較大值",
   "drift_ui_dz_per_release": "每次放開的偏移",
-  "drift_ui_dz_one_dot": "一點 = 一次放開",
+  "drift_ui_dz_drag_hint": "拖動豎線調整死區",
   "drift_ui_dz_threshold_label": "門檻 0.10",
   "drift_ui_dz_false_moves": "依目前死區誤觸：左 {left}% ({leftHits}/{leftTotal}次)，右 {right}% ({rightHits}/{rightTotal}次)",
   "drift_summary_header": "PadBench 搖桿飄移測試 — {controller}（{source}）",

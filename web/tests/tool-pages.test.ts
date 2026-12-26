@@ -128,8 +128,10 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await page.locator('[data-aim-sim] .side-toggle button').first().click();
   await expect(page.locator('[data-aim-state]')).toHaveAttribute('data-aim-state', 'drifting');
 
-  // Lowering dead zone to 5% with zero releases must warn rather than report "Centering OK".
-  const leftSlider = page.getByRole('slider', { name: 'Left stick Dead zone' });
+  // Dead-zone adjustment lives solely on the draggable Dead zone guide strip chart (no duplicate
+  // sliders inside the left stick panels). Lowering to 5% with zero releases must still warn.
+  await expect(page.locator('[data-stick-col] input[type="range"]')).toHaveCount(0);
+  const leftSlider = page.locator('[data-strip-row="left"] input[type="range"]');
   await leftSlider.fill('5');
   await expect(page.locator('[data-stick-col="left"]')).toContainText('Past dead zone');
   await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'warn');
@@ -185,6 +187,8 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-dirs="left"]')).toHaveText('2/8');
   await expect(page.locator('[data-diagnosis]')).toBeVisible();
   await expect(page.locator('[data-recommended-dz]')).toHaveText('6%');
+  await expect(page.locator('[data-rec-marker="left"]')).toBeVisible();
+  await expect(page.locator('[data-strip-row="left"] [data-strip-bin]')).toHaveCount(3);
   await expect(page.locator('[data-false-moves]')).toContainText('L 5% (2/3)');
 
   // Applying recommended dead zone updates the slider to 6% (leaving only the 18% outlier past it)

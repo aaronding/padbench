@@ -146,6 +146,34 @@ export function countFalseMoves(
   return { count, total: releases.length };
 }
 
+export interface ReleaseBucket {
+  readonly bin: number;
+  readonly count: number;
+  readonly maxOffset: number;
+}
+
+/** Groups release offsets into evenly spaced buckets across `0..scale` (default 30 × 1% bins) so
+ * tightly clustered releases stay readable instead of overlapping at a single point. */
+export function bucketReleases(
+  releases: readonly Pick<Rest, 'offset'>[],
+  binCount = MAX_DEADZONE_PCT,
+  scale = DRIFT_BAR_SCALE
+): ReleaseBucket[] {
+  if (releases.length === 0) return [];
+  const counts = new Uint16Array(binCount);
+  const maxes = new Float64Array(binCount);
+  for (const r of releases) {
+    const idx = Math.min(binCount - 1, Math.max(0, Math.floor((r.offset / scale) * binCount)));
+    counts[idx]++;
+    if (r.offset > maxes[idx]) maxes[idx] = r.offset;
+  }
+  const out: ReleaseBucket[] = [];
+  for (let i = 0; i < binCount; i++) {
+    if (counts[i] > 0) out.push({ bin: i, count: counts[i], maxOffset: maxes[i] });
+  }
+  return out;
+}
+
 export interface StickSummaryInput {
   readonly label: string;
   readonly present: boolean;

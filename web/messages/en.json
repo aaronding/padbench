@@ -1183,7 +1183,7 @@
   "drift_ui_dz_recommended": "Recommended",
   "drift_ui_dz_single_hint": "If a game has one setting, use the larger value",
   "drift_ui_dz_per_release": "Offset per release",
-  "drift_ui_dz_one_dot": "1 dot = 1 release",
+  "drift_ui_dz_drag_hint": "Drag to adjust dead zone",
   "drift_ui_dz_threshold_label": "Threshold 0.10",
   "drift_ui_dz_false_moves": "False moves at your dead zone: L {left}% ({leftHits}/{leftTotal}), R {right}% ({rightHits}/{rightTotal})",
   "drift_summary_header": "PadBench Stick Drift Test — {controller} ({source})",

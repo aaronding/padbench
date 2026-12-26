@@ -5,15 +5,18 @@
   - Left main card: dual zoomed center reticles (0..0.25 radius, matching RestTrace's STILL_WITHIN)
     flanking the live controller drawing (real LivePad when connected, XboxSeriesPreview in standby),
     plotting every recorded spring-back release dot, live stick position, drift radius, 0.10 high-
-    drift threshold ring, and dynamic dead-zone circle; plus per-stick metrics (Drift, Direction,
-    Rest jitter), interactive 0–30% dead-zone sliders, and live raw → post-dead-zone coordinates.
+    drift threshold ring, and dynamic dead-zone circle; live X/Y oscilloscopes right beneath the
+    reticles; and per-stick metrics (Drift, Direction, Rest jitter) with live raw → post-dead-zone
+    coordinates.
   - Right column:
     1. Theme-following Dead Zone Guide card with recommended dead zone (derived from RestTrace's
-       drift + 3× typical wander), L/R breakdown, Apply recommended & Copy summary buttons,
-       0..0.30 per-release strip chart with threshold and dead-zone markers, and live false-move
+       drift + 3× typical wander), L/R breakdown, Apply recommended & Copy summary buttons, game
+       presets, live in-game aim-creep simulator, interactive draggable 0..0.30 per-release
+       histogram strip chart with threshold, recommended, and dead-zone markers, and live false-move
        verdict counts.
     2. Last-40 Per-Release history bar chart for L and R to expose intermittent drift, with hover
        tooltips per release.
+    3. Dedicated Snapback card measuring opposite spring rebound overshoot.
 -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
@@ -32,6 +35,7 @@
     MAX_DEADZONE_PCT,
     applyRadialDeadZone,
     barPercent,
+    bucketReleases,
     combineReleases,
     countFalseMoves,
     directionOf,
@@ -1178,23 +1182,6 @@
               </div>
             </dl>
 
-            <label class="dz-control">
-              <span class="dz-label">{m.drift_ui_deadzone()}</span>
-              <input
-                type="range"
-                min="0"
-                max={MAX_DEADZONE_PCT}
-                step="1"
-                value={row.dz}
-                aria-label="{row.title} {m.drift_ui_deadzone()}"
-                oninput={(e) => row.setDz(Number(e.currentTarget.value))}
-              />
-              <span class="dz-val">
-                <strong>{row.dz}%</strong>
-                <small>{(row.dz / 100).toFixed(2)}</small>
-              </span>
-            </label>
-
             <div class="coord-line" data-coords={row.side}>
               <span class="coord-pair coord-raw">
                 <span class="coord-num">{formatCoord(row.stick.x)}</span>,<span class="coord-num"
@@ -1210,6 +1197,7 @@
                   >{formatCoord(-row.out.y)}</span
                 >
               </span>
+              <span class="coord-dz" title={m.drift_ui_deadzone()}>{row.dz}%</span>
             </div>
           </div>
         {/each}
@@ -1416,29 +1404,62 @@
         <div class="strip-section">
           <div class="strip-head">
             <span>{m.drift_ui_dz_per_release()}</span>
-            <span>{m.drift_ui_dz_one_dot()}</span>
+            <span>{m.drift_ui_dz_drag_hint()}</span>
           </div>
 
           <div class="strip-chart">
-            {#each [{ label: m.drift_ui_side_l(), dz: leftDz, releases: leftStick.releases }, { label: m.drift_ui_side_r(), dz: rightDz, releases: rightStick.releases }] as row (row.label)}
+            {#each stickRows as row (row.side)}
               {@const dzPos = barPercent(row.dz / 100, DRIFT_BAR_SCALE)}
-              <div class="strip-row">
-                <span class="row-side">{row.label}</span>
+              {@const recPct = row.stick.recommendedPct}
+              {@const buckets = bucketReleases(row.stick.releases)}
+              {@const maxBinCount = Math.max(4, ...buckets.map((b) => b.count))}
+              <div class="strip-row" data-strip-row={row.side}>
+                <span class="row-side">{row.sideShort}</span>
                 <div class="strip-track">
                   <span class="safe-band" style:inline-size="{dzPos}%"></span>
                   <span class="thresh-line" style:inset-inline-start="{THRESHOLD_PCT}%"></span>
-                  {#each row.releases as rel, i (i)}
-                    {@const tone = dotTone(rel.offset, row.dz)}
+                  {#if recPct !== undefined}
                     <span
-                      class="strip-dot"
+                      class="rec-line"
+                      style:inset-inline-start="{barPercent(recPct / 100, DRIFT_BAR_SCALE)}%"
+                      data-rec-marker={row.side}
+                    >
+                      {#if Math.abs(recPct - row.dz) >= 4}
+                        <span class="rec-pill">{recPct}%</span>
+                      {/if}
+                    </span>
+                  {/if}
+                  {#each buckets as b (b.bin)}
+                    {@const tone = dotTone(b.maxOffset, row.dz)}
+                    {@const hPct = Math.max(20, Math.min(82, (b.count / maxBinCount) * 82))}
+                    <span
+                      class="strip-bar"
                       class:warn={tone === 'warn'}
                       class:bad={tone === 'bad'}
-                      style:inset-inline-start="{barPercent(rel.offset, DRIFT_BAR_SCALE)}%"
-                    ></span>
+                      style:inset-inline-start="{(b.bin / MAX_DEADZONE_PCT) * 100}%"
+                      style:inline-size="calc({100 / MAX_DEADZONE_PCT}% - 1px)"
+                      style:block-size="{hPct}%"
+                      data-strip-bin={b.bin}
+                    >
+                      {#if b.count >= 2}
+                        <span class="strip-count">{b.count}</span>
+                      {/if}
+                    </span>
                   {/each}
                   <span class="dz-line" style:inset-inline-start="{dzPos}%">
                     <span class="dz-pill">{row.dz}%</span>
+                    <span class="dz-grip" aria-hidden="true"></span>
                   </span>
+                  <input
+                    type="range"
+                    class="strip-range"
+                    min="0"
+                    max={MAX_DEADZONE_PCT}
+                    step="1"
+                    value={row.dz}
+                    aria-label="{row.title} {m.drift_ui_deadzone()}"
+                    oninput={(e) => row.setDz(Number(e.currentTarget.value))}
+                  />
                 </div>
               </div>
             {/each}
@@ -2285,42 +2306,6 @@
       color: var(--bad);
     }
 
-    .dz-control {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 10px;
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .dz-control input[type='range'] {
-      inline-size: 100%;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    .dz-val {
-      display: inline-flex;
-      align-items: baseline;
-      gap: 5px;
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-      color: var(--text);
-      min-inline-size: 62px;
-      justify-content: flex-end;
-    }
-
-    .dz-val strong {
-      color: var(--accent-text);
-      font-size: 12.5px;
-    }
-
-    .dz-val small {
-      color: var(--text-muted);
-      font-size: 11px;
-    }
-
     .coord-line {
       display: flex;
       flex-wrap: wrap;
@@ -2352,6 +2337,16 @@
 
     .coord-out.leaking {
       color: var(--warn);
+    }
+
+    .coord-dz {
+      margin-inline-start: auto;
+      padding: 0 5px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--accent-text);
+      font-size: 10.5px;
+      font-weight: 700;
     }
 
     .estimate-note {
@@ -2547,8 +2542,8 @@
 
     .strip-chart {
       display: grid;
-      gap: 12px;
-      padding: 14px 12px 10px;
+      gap: 18px;
+      padding: 18px 14px 10px;
       border: 1px solid var(--border-subtle);
       background: var(--surface-raised);
     }
@@ -2570,9 +2565,14 @@
 
     .strip-track {
       position: relative;
-      block-size: 28px;
+      block-size: 40px;
       border: 1px solid var(--border-subtle);
       background: var(--surface);
+    }
+
+    .strip-track:has(.strip-range:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     .safe-band {
@@ -2580,6 +2580,7 @@
       inset-block: 0;
       inset-inline-start: 0;
       background: color-mix(in oklab, var(--accent) 14%, transparent);
+      pointer-events: none;
     }
 
     .thresh-line {
@@ -2587,26 +2588,63 @@
       inset-block: 0;
       inline-size: 0;
       border-inline-start: 1.5px dashed var(--warn);
+      pointer-events: none;
     }
 
-    .strip-dot {
+    .rec-line {
       position: absolute;
-      inset-block-start: 50%;
-      inline-size: 7px;
-      block-size: 7px;
-      border-radius: 50%;
-      background: var(--accent);
-      border: 1px solid var(--surface);
-      transform: translate(-50%, -50%);
+      inset-block: 0;
+      inline-size: 0;
+      border-inline-start: 1.5px dashed var(--text-muted);
+      opacity: 0.85;
       z-index: 2;
+      pointer-events: none;
     }
 
-    .strip-dot.warn {
-      background: var(--warn);
+    .rec-pill {
+      position: absolute;
+      inset-block-start: -12px;
+      inset-inline-start: 0;
+      transform: translateX(-50%);
+      padding: 0 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      line-height: 1.35;
+      white-space: nowrap;
     }
 
-    .strip-dot.bad {
-      background: var(--bad);
+    .strip-bar {
+      position: absolute;
+      inset-block-end: 0;
+      background: color-mix(in oklab, var(--accent) 72%, transparent);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .strip-bar.warn {
+      background: color-mix(in oklab, var(--warn) 82%, transparent);
+    }
+
+    .strip-bar.bad {
+      background: color-mix(in oklab, var(--bad) 85%, transparent);
+    }
+
+    .strip-count {
+      position: absolute;
+      inset-block-end: calc(100% + 1px);
+      inset-inline-start: 50%;
+      transform: translateX(-50%);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .dz-line {
@@ -2616,11 +2654,12 @@
       background: var(--accent);
       transform: translateX(-50%);
       z-index: 3;
+      pointer-events: none;
     }
 
     .dz-pill {
       position: absolute;
-      inset-block-start: -11px;
+      inset-block-start: -12px;
       inset-inline-start: 50%;
       transform: translateX(-50%);
       padding: 0 4px;
@@ -2631,6 +2670,48 @@
       font-weight: 700;
       line-height: 1.4;
       white-space: nowrap;
+    }
+
+    .dz-grip {
+      position: absolute;
+      inset-block-end: 0;
+      inset-inline-start: 50%;
+      inline-size: 9px;
+      block-size: 9px;
+      background: var(--accent);
+      border: 1.5px solid var(--surface);
+      transform: translate(-50%, 50%) rotate(45deg);
+      transition: transform 0.1s ease;
+    }
+
+    .strip-track:hover .dz-grip,
+    .strip-track:has(.strip-range:active) .dz-grip {
+      transform: translate(-50%, 50%) rotate(45deg) scale(1.2);
+    }
+
+    .strip-range {
+      position: absolute;
+      inset-block: -12px -8px;
+      inset-inline: 0;
+      inline-size: 100%;
+      block-size: calc(100% + 20px);
+      margin: 0;
+      opacity: 0;
+      cursor: ew-resize;
+      z-index: 5;
+      appearance: none;
+    }
+
+    .strip-range::-webkit-slider-thumb {
+      appearance: none;
+      inline-size: 2px;
+      block-size: 100%;
+    }
+
+    .strip-range::-moz-range-thumb {
+      inline-size: 2px;
+      block-size: 100%;
+      border: 0;
     }
 
     .scale-row {

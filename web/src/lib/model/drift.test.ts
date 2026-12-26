@@ -3,6 +3,7 @@ import {
   DRIFT_HISTORY_SLOTS,
   applyRadialDeadZone,
   barPercent,
+  bucketReleases,
   combineReleases,
   countFalseMoves,
   directionOf,
@@ -84,6 +85,24 @@ describe('drift helpers', () => {
     expect(combined[0].offset).toBeCloseTo(0.001, 6);
     expect(combined[combined.length - 1].offset).toBeCloseTo(0.12, 6);
     expect(combineReleases(completed, { ...ongoing, ongoing: false })).toBe(completed);
+  });
+
+  it('buckets release offsets into 1% bins and clamps outliers to the last bin', () => {
+    expect(bucketReleases([])).toEqual([]);
+    expect(
+      bucketReleases([
+        { offset: 0.001 },
+        { offset: 0.008 },
+        { offset: 0.012 },
+        { offset: 0.18 },
+        { offset: 0.42 }
+      ])
+    ).toEqual([
+      { bin: 0, count: 2, maxOffset: 0.008 },
+      { bin: 1, count: 1, maxOffset: 0.012 },
+      { bin: 18, count: 1, maxOffset: 0.18 },
+      { bin: 29, count: 1, maxOffset: 0.42 }
+    ]);
   });
 
   it('counts false moves past the chosen dead zone and formats localized summaries', () => {

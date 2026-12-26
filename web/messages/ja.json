@@ -1181,7 +1181,7 @@
   "drift_ui_dz_recommended": "推奨値",
   "drift_ui_dz_single_hint": "左右共通設定の場合は大きい方を使用",
   "drift_ui_dz_per_release": "リリース毎のズレ",
-  "drift_ui_dz_one_dot": "1点 = 1回リリース",
+  "drift_ui_dz_drag_hint": "ドラッグでデッドゾーンを調整",
   "drift_ui_dz_threshold_label": "しきい値 0.10",
   "drift_ui_dz_false_moves": "設定デッドゾーンでの誤入力: 左 {left}% ({leftHits}/{leftTotal}回)、右 {right}% ({rightHits}/{rightTotal}回)",
   "drift_summary_header": "PadBench スティックドリフトテスト — {controller}（{source}）",
