@@ -368,4 +368,33 @@ describe('RestTrace', () => {
     const t = feed(fast, 150_000, 1_150_000, 125, (at) => wobble(at, 0.03, 0.01));
     expect(fast.measure(t)!.drift).toBeCloseTo(slow.measure(t)!.drift, 3);
   });
+
+  it('keeps the latest 40 completed releases with x/y positions in chronological order', () => {
+    const trace = new RestTrace();
+    let t = 0;
+    for (let i = 1; i <= 45; i++) {
+      const x = 0.004 * (i % 10) + 0.01;
+      const y = -0.002 * (i % 7);
+      t = release(trace, t, x, y);
+    }
+    // Push once more so the 45th release closes and joins history.
+    t = feed(trace, t, t + 200_000, 4000, () => [1, 0]);
+    const measured = trace.measure(t)!;
+    expect(measured.releases).toBe(45);
+    expect(measured.ongoing).toBe(false);
+    expect(trace.historyCount).toBe(45);
+    // Entry 0 in the 40-slot window corresponds to release #6 (45 - 40 + 1) at slot 45 % 40 = 5.
+    const oldest = (45 % 40) * 4;
+    expect(trace.historyBuffer[oldest]).toBeCloseTo(0.004 * (6 % 10) + 0.01, 2);
+    expect(trace.historyBuffer[oldest + 1]).toBeCloseTo(-0.002 * (6 % 7), 2);
+    // Latest entry corresponds to release #45 at slot 44 % 40 = 4.
+    const newest = (44 % 40) * 4;
+    expect(trace.historyBuffer[newest]).toBeCloseTo(0.004 * (45 % 10) + 0.01, 2);
+    expect(trace.historyBuffer[newest + 1]).toBeCloseTo(-0.002 * (45 % 7), 2);
+
+    const beforeReset = trace.historyVersion;
+    trace.reset();
+    expect(trace.historyVersion).toBeGreaterThan(beforeReset);
+    expect(trace.historyCount).toBe(0);
+  });
 });

@@ -67,7 +67,8 @@
     label: () => string;
   }[] = [
     { view: 'home', href: '/', label: m.nav_tester },
-    { view: 'polling', href: '/polling-rate-test', label: m.nav_polling }
+    { view: 'polling', href: '/polling-rate-test', label: m.nav_polling },
+    { view: 'drift', href: '/stick-drift-test', label: m.nav_drift }
   ];
 
   const currentToolLabel = $derived(

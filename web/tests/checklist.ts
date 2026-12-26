@@ -958,7 +958,8 @@ export const CHECKLIST: Checklist = {
       'home.test.ts › the home page says what padbench is, and asks for a controller',
       'home.test.ts › scrolling to the bottom of the home page holds steady while the landing preview cycles',
       "mode.test.ts › the landing's demo takes on a mode chosen while it plays",
-      'tool-pages.test.ts › polling rate tool page shows standby workbench, prompts to switch a Gamepad API pad to WebHID, and keeps the pad when moving to the full tester'
+      'tool-pages.test.ts › polling rate tool page shows standby workbench, prompts to switch a Gamepad API pad to WebHID, and keeps the pad when moving to the full tester',
+      'tool-pages.test.ts › stick drift tool page measures spring-back releases, simulates dead zone, keeps Polling rate 2nd in nav, and preserves the pad on navigation'
     ],
     'The screen at each width': [
       'screen.test.ts › the screen fills the window with no page scroll, at desktop width',

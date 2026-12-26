@@ -70,7 +70,8 @@
 
   const PAGES = [
     ['/', m.nav_tester],
-    ['/polling-rate-test', m.nav_polling]
+    ['/polling-rate-test', m.nav_polling],
+    ['/stick-drift-test', m.nav_drift]
   ] as const;
 
   function openGame(name: (typeof GAMES)[number][0] | 'socd'): void {

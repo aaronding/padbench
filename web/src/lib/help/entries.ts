@@ -7,3 +7,4 @@
 export const NOT_DETECTED = '/help/not-detected';
 export const WHERE_TOOLS_WORK = '/help/compatibility#features';
 export const POLLING_TIMING = '/help/polling-rate#timing';
+export const STICKS_DRIFT = '/help/sticks#drift';

@@ -117,15 +117,15 @@ script runs, and its words come from `web/messages/` like every other string.
 - **Structured data:** a JSON-LD block (`JsonLd.svelte`) on the home page naming the site
   (`WebSite`, so search results can call it PadBench), the tester (`WebApplication`: a free
   utility, in any browser, at its address in the page's language, with its preview image and
-  `featureList`), and the visible home FAQs (`FAQPage`); on the dedicated polling rate page
-  (`/polling-rate-test`), `BreadcrumbList`, `WebApplication` and `FAQPage`
+  `featureList`), and the visible home FAQs (`FAQPage`); on the dedicated tool pages
+  (`/polling-rate-test`, `/stick-drift-test`), `BreadcrumbList`, `WebApplication` and `FAQPage`
   from the same visible FAQ items; and on Help's pages (`BreadcrumbList`, plus `FAQPage` on
   `/help/faq` and `TechArticle` on each article). It is a data block, which no browser runs, so the
   security policy needs no hash for it, and SvelteKit adds none.
 - **Headings:** on the website, the logo and the name sit in a link (`<a>`) in the top bar, and
   each page's own title is its `<h1>`: the home page's banner ("Online Gamepad & Controller
-  Tester") while no controller is connected, the dedicated polling rate page's heading ("Controller
-  Polling Rate Test"), and Help's titles (Help, Frequently asked
+  Tester"), the dedicated tool pages' headings ("Controller Polling Rate Test" and "Stick Drift &
+  Circularity Test"), and Help's titles (Help, Frequently asked
   questions, or the article's title), with sections as `<h2>` and subheadings as `<h3>`. In the
   desktop app, the logo and the name stay the `<h1>` in the title bar and the empty state's
   headline is an `<h2>`.
@@ -3197,8 +3197,9 @@ only keeps the door open.
 
 ## The screen
 
-On the website, every tester route (`/`, `/polling-rate-test`) shares one
-scrollable website shell — steady top bar, above-the-fold workbench, below-the-fold
+On the website, every tester route (`/`, `/polling-rate-test`, `/stick-drift-test`) shares one
+scrollable website shell — steady top bar (Tester, Polling rate, Stick drift, Games, Help),
+above-the-fold workbench, below-the-fold
 technical reference and FAQ sections, and a minimal 1-line website footer (`© 2026 PadBench` with
 About, Privacy and Feedback, plus the language picker in narrow desktop windows below 45em). Connecting a controller
 replaces only the above-the-fold workbench with the live page-view tester and optional docked Raw
@@ -3217,7 +3218,7 @@ status bar.
   the drawing and the cards in the unified page-view grid), the Raw panel docked on the right when
   open, and (in the app) the compact status bar. On the website outside Focus mode, `/` keeps one
   persistent three-row workbench skeleton before and after a controller connects (matching
-  `/polling-rate-test`): an `<h1>` banner ("Online Gamepad & Controller Tester"), a standalone
+  `/polling-rate-test` and `/stick-drift-test`): an `<h1>` banner ("Online Gamepad & Controller Tester"), a standalone
   full-width control bar (`WAITING FOR CONTROLLER` + preview layout pills when disconnected;
   the chosen controller's name or Pad 1–4 tabs, pad tools, `Raw` toggle, and Focus mode button when
   connected), and a `1fr : 1fr` two-column workbench (the controller stage card with its two-row
@@ -3225,7 +3226,7 @@ status bar.
   Triggers, Polling rate, and Vibrate/Game tests — in a `2×2` grid on the right, with WebHID
   hardware cards such as Motion, Light and Adaptive Triggers in a secondary row beneath), while
   keeping the below-the-fold guide, FAQs and 1-line website footer scrollable beneath. The dedicated
-  `/polling-rate-test` page shares the same shell so connected controllers persist across navigation.
+  `/polling-rate-test` and `/stick-drift-test` pages share the same shell so connected controllers persist across navigation.
   A very small window, or zoom up to 400%, falls back to scrolling the page, as WCAG's reflow rule
   requires; in the app the top bar, its title bar, stays at the window's top as the page scrolls,
   so the window's buttons are always at hand. Nothing bounces past the page's edges, in a browser

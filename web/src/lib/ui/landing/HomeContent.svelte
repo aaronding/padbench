@@ -19,9 +19,9 @@
       title: m.seo_f1_title,
       body: m.seo_f1_body,
       link: m.seo_f1_link,
-      to: '/help/sticks#drift',
+      to: '/stick-drift-test',
       extra: false,
-      help: true
+      help: false
     },
     {
       title: m.seo_f2_title,
@@ -85,8 +85,8 @@
       s: m.seo_fault_1_s,
       c: m.seo_fault_1_c,
       k: m.seo_fault_1_k,
-      to: '/help/sticks#drift',
-      help: true
+      to: '/stick-drift-test',
+      help: false
     },
     {
       s: m.seo_fault_2_s,

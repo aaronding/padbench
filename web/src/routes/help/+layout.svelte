@@ -53,6 +53,7 @@
   const home = $derived(page.route.id === '/help');
   const tester = resolve(localizeHref('/') as Pathname);
   const polling = resolve(localizeHref('/polling-rate-test') as Pathname);
+  const drift = resolve(localizeHref('/stick-drift-test') as Pathname);
   const privacy = resolve(localizeHref('/privacy') as Pathname);
   const about = resolve(localizeHref('/about') as Pathname);
 
@@ -190,6 +191,7 @@
       <nav class="site-nav web-only" aria-label={m.nav_label()}>
         <a class="nav-link" href={tester}>{m.nav_tester()}</a>
         <a class="nav-link" href={polling}>{m.nav_polling()}</a>
+        <a class="nav-link" href={drift}>{m.nav_drift()}</a>
         <a class="nav-link" href={helpHref('')} aria-current="page">{m.help_title()}</a>
       </nav>
       <a class="here app-only" href={helpHref('')} aria-current={home ? 'page' : undefined}>

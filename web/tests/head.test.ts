@@ -27,6 +27,11 @@ const PAGES: Record<string, { title: string; description: string }> = {
     description:
       "Measure your controller's true polling rate (125–1000 Hz), report interval median, jitter, and dropped packet gaps over USB or Bluetooth using WebHID in Chrome or Edge."
   },
+  '/stick-drift-test': {
+    title: 'Stick Drift & Circularity Test – Dead Zone Checker · PadBench',
+    description:
+      'Test your controller for stick drift, resting offset, recommended game dead zone, and 32-sector circularity in your browser. Works with PS5, Xbox, and Switch controllers.'
+  },
   '/about': {
     title: 'About · PadBench',
     description: 'What PadBench is, its version and how to get in touch.'
@@ -86,6 +91,7 @@ function pagesIn(language: Translated): Record<string, { title: string; descript
         [
           ['home', '/'],
           ['polling', '/polling-rate-test'],
+          ['drift', '/stick-drift-test'],
           ['about', '/about'],
           ['privacy', '/privacy']
         ] as const
@@ -268,8 +274,8 @@ test('the home page and Help pages carry structured data, and About and Privacy 
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
   });
   expect(parsed['@graph'][2].mainEntity.length).toBeGreaterThanOrEqual(6);
-  // Dedicated tool page carries BreadcrumbList, WebApplication and FAQPage.
-  for (const path of ['/polling-rate-test']) {
+  // Dedicated tool pages carry BreadcrumbList, WebApplication and FAQPage.
+  for (const path of ['/polling-rate-test', '/stick-drift-test']) {
     const [toolData] = (await head(page, path)).data;
     const graph = JSON.parse(toolData)['@graph'];
     expect(
