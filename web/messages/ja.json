@@ -1238,7 +1238,6 @@
   "drift_diag_snag_b": "通常は戻りますが、{dir}から離した際に大きくズレます。キャップや外枠の干渉を確認してください。",
   "drift_preset_default": "標準",
   "drift_ui_tab_wave": "X/Y波形",
-  "drift_ui_wave_p2p": "ノイズ {value}",
   "drift_snap_sub": "素早く離した際の反対側への跳ね返り",
   "drift_snap_peak": "最大",
   "drift_snap_latest": "直近",

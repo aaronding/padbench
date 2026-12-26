@@ -84,7 +84,8 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
     .locator('.tool-links a');
   await expect(navLinks).toHaveText(['Tester', 'Polling rate', 'Stick drift']);
 
-  // At 1024px, the main workbench sits full-width on top with the 4 right-side cards in a 2×2 below.
+  // At 1024px tablet width, match /: main workbench on left (7/12), Left stick over Right stick
+  // on right (5/12), and Each release | Snapback side by side (50/50) underneath.
   await page.setViewportSize({ width: 1024, height: 800 });
   const mainBox1024 = await page.locator('.main-card').boundingBox();
   const leftCard1024 = await page.locator('[data-stick-col="left"]').boundingBox();
@@ -96,9 +97,11 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   expect(rightCard1024).not.toBeNull();
   expect(historyBox).not.toBeNull();
   expect(snapbackBox).not.toBeNull();
-  expect(leftCard1024!.y).toBeGreaterThanOrEqual(mainBox1024!.y + mainBox1024!.height - 2);
-  expect(Math.abs(leftCard1024!.y - rightCard1024!.y)).toBeLessThan(4);
-  expect(rightCard1024!.x).toBeGreaterThanOrEqual(leftCard1024!.x + leftCard1024!.width - 2);
+  expect(Math.abs(mainBox1024!.y - leftCard1024!.y)).toBeLessThan(4);
+  expect(leftCard1024!.x).toBeGreaterThanOrEqual(mainBox1024!.x + mainBox1024!.width - 2);
+  expect(rightCard1024!.y).toBeGreaterThanOrEqual(leftCard1024!.y + leftCard1024!.height - 2);
+  expect(Math.abs(leftCard1024!.x - rightCard1024!.x)).toBeLessThan(4);
+  expect(historyBox!.y).toBeGreaterThanOrEqual(mainBox1024!.y + mainBox1024!.height - 2);
   expect(Math.abs(historyBox!.y - snapbackBox!.y)).toBeLessThan(4);
   expect(snapbackBox!.x).toBeGreaterThanOrEqual(historyBox!.x + historyBox!.width - 2);
 
@@ -241,13 +244,15 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   expect(asideBox).not.toBeNull();
   expect(asideBox!.x).toBeGreaterThanOrEqual(stripBox!.x + stripBox!.width - 2);
 
-  // At rest, the right stick uses tight high-magnification center zoom (±0.015) with no toolbar;
-  // deflecting the left stick automatically replaces its center zoom with the ±1.0 Live X/Y wave.
-  const rightPane = page.locator('[data-smart-pane="right"]');
-  await expect(rightPane).toHaveAttribute('data-active-pane', 'zoom');
-  await expect(rightPane.locator('[data-zoom="right"]')).toHaveAttribute(
-    'data-zoom-scale',
-    '0.015'
+  // Both sticks share one unified center-zoom scale so L and R are directly comparable (here
+  // 0.10 because Left has an 18% release). At rest the bottom slot shows diagnosis; deflecting
+  // the left stick replaces that 36px slot with the slim ±1.0 Live X/Y sine wave while keeping
+  // center zoom visible above it.
+  await expect(page.locator('[data-zoom="left"]')).toHaveAttribute('data-zoom-scale', '0.10');
+  await expect(page.locator('[data-zoom="right"]')).toHaveAttribute('data-zoom-scale', '0.10');
+  await expect(page.locator('[data-smart-pane="right"]')).toHaveAttribute(
+    'data-active-pane',
+    'diag'
   );
   await page.evaluate(() =>
     (window as unknown as { setAxes(a: [number, number, number, number]): void }).setAxes([
@@ -259,6 +264,7 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(leftPane.locator('[data-wave="left"] .wave-line-x')).toBeVisible({
     timeout: 5_000
   });
+  await expect(page.locator('[data-zoom="left"]')).toBeVisible();
   await expect(page.locator('[data-snapback-card]')).toBeVisible();
   await expect(page.locator('[data-snapback-status]')).toHaveAttribute(
     'data-snapback-status',
