@@ -980,8 +980,15 @@
             <Icon name="help" />
           </a>
         </div>
-        <span class="status-pill" class:live={controller !== undefined}>
-          {controller ? m.drift_ui_connected() : m.drift_ui_waiting()}
+        <span
+          class="ok-pill"
+          class:ok={overallStatus === 'ok'}
+          class:warn={overallStatus === 'warn'}
+          class:high={overallStatus === 'high'}
+          data-dz-status={overallStatus}
+        >
+          <span class="ok-dot"></span>
+          {overallStatusText}
         </span>
       </div>
 
@@ -1090,12 +1097,19 @@
             </label>
 
             <div class="coord-line" data-coords={row.side}>
-              <span class="coord-raw">
-                {formatCoord(row.stick.x)}, {formatCoord(-row.stick.y)}
+              <span class="coord-pair coord-raw">
+                <span class="coord-num">{formatCoord(row.stick.x)}</span>,<span class="coord-num"
+                  >{formatCoord(-row.stick.y)}</span
+                >
               </span>
               <span class="coord-arrow" aria-hidden="true">→</span>
-              <span class="coord-out" class:leaking={row.stick.present && !row.out.inside}>
-                {formatCoord(row.out.x)}, {formatCoord(-row.out.y)}
+              <span
+                class="coord-pair coord-out"
+                class:leaking={row.stick.present && !row.out.inside}
+              >
+                <span class="coord-num">{formatCoord(row.out.x)}</span>,<span class="coord-num"
+                  >{formatCoord(-row.out.y)}</span
+                >
               </span>
             </div>
           </div>
@@ -1163,16 +1177,6 @@
             <span class="head-icon" aria-hidden="true"><Icon name="crosshair" /></span>
             <h2>{m.drift_ui_dz_title()}</h2>
           </div>
-          <span
-            class="ok-pill"
-            class:ok={overallStatus === 'ok'}
-            class:warn={overallStatus === 'warn'}
-            class:high={overallStatus === 'high'}
-            data-dz-status={overallStatus}
-          >
-            <span class="ok-dot"></span>
-            {overallStatusText}
-          </span>
         </div>
 
         <div class="rec-hero">
@@ -1804,7 +1808,6 @@
       color: var(--text-muted);
     }
 
-    .status-pill,
     .count-pill,
     .ok-pill {
       display: inline-flex;
@@ -1820,7 +1823,6 @@
       white-space: nowrap;
     }
 
-    .status-pill.live,
     .ok-pill.ok {
       border-color: var(--good);
       background: color-mix(in oklab, var(--good) 12%, transparent);
@@ -2138,12 +2140,13 @@
 
     .metric-row {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 6px;
+      grid-template-columns: repeat(4, minmax(0, auto));
+      justify-content: space-between;
+      gap: 6px 10px;
       margin: 0;
     }
 
-    @media (max-width: 28em) {
+    @media (max-width: 30em) {
       .metric-row {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
@@ -2160,7 +2163,7 @@
 
     .metric-row dd {
       margin: 0;
-      font-size: 14.5px;
+      font-size: 13.5px;
       font-weight: 700;
       color: var(--text);
       font-variant-numeric: tabular-nums;
@@ -2228,6 +2231,19 @@
       font-size: 11.5px;
       font-variant-numeric: tabular-nums;
       color: var(--text-muted);
+    }
+
+    .coord-pair {
+      display: inline-flex;
+      align-items: baseline;
+      white-space: nowrap;
+    }
+
+    /* Reserve room for +/- signs at rest so moving the stick never shifts the row. */
+    .coord-num {
+      display: inline-block;
+      inline-size: 6ch;
+      text-align: end;
     }
 
     .coord-out {

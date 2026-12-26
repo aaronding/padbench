@@ -1167,8 +1167,6 @@
   "polling_faq_6_q": "Can I measure an Xbox controller's polling rate in a browser?",
   "polling_faq_6_a": "Yes on Windows in Chrome or Edge: Windows' Xbox driver exposes a HID device that WebHID reads for every press and its polling rate (rotate a stick steadily while testing, since Xbox pads only report on change). On macOS, browsers cannot reach Xbox pads through WebHID.",
   "drift_ui_title": "Stick drift test",
-  "drift_ui_connected": "Connected",
-  "drift_ui_waiting": "Waiting",
   "drift_ui_reset": "Reset",
   "drift_ui_left_stick": "Left stick",
   "drift_ui_right_stick": "Right stick",

@@ -1165,8 +1165,6 @@
   "polling_faq_6_q": "瀏覽器裡能測 Xbox 控制器的回報率嗎？",
   "polling_faq_6_a": "在 Windows 的 Chrome 或 Edge 中可以：Windows 的 Xbox 驅動會提供對應的 HID 裝置，WebHID 可讀取每次按鍵與真實回報率（測試時請持續轉動搖桿，因為 Xbox 控制器僅在輸入變化時傳送報告）。macOS 瀏覽器無法透過 WebHID 讀取 Xbox 控制器。",
   "drift_ui_title": "搖桿漂移測試",
-  "drift_ui_connected": "已連線",
-  "drift_ui_waiting": "等待連線",
   "drift_ui_reset": "重設",
   "drift_ui_left_stick": "左搖桿",
   "drift_ui_right_stick": "右搖桿",

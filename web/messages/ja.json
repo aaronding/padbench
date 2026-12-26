@@ -1165,8 +1165,6 @@
   "polling_faq_6_q": "ブラウザーで Xbox コントローラーのポーリングレートは測れますか？",
   "polling_faq_6_a": "Windows の Chrome / Edge なら測定できます。Windows の Xbox ドライバーが公開する HID デバイスを WebHID で読み取り、入力とポーリングレートを計測します（変化時のみ送信されるため、スティックを動かし続けてください）。macOS のブラウザーでは Xbox コントローラーを WebHID で読み取れません。",
   "drift_ui_title": "スティックドリフトテスト",
-  "drift_ui_connected": "接続済み",
-  "drift_ui_waiting": "接続待ち",
   "drift_ui_reset": "リセット",
   "drift_ui_left_stick": "左スティック",
   "drift_ui_right_stick": "右スティック",

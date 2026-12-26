@@ -1165,8 +1165,6 @@
   "polling_faq_6_q": "浏览器里能测 Xbox 手柄的回报率吗？",
   "polling_faq_6_a": "在 Windows 的 Chrome 或 Edge 中可以：Windows 的 Xbox 驱动会提供对应的 HID 设备，WebHID 可读取每次按键和真实回报率（测试时请持续转动摇杆，因为 Xbox 手柄仅在输入变化时发送报告）。macOS 浏览器无法通过 WebHID 读取 Xbox 手柄。",
   "drift_ui_title": "摇杆漂移测试",
-  "drift_ui_connected": "已连接",
-  "drift_ui_waiting": "等待连接",
   "drift_ui_reset": "重置",
   "drift_ui_left_stick": "左摇杆",
   "drift_ui_right_stick": "右摇杆",
