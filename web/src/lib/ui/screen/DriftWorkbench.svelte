@@ -16,7 +16,7 @@
        tooltips per release.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import type { Pathname } from '$app/types';
   import { NOT_DETECTED, STICKS_DRIFT } from '$lib/help/entries';
@@ -41,6 +41,16 @@
     recommendedDeadZonePct,
     type DirectionKey
   } from '$lib/model/drift';
+  import {
+    COMPASS_DIRS,
+    SNAPBACK_HIGH,
+    SNAPBACK_WARN,
+    StickDiagnostics,
+    sectorArcPath,
+    type PairedRelease,
+    type SectorStats,
+    type StickDiagnosis
+  } from '$lib/model/drift-diagnostics';
   import { driftHigh, type Rest } from '$lib/model/rest';
   import { m } from '$lib/paraglide/messages.js';
   import { getLocale, localizeHref } from '$lib/paraglide/runtime';
@@ -75,7 +85,34 @@
     recommendedPct: number | undefined;
     direction: DirectionKey;
     releases: readonly Rest[];
+    sectors: readonly SectorStats[];
+    testedDirs: number;
+    maxSnapback: number;
+    diagnosis: StickDiagnosis;
+    paired: readonly PairedRelease[];
   }
+
+  interface WaveView {
+    xPath: string;
+    yPath: string;
+    peakToPeak: number;
+  }
+
+  const EMPTY_SECTORS: readonly SectorStats[] = COMPASS_DIRS.map((dir) => ({
+    dir,
+    count: 0,
+    maxOffset: 0,
+    lastOffset: 0,
+    maxSnapback: 0
+  }));
+
+  const EMPTY_DIAG: StickDiagnosis = {
+    kind: 'need_more',
+    testedDirs: 0,
+    totalDirs: 8,
+    releases: 0,
+    maxSnapback: 0
+  };
 
   const EMPTY_STICK: StickView = {
     present: false,
@@ -91,8 +128,27 @@
     releaseCount: 0,
     recommendedPct: undefined,
     direction: 'centered',
-    releases: []
+    releases: [],
+    sectors: EMPTY_SECTORS,
+    testedDirs: 0,
+    maxSnapback: 0,
+    diagnosis: EMPTY_DIAG,
+    paired: []
   };
+
+  const EMPTY_WAVE: WaveView = { xPath: '', yPath: '', peakToPeak: 0 };
+
+  const SECTOR_ARCS = COMPASS_DIRS.map((dir, i) => ({
+    dir,
+    d: sectorArcPath(i, 100, 100, 93, 6)
+  }));
+
+  const GAME_PRESETS = [
+    { id: 'apex', label: () => 'Apex', dz: 3 },
+    { id: 'cod', label: () => 'CoD', dz: 5 },
+    { id: 'fortnite', label: () => 'Fortnite', dz: 8 },
+    { id: 'default', label: m.drift_preset_default, dz: 10 }
+  ] as const;
 
   const controllers = getControllers();
   const screen = getScreen();
@@ -134,6 +190,19 @@
   // Live snapshot for both sticks, refreshed on animation frames while a controller is connected.
   let leftStick = $state<StickView>(EMPTY_STICK);
   let rightStick = $state<StickView>(EMPTY_STICK);
+
+  // Live X/Y oscilloscope traces & active Card 2 view tab.
+  let historyTab = $state<'releases' | 'wave'>('releases');
+  let leftWave = $state<WaveView>(EMPTY_WAVE);
+  let rightWave = $state<WaveView>(EMPTY_WAVE);
+
+  // Live in-game aim-creep simulator state.
+  let aimSide = $state<Side>('right');
+  let aimX = $state(0);
+  let aimY = $state(0);
+  let aimTrail = $state<readonly [number, number][]>([]);
+  let aimEpoch = $state(0);
+  let diagResetEpoch = $state(0);
 
   // Hover state for per-release history bar tooltip.
   let hoveredBar = $state<{ side: Side; index: number } | null>(null);
@@ -212,12 +281,21 @@
     return m.sticks_estimate_unread();
   });
 
-  // Live animation loop reading current axes and RestTrace measurements.
+  // Keep aimSide pointing at a stick this controller actually has.
+  $effect(() => {
+    if (aimSide === 'right' && !hasStick('right') && hasStick('left')) aimSide = 'left';
+    else if (aimSide === 'left' && !hasStick('left') && hasStick('right')) aimSide = 'right';
+  });
+
+  // Live animation loop + high-rate WebHID/engine report tap for diagnostics, snapback, aim preview & waveform.
   $effect(() => {
     const pad = controller;
+    void diagResetEpoch;
     if (!pad) {
       leftStick = EMPTY_STICK;
       rightStick = EMPTY_STICK;
+      leftWave = EMPTY_WAVE;
+      rightWave = EMPTY_WAVE;
       return;
     }
 
@@ -229,23 +307,58 @@
     const leftApprox = isAssumed('left');
     const rightApprox = isAssumed('right');
 
+    const leftDiag = new StickDiagnostics();
+    const rightDiag = new StickDiagnostics();
+
+    // Tap raw high-frequency reports on WebHID & full-stream engine so fast 10–30 ms snapback
+    // rebounds are captured between display frames.
+    if (pad.info.capabilities.reportRate === 'reports') {
+      pad.onReport = (tMicros, _id, _data, _pressed, axes = pad.axes) => {
+        if (leftXIdx >= 0 && leftYIdx >= 0) {
+          leftDiag.sample(
+            normalizeAxis(pad.info.axes[leftXIdx], axes[leftXIdx] ?? 0),
+            normalizeAxis(pad.info.axes[leftYIdx], axes[leftYIdx] ?? 0),
+            tMicros
+          );
+        }
+        if (rightXIdx >= 0 && rightYIdx >= 0) {
+          rightDiag.sample(
+            normalizeAxis(pad.info.axes[rightXIdx], axes[rightXIdx] ?? 0),
+            normalizeAxis(pad.info.axes[rightYIdx], axes[rightYIdx] ?? 0),
+            tMicros
+          );
+        }
+      };
+    }
+
     let leftHistVer = -1;
     let rightHistVer = -1;
     let leftCompleted: Rest[] = [];
     let rightCompleted: Rest[] = [];
+
+    let prevFrameMs = performance.now();
+    let lastTrailMs = 0;
+    let lastWaveDrawMs = 0;
+    let curAimX = 0;
+    let curAimY = 0;
+    let trailBuf: [number, number][] = [];
+    let lastAimEpoch = aimEpoch;
 
     function readSide(
       side: Side,
       xIdx: number,
       yIdx: number,
       approximate: boolean,
+      diag: StickDiagnostics,
       now: number
     ): StickView {
       if (xIdx < 0 || yIdx < 0) return EMPTY_STICK;
       const x = normalizeAxis(pad!.info.axes[xIdx], pad!.axes[xIdx]);
       const y = normalizeAxis(pad!.info.axes[yIdx], pad!.axes[yIdx]);
+      diag.sample(x, y, now);
       const trace = side === 'left' ? pad!.stats.left : pad!.stats.right;
       const rest = trace.rest(now);
+      diag.syncReleases(rest);
       const ver = trace.restTrace.historyVersion;
       if (side === 'left') {
         if (ver !== leftHistVer) {
@@ -265,6 +378,7 @@
       const dirX = rest ? rest.settled.x : x;
       const dirY = rest ? rest.settled.y : y;
       const dirOffset = rest ? rest.settled.offset : offset;
+      const diagnosis = diag.diagnosis(rest);
       return {
         present: true,
         approximate,
@@ -279,7 +393,12 @@
         releaseCount: rest?.releases ?? 0,
         recommendedPct: recommendedDeadZonePct(rest),
         direction: directionOf(dirX, dirY, dirOffset),
-        releases
+        releases,
+        sectors: diag.sectors.map((s) => ({ ...s })),
+        testedDirs: diagnosis.testedDirs,
+        maxSnapback: diag.maxSnapback,
+        diagnosis,
+        paired: diag.paired.slice()
       };
     }
 
@@ -293,6 +412,10 @@
         a.recommendedPct !== b.recommendedPct ||
         a.direction !== b.direction ||
         a.releases.length !== b.releases.length ||
+        a.testedDirs !== b.testedDirs ||
+        Math.abs(a.maxSnapback - b.maxSnapback) > 1e-4 ||
+        a.diagnosis.kind !== b.diagnosis.kind ||
+        a.diagnosis.worstDir !== b.diagnosis.worstDir ||
         Math.abs(a.x - b.x) > 1e-4 ||
         Math.abs(a.y - b.y) > 1e-4 ||
         a.drift !== b.drift ||
@@ -316,16 +439,60 @@
 
     let frame = 0;
     const tick = () => {
-      const now = performance.now() * 1000;
-      const nextLeft = readSide('left', leftXIdx, leftYIdx, leftApprox, now);
-      const nextRight = readSide('right', rightXIdx, rightYIdx, rightApprox, now);
+      const nowMs = performance.now();
+      const now = nowMs * 1000;
+      const dt = Math.min(0.05, Math.max(0, (nowMs - prevFrameMs) / 1000));
+      prevFrameMs = nowMs;
+
+      const nextLeft = readSide('left', leftXIdx, leftYIdx, leftApprox, leftDiag, now);
+      const nextRight = readSide('right', rightXIdx, rightYIdx, rightApprox, rightDiag, now);
       if (!sameStick(leftStick, nextLeft)) leftStick = nextLeft;
       if (!sameStick(rightStick, nextRight)) rightStick = nextRight;
+
+      // Update live aim-creep simulator from the selected stick's post-dead-zone output.
+      if (aimEpoch !== lastAimEpoch) {
+        lastAimEpoch = aimEpoch;
+        curAimX = 0;
+        curAimY = 0;
+        trailBuf = [];
+        aimX = 0;
+        aimY = 0;
+        aimTrail = [];
+      }
+      const simStick = aimSide === 'left' ? nextLeft : nextRight;
+      const simDz = aimSide === 'left' ? leftDz : rightDz;
+      if (simStick.present) {
+        const simOut = applyRadialDeadZone(simStick.x, simStick.y, simDz);
+        if (!simOut.inside && dt > 0) {
+          const speed = 1.45;
+          curAimX = Math.max(-0.9, Math.min(0.9, curAimX + simOut.x * speed * dt));
+          curAimY = Math.max(-0.85, Math.min(0.85, curAimY + simOut.y * speed * dt));
+          aimX = curAimX;
+          aimY = curAimY;
+          if (nowMs - lastTrailMs >= 35) {
+            lastTrailMs = nowMs;
+            trailBuf.push([curAimX, curAimY]);
+            if (trailBuf.length > 26) trailBuf.shift();
+            aimTrail = trailBuf.slice();
+          }
+        }
+      }
+
+      // Refresh live X/Y oscilloscope SVG paths at ~25 Hz when that tab is visible.
+      if (historyTab === 'wave' && nowMs - lastWaveDrawMs >= 40) {
+        lastWaveDrawMs = nowMs;
+        leftWave = nextLeft.present ? leftDiag.wavePaths(240, 62) : EMPTY_WAVE;
+        rightWave = nextRight.present ? rightDiag.wavePaths(240, 62) : EMPTY_WAVE;
+      }
+
       frame = requestAnimationFrame(tick);
     };
-    tick();
+    untrack(tick);
 
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (pad.onReport) pad.onReport = undefined;
+    };
   });
 
   // Derived analytics for both sticks & dead-zone guide.
@@ -373,6 +540,110 @@
     return m.wb_standby();
   });
 
+  const activeSimOut = $derived(aimSide === 'left' ? leftOut : rightOut);
+  const activeSimPresent = $derived(aimSide === 'left' ? leftStick.present : rightStick.present);
+  const aimDrifting = $derived(activeSimPresent && !activeSimOut.inside);
+  const aimCx = $derived(120 + aimX * 112);
+  const aimCy = $derived(38 + aimY * 34);
+
+  // Pick the most actionable live root-cause diagnosis across both sticks (fault > healthy > progress).
+  const activeDiagnosis = $derived.by(() => {
+    const rank = (k: StickDiagnosis['kind']) =>
+      k === 'wear' || k === 'snag'
+        ? 4
+        : k === 'spring' || k === 'calibration'
+          ? 3
+          : k === 'healthy'
+            ? 2
+            : 1;
+    const candidates: { side: Side; sideShort: string; diag: StickDiagnosis }[] = [];
+    if (leftStick.present) {
+      candidates.push({ side: 'left', sideShort: m.drift_ui_side_l(), diag: leftStick.diagnosis });
+    }
+    if (rightStick.present) {
+      candidates.push({
+        side: 'right',
+        sideShort: m.drift_ui_side_r(),
+        diag: rightStick.diagnosis
+      });
+    }
+    if (candidates.length === 0) return undefined;
+    candidates.sort(
+      (a, b) =>
+        rank(b.diag.kind) - rank(a.diag.kind) ||
+        b.diag.testedDirs - a.diag.testedDirs ||
+        b.diag.releases - a.diag.releases
+    );
+    const top = candidates[0];
+    const d = top.diag;
+    const maxSnap = Math.max(leftStick.maxSnapback, rightStick.maxSnapback);
+    const snapWarn =
+      maxSnap >= SNAPBACK_WARN
+        ? m.drift_diag_snapback_warn({ pct: percent.format(maxSnap) })
+        : undefined;
+
+    if (d.kind === 'need_more') {
+      return {
+        kind: d.kind,
+        tone: 'info' as const,
+        sideShort: undefined as string | undefined,
+        title: m.drift_diag_need_more_t({ done: integer.format(d.testedDirs) }),
+        body: m.drift_diag_need_more_b(),
+        snapWarn
+      };
+    }
+    if (d.kind === 'healthy') {
+      return {
+        kind: d.kind,
+        tone: 'ok' as const,
+        sideShort: undefined as string | undefined,
+        title: m.drift_diag_healthy_t(),
+        body: m.drift_diag_healthy_b(),
+        snapWarn
+      };
+    }
+    if (d.kind === 'calibration') {
+      const dir = DIR_LABELS[d.offsetDir ?? 'centered']();
+      return {
+        kind: d.kind,
+        tone: 'warn' as const,
+        sideShort: top.sideShort,
+        title: m.drift_diag_calibration_t({ dir }),
+        body: m.drift_diag_calibration_b(),
+        snapWarn
+      };
+    }
+    if (d.kind === 'spring') {
+      return {
+        kind: d.kind,
+        tone: 'warn' as const,
+        sideShort: top.sideShort,
+        title: m.drift_diag_spring_t(),
+        body: m.drift_diag_spring_b(),
+        snapWarn
+      };
+    }
+    if (d.kind === 'snag') {
+      const dir = DIR_LABELS[d.worstDir ?? 'n']();
+      return {
+        kind: d.kind,
+        tone: 'high' as const,
+        sideShort: top.sideShort,
+        title: m.drift_diag_snag_t({ dir }),
+        body: m.drift_diag_snag_b({ dir }),
+        snapWarn
+      };
+    }
+    return {
+      kind: d.kind,
+      tone: 'high' as const,
+      sideShort: top.sideShort,
+      title: m.drift_diag_wear_t(),
+      body: m.drift_diag_wear_b(),
+      snapWarn
+    };
+  });
+
   function stickStatus(
     stick: StickView,
     out: { inside: boolean }
@@ -409,15 +680,34 @@
     return `±${decimal.format(stick.wander)}`;
   }
 
+  function formatSnapbackValue(stick: StickView): string {
+    if (!stick.present || (stick.releaseCount === 0 && stick.maxSnapback === 0)) return '—';
+    return percent.format(stick.maxSnapback);
+  }
+
   function formatCoord(value: number): string {
     return Math.abs(value) < 0.0005 ? '0.000' : signedDecimal.format(value);
   }
 
+  function recenterAim(): void {
+    aimEpoch++;
+    aimX = 0;
+    aimY = 0;
+    aimTrail = [];
+  }
+
+  function applyPreset(dz: number): void {
+    leftDz = dz;
+    rightDz = dz;
+  }
+
   function resetAll(): void {
     controller?.stats.resetTraces();
+    diagResetEpoch++;
     leftDz = DEFAULT_DEADZONE_PCT;
     rightDz = DEFAULT_DEADZONE_PCT;
     hoveredBar = null;
+    recenterAim();
   }
 
   function applyRecommended(): void {
@@ -485,10 +775,22 @@
     if (!item) return undefined;
     const sideLabel = hoveredBar.side === 'left' ? m.drift_ui_side_l() : m.drift_ui_side_r();
     const dir = DIR_LABELS[directionOf(item.x, item.y, item.offset)]();
+    const offsetStr = `${decimal.format(item.offset)} (${percent.format(item.offset)})`;
+    const pairIdx = stick.paired.length - (stick.releases.length - hoveredBar.index);
+    const paired = pairIdx >= 0 ? stick.paired[pairIdx] : undefined;
+    if (paired) {
+      return m.drift_ui_bar_tip_full({
+        side: sideLabel,
+        num: String(hoveredBar.index + 1),
+        from: DIR_LABELS[paired.pushDir](),
+        offset: offsetStr,
+        dir
+      });
+    }
     return m.drift_ui_bar_tip({
       side: sideLabel,
       num: String(hoveredBar.index + 1),
-      offset: `${decimal.format(item.offset)} (${percent.format(item.offset)})`,
+      offset: offsetStr,
       dir
     });
   });
@@ -531,12 +833,27 @@
       : undefined}
   <div class="reticle-wrap" data-reticle={side}>
     <svg class="reticle" viewBox="0 0 200 200" aria-hidden="true">
+      <!-- 8-direction compass test coverage ring -->
+      {#each SECTOR_ARCS as arc, i (arc.dir)}
+        {@const sec = stick.sectors[i]}
+        {@const tested = sec.count > 0}
+        {@const tone = tested ? dotTone(sec.maxOffset, dz) : undefined}
+        <path
+          d={arc.d}
+          class="sector-arc"
+          class:tested
+          class:ok={tone === 'ok'}
+          class:warn={tone === 'warn'}
+          class:bad={tone === 'bad'}
+          data-sector={arc.dir}
+        />
+      {/each}
       <circle cx="100" cy="100" r={RETICLE_RADIUS} class="ring-outer" />
       <circle cx="100" cy="100" r={RETICLE_RADIUS * 0.8} class="ring-inner" />
       <circle cx="100" cy="100" r={THRESHOLD_R} class="ring-thresh" />
       <circle cx="100" cy="100" r={RETICLE_RADIUS * 0.2} class="ring-fine" />
-      <line x1="100" y1="12" x2="100" y2="188" class="axis-line" />
-      <line x1="12" y1="100" x2="188" y2="100" class="axis-line" />
+      <line x1="100" y1="16" x2="100" y2="184" class="axis-line" />
+      <line x1="16" y1="100" x2="184" y2="100" class="axis-line" />
       <circle cx="100" cy="100" r={dzRadius(dz)} class="dz-fill" />
       {#if driftR !== undefined && driftR > 0.5}
         <circle cx="100" cy="100" r={driftR} class="drift-ring" class:high={stick.high} />
@@ -574,12 +891,15 @@
         <circle cx="100" cy="100" r="5" class="center-ring standby" />
         <circle cx="100" cy="100" r="2.4" class="center-dot standby" />
       {/if}
-      <text x="160" y="30" class="ring-text">0.25</text>
-      <text x="168" y="96" class="ring-text">0.20</text>
+      <text x="150" y="38" class="ring-text">0.25</text>
+      <text x="163" y="96" class="ring-text">0.20</text>
       <text x="103" y={100 - THRESHOLD_R - 3} class="ring-text thresh-text">0.10</text>
     </svg>
     <span class="offset-tag" data-offset={side}>
       {stick.present ? decimal.format(stick.offset) : '—'}
+    </span>
+    <span class="dir-tag" class:done={stick.testedDirs === 8} data-dirs={side}>
+      {stick.testedDirs}/8
     </span>
   </div>
 {/snippet}
@@ -643,7 +963,7 @@
   </div>
 
   <div class="drift-grid" data-empty-pad={controller ? undefined : ''}>
-    <!-- LEFT MAIN CARD: Dual Zoomed Reticles + Live Controller + Per-Stick Metrics & Sliders -->
+    <!-- LEFT MAIN CARD: Dual Zoomed Reticles + Live Controller + Per-Stick Metrics & Diagnosis -->
     <article class="card cut cut-double main-card">
       <div class="card-head">
         <div class="head-title">
@@ -738,6 +1058,18 @@
                   {formatWanderValue(row.stick)}
                 </dd>
               </div>
+              <div title={m.drift_ui_snapback_note()}>
+                <dt>{m.drift_ui_snapback()}</dt>
+                <dd
+                  class="num"
+                  class:warn-val={row.stick.maxSnapback >= SNAPBACK_WARN &&
+                    row.stick.maxSnapback < SNAPBACK_HIGH}
+                  class:bad-val={row.stick.maxSnapback >= SNAPBACK_HIGH}
+                  data-drift-snapback={row.side}
+                >
+                  {formatSnapbackValue(row.stick)}
+                </dd>
+              </div>
             </dl>
 
             <label class="dz-control">
@@ -770,6 +1102,32 @@
         {/each}
       </div>
 
+      <!-- Live 8-direction root-cause diagnosis banner -->
+      {#if activeDiagnosis}
+        <div
+          class="diag-strip"
+          class:ok={activeDiagnosis.tone === 'ok'}
+          class:warn={activeDiagnosis.tone === 'warn'}
+          class:high={activeDiagnosis.tone === 'high'}
+          data-diagnosis={activeDiagnosis.kind}
+          role="status"
+        >
+          <span class="diag-dot" aria-hidden="true"></span>
+          <div class="diag-copy">
+            <div class="diag-head">
+              {#if activeDiagnosis.sideShort}
+                <span class="diag-side">{activeDiagnosis.sideShort}</span>
+              {/if}
+              <strong>{activeDiagnosis.title}</strong>
+              {#if activeDiagnosis.snapWarn}
+                <span class="snap-pill">{activeDiagnosis.snapWarn}</span>
+              {/if}
+            </div>
+            <p>{activeDiagnosis.body}</p>
+          </div>
+        </div>
+      {/if}
+
       {#if estimateNote && controller}
         <p class="estimate-note">
           <span aria-hidden="true">{m.sticks_estimate_mark()}</span>
@@ -797,7 +1155,7 @@
       </div>
     </article>
 
-    <!-- RIGHT COLUMN: Dead-Zone Recommendation Instrument + 40-Release History -->
+    <!-- RIGHT COLUMN: Dead-Zone Guide + Aim Simulator & Release History / Live X-Y Wave -->
     <div class="right-col">
       <article class="card cut result-card">
         <div class="card-head">
@@ -863,6 +1221,98 @@
           </button>
         </div>
 
+        <!-- Quick game dead-zone presets -->
+        <div class="preset-row" data-presets>
+          <span class="preset-label">{m.drift_preset_label()}</span>
+          <div class="preset-chips">
+            {#each GAME_PRESETS as preset (preset.id)}
+              <button
+                type="button"
+                class="preset-chip"
+                class:active={leftDz === preset.dz && rightDz === preset.dz}
+                data-preset={preset.id}
+                onclick={() => applyPreset(preset.dz)}
+              >
+                {preset.label()} <strong>{preset.dz}%</strong>
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <!-- Live in-game crosshair / camera-creep simulator -->
+        <div class="aim-box" data-aim-sim>
+          <div class="aim-head">
+            <span class="aim-title">{m.drift_sim_title()}</span>
+            <div class="aim-controls">
+              <div class="side-toggle" role="group" aria-label={m.drift_sim_title()}>
+                <button
+                  type="button"
+                  class:active={aimSide === 'left'}
+                  aria-pressed={aimSide === 'left'}
+                  onclick={() => {
+                    aimSide = 'left';
+                    recenterAim();
+                  }}
+                >
+                  {m.drift_ui_side_l()}
+                </button>
+                <button
+                  type="button"
+                  class:active={aimSide === 'right'}
+                  aria-pressed={aimSide === 'right'}
+                  onclick={() => {
+                    aimSide = 'right';
+                    recenterAim();
+                  }}
+                >
+                  {m.drift_ui_side_r()}
+                </button>
+              </div>
+              <span
+                class="aim-pill"
+                class:drifting={aimDrifting}
+                class:still={activeSimPresent && !aimDrifting}
+                data-aim-state={aimDrifting ? 'drifting' : activeSimPresent ? 'still' : 'standby'}
+              >
+                {aimDrifting
+                  ? m.drift_sim_drifting()
+                  : activeSimPresent
+                    ? m.drift_sim_still()
+                    : m.wb_standby()}
+              </span>
+              <button
+                type="button"
+                class="recenter-btn"
+                disabled={aimX === 0 && aimY === 0}
+                onclick={recenterAim}
+              >
+                {m.drift_sim_recenter()}
+              </button>
+            </div>
+          </div>
+          <svg class="aim-viewport" viewBox="0 0 240 76" aria-hidden="true">
+            <line x1="120" y1="0" x2="120" y2="76" class="aim-grid" />
+            <line x1="0" y1="38" x2="240" y2="38" class="aim-grid" />
+            <circle cx="120" cy="38" r="14" class="aim-target" />
+            <circle cx="120" cy="38" r="2.2" class="aim-origin" />
+            {#if aimTrail.length > 1}
+              <polyline
+                class="aim-trail"
+                points={aimTrail
+                  .map(([tx, ty]) => `${(120 + tx * 112).toFixed(1)},${(38 + ty * 34).toFixed(1)}`)
+                  .join(' ')}
+              />
+            {/if}
+            <g class="aim-reticle" class:drifting={aimDrifting}>
+              <line x1={aimCx - 9} y1={aimCy} x2={aimCx - 3} y2={aimCy} />
+              <line x1={aimCx + 3} y1={aimCy} x2={aimCx + 9} y2={aimCy} />
+              <line x1={aimCx} y1={aimCy - 9} x2={aimCx} y2={aimCy - 3} />
+              <line x1={aimCx} y1={aimCy + 3} x2={aimCx} y2={aimCy + 9} />
+              <circle cx={aimCx} cy={aimCy} r="2" class="aim-dot" />
+            </g>
+          </svg>
+        </div>
+
         <div class="strip-section">
           <div class="strip-head">
             <span>{m.drift_ui_dz_per_release()}</span>
@@ -917,60 +1367,151 @@
         </div>
       </article>
 
-      <!-- Per-Release Sparkline History Card (Last 40 releases) -->
+      <!-- Per-Release Sparkline History + Live X/Y Oscilloscope Card -->
       <article class="card cut history-card">
         <div class="card-head">
           <div class="head-title">
             <span class="head-icon" aria-hidden="true"><Icon name="bars" /></span>
             <div>
-              <h2>{m.drift_ui_history_title()}</h2>
-              <p class="sub-note">{m.drift_ui_history_sub()}</p>
+              <h2>
+                {historyTab === 'releases' ? m.drift_ui_history_title() : m.drift_ui_tab_wave()}
+              </h2>
+              <p class="sub-note">
+                {historyTab === 'releases' ? m.drift_ui_history_sub() : m.drift_ui_wave_sub()}
+              </p>
             </div>
           </div>
-          <span class="count-pill" data-release-count>
-            {m.drift_ui_releases_count({ count: String(totalReleases) })}
-          </span>
+          <div class="history-tools">
+            <div class="tab-switch" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={historyTab === 'releases'}
+                class:active={historyTab === 'releases'}
+                data-history-tab="releases"
+                onclick={() => (historyTab = 'releases')}
+              >
+                {m.drift_ui_history_title()}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={historyTab === 'wave'}
+                class:active={historyTab === 'wave'}
+                data-history-tab="wave"
+                onclick={() => (historyTab = 'wave')}
+              >
+                {m.drift_ui_tab_wave()}
+              </button>
+            </div>
+            {#if historyTab === 'releases'}
+              <span class="count-pill" data-release-count>
+                {m.drift_ui_releases_count({ count: String(totalReleases) })}
+              </span>
+            {/if}
+          </div>
         </div>
 
-        <div class="history-rows" onpointerleave={() => (hoveredBar = null)} role="presentation">
-          {#if hoveredTip}
-            <div class="float-tip hist-tip" role="status">{hoveredTip}</div>
-          {/if}
-          {#each [{ side: 'left' as Side, label: m.drift_ui_side_l(), dz: leftDz, releases: leftStick.releases }, { side: 'right' as Side, label: m.drift_ui_side_r(), dz: rightDz, releases: rightStick.releases }] as row (row.side)}
-            {@const threshBottom = (DRIFT_THRESHOLD / DRIFT_RETICLE_SCALE) * 100}
-            {@const dzBottom = Math.min(100, (row.dz / (DRIFT_RETICLE_SCALE * 100)) * 100)}
-            <div class="hist-row">
-              <span class="row-side">{row.label}</span>
-              <div class="hist-track">
-                <span class="hist-thresh" style:inset-block-end="{threshBottom}%"></span>
-                <span class="hist-dz" style:inset-block-end="{dzBottom}%"></span>
-                <div class="hist-bars">
-                  {#each HISTORY_INDICES as idx (idx)}
-                    {@const item = row.releases[idx]}
-                    {#if item}
-                      {@const tone = dotTone(item.offset, row.dz)}
-                      {@const pct = Math.max(
-                        8,
-                        Math.min(100, (item.offset / DRIFT_RETICLE_SCALE) * 100)
-                      )}
-                      <span
-                        role="presentation"
-                        class="hist-slot filled"
-                        class:warn={tone === 'warn'}
-                        class:bad={tone === 'bad'}
-                        class:hovered={hoveredBar?.side === row.side && hoveredBar?.index === idx}
-                        style:block-size="{pct}%"
-                        onpointerenter={() => (hoveredBar = { side: row.side, index: idx })}
-                      ></span>
-                    {:else}
-                      <span class="hist-slot"></span>
-                    {/if}
-                  {/each}
+        {#if historyTab === 'releases'}
+          <div class="history-rows" onpointerleave={() => (hoveredBar = null)} role="presentation">
+            {#if hoveredTip}
+              <div class="float-tip hist-tip" role="status">{hoveredTip}</div>
+            {/if}
+            {#each [{ side: 'left' as Side, label: m.drift_ui_side_l(), dz: leftDz, releases: leftStick.releases }, { side: 'right' as Side, label: m.drift_ui_side_r(), dz: rightDz, releases: rightStick.releases }] as row (row.side)}
+              {@const threshBottom = (DRIFT_THRESHOLD / DRIFT_RETICLE_SCALE) * 100}
+              {@const dzBottom = Math.min(100, (row.dz / (DRIFT_RETICLE_SCALE * 100)) * 100)}
+              <div class="hist-row">
+                <span class="row-side">{row.label}</span>
+                <div class="hist-track">
+                  <span class="hist-thresh" style:inset-block-end="{threshBottom}%"></span>
+                  <span class="hist-dz" style:inset-block-end="{dzBottom}%"></span>
+                  <div class="hist-bars">
+                    {#each HISTORY_INDICES as idx (idx)}
+                      {@const item = row.releases[idx]}
+                      {#if item}
+                        {@const tone = dotTone(item.offset, row.dz)}
+                        {@const pct = Math.max(
+                          8,
+                          Math.min(100, (item.offset / DRIFT_RETICLE_SCALE) * 100)
+                        )}
+                        <span
+                          role="presentation"
+                          class="hist-slot filled"
+                          class:warn={tone === 'warn'}
+                          class:bad={tone === 'bad'}
+                          class:hovered={hoveredBar?.side === row.side && hoveredBar?.index === idx}
+                          style:block-size="{pct}%"
+                          onpointerenter={() => (hoveredBar = { side: row.side, index: idx })}
+                        ></span>
+                      {:else}
+                        <span class="hist-slot"></span>
+                      {/if}
+                    {/each}
+                  </div>
                 </div>
               </div>
+            {/each}
+          </div>
+        {:else}
+          <div class="wave-rows" data-wave-panel>
+            {#each [{ side: 'left' as Side, label: m.drift_ui_side_l(), dz: leftDz, wave: leftWave, present: leftStick.present }, { side: 'right' as Side, label: m.drift_ui_side_r(), dz: rightDz, wave: rightWave, present: rightStick.present }] as row (row.side)}
+              {@const dzHalf = Math.min(27, (row.dz / (DRIFT_RETICLE_SCALE * 100)) * 27)}
+              {@const threshHalf = (DRIFT_THRESHOLD / DRIFT_RETICLE_SCALE) * 27}
+              <div class="wave-row">
+                <div class="wave-side">
+                  <span class="row-side">{row.label}</span>
+                  <span class="wave-p2p">
+                    {row.present ? decimal.format(row.wave.peakToPeak) : '—'}
+                  </span>
+                </div>
+                <svg
+                  class="wave-svg"
+                  viewBox="0 0 240 62"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="0"
+                    y={31 - dzHalf}
+                    width="240"
+                    height={dzHalf * 2}
+                    class="wave-dz-band"
+                  />
+                  <line x1="0" y1="31" x2="240" y2="31" class="wave-zero" />
+                  <line
+                    x1="0"
+                    y1={31 - threshHalf}
+                    x2="240"
+                    y2={31 - threshHalf}
+                    class="wave-thresh"
+                  />
+                  <line
+                    x1="0"
+                    y1={31 + threshHalf}
+                    x2="240"
+                    y2={31 + threshHalf}
+                    class="wave-thresh"
+                  />
+                  {#if row.wave.xPath}
+                    <polyline points={row.wave.xPath} class="wave-line-x" />
+                  {/if}
+                  {#if row.wave.yPath}
+                    <polyline points={row.wave.yPath} class="wave-line-y" />
+                  {/if}
+                </svg>
+              </div>
+            {/each}
+            <div class="wave-legend">
+              <span><i class="wl-x"></i>{m.stick_x()}</span>
+              <span><i class="wl-y"></i>{m.stick_y()}</span>
+              <span class="wl-note">
+                {m.drift_ui_wave_p2p({
+                  value: `${m.drift_ui_side_l()} ${decimal.format(leftWave.peakToPeak)} · ${m.drift_ui_side_r()} ${decimal.format(rightWave.peakToPeak)}`
+                })}
+              </span>
             </div>
-          {/each}
-        </div>
+          </div>
+        {/if}
       </article>
     </div>
   </div>
@@ -1503,11 +2044,11 @@
 
       .center-pad {
         grid-column: 1 / -1;
-        order: 3;
+        order: -1;
         align-self: center;
         justify-content: center;
-        padding-block: 10px 0;
-        border-block-start: 1px dashed var(--border-subtle);
+        padding-block: 0 10px;
+        border-block-end: 1px dashed var(--border-subtle);
       }
 
       .leader {
@@ -1515,7 +2056,7 @@
       }
 
       .pad-mini {
-        flex: 0 1 180px;
+        flex: 0 1 170px;
       }
     }
 
@@ -1597,21 +2138,29 @@
 
     .metric-row {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
       margin: 0;
     }
 
+    @media (max-width: 28em) {
+      .metric-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
     .metric-row dt {
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--text-muted);
       margin-block-end: 2px;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .metric-row dd {
       margin: 0;
-      font-size: 16px;
+      font-size: 14.5px;
       font-weight: 700;
       color: var(--text);
       font-variant-numeric: tabular-nums;
@@ -1624,6 +2173,10 @@
 
     .metric-row dd.accent-val {
       color: var(--accent-text);
+    }
+
+    .metric-row dd.warn-val {
+      color: var(--warn);
     }
 
     .metric-row dd.bad-val {
@@ -2104,6 +2657,433 @@
     .hist-slot.filled.hovered {
       outline: 1px solid var(--text);
       outline-offset: 1px;
+    }
+
+    /* 8-direction compass test coverage arcs & counter */
+    .sector-arc {
+      fill: none;
+      stroke: color-mix(in oklab, var(--border) 42%, transparent);
+      stroke-width: 3;
+      stroke-linecap: round;
+    }
+
+    .sector-arc.tested.ok {
+      stroke: var(--good);
+    }
+
+    .sector-arc.tested.warn {
+      stroke: var(--warn);
+    }
+
+    .sector-arc.tested.bad {
+      stroke: var(--bad);
+    }
+
+    .dir-tag {
+      position: absolute;
+      inset-block-start: 6px;
+      inset-inline-end: 6px;
+      padding: 2px 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dir-tag.done {
+      border-color: var(--good);
+      color: var(--good);
+    }
+
+    /* Live root-cause diagnosis banner */
+    .diag-strip {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-subtle);
+      border-inline-start: 3px solid var(--accent);
+      background: var(--surface-raised);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .diag-strip.ok {
+      border-inline-start-color: var(--good);
+    }
+
+    .diag-strip.warn {
+      border-inline-start-color: var(--warn);
+    }
+
+    .diag-strip.high {
+      border-inline-start-color: var(--bad);
+    }
+
+    .diag-dot {
+      inline-size: 7px;
+      block-size: 7px;
+      border-radius: 50%;
+      margin-block-start: 5px;
+      background: var(--accent);
+      flex: none;
+    }
+
+    .diag-strip.ok .diag-dot {
+      background: var(--good);
+    }
+
+    .diag-strip.warn .diag-dot {
+      background: var(--warn);
+    }
+
+    .diag-strip.high .diag-dot {
+      background: var(--bad);
+    }
+
+    .diag-copy {
+      display: grid;
+      gap: 2px;
+      min-inline-size: 0;
+    }
+
+    .diag-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+    }
+
+    .diag-side {
+      padding: 0 5px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .snap-pill {
+      padding: 1px 6px;
+      border: 1px solid var(--warn);
+      background: color-mix(in oklab, var(--warn) 12%, transparent);
+      color: var(--warn);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .diag-copy p {
+      margin: 0;
+      color: var(--text-muted);
+    }
+
+    /* Quick game dead-zone presets */
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+    }
+
+    .preset-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      flex: 1 1 auto;
+    }
+
+    .preset-chip {
+      padding: 3px 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .preset-chip strong {
+      color: var(--text);
+    }
+
+    .preset-chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .preset-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .preset-chip.active strong {
+      color: var(--accent-text);
+    }
+
+    /* Live in-game crosshair / camera-creep simulator */
+    .aim-box {
+      display: grid;
+      gap: 6px;
+      padding: 9px 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+    }
+
+    .aim-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .aim-title {
+      font-size: 11.5px;
+      font-weight: 650;
+      color: var(--text);
+    }
+
+    .aim-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .side-toggle,
+    .tab-switch {
+      display: inline-flex;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+    }
+
+    .side-toggle button,
+    .tab-switch button {
+      padding: 2px 7px;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .side-toggle button.active,
+    .tab-switch button.active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .aim-pill {
+      padding: 1px 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .aim-pill.still {
+      border-color: var(--good);
+      color: var(--good);
+    }
+
+    .aim-pill.drifting {
+      border-color: var(--warn);
+      background: color-mix(in oklab, var(--warn) 12%, transparent);
+      color: var(--warn);
+    }
+
+    .recenter-btn {
+      padding: 2px 7px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .recenter-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .aim-viewport {
+      display: block;
+      inline-size: 100%;
+      block-size: 74px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface);
+    }
+
+    .aim-grid {
+      stroke: var(--border-subtle);
+      stroke-width: 1;
+      stroke-dasharray: 2.5 2.5;
+    }
+
+    .aim-target {
+      fill: none;
+      stroke: color-mix(in oklab, var(--border) 55%, transparent);
+      stroke-width: 1;
+    }
+
+    .aim-origin {
+      fill: var(--text-muted);
+      opacity: 0.45;
+    }
+
+    .aim-trail {
+      fill: none;
+      stroke: var(--warn);
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.65;
+    }
+
+    .aim-reticle line {
+      stroke: var(--accent);
+      stroke-width: 1.5;
+      stroke-linecap: round;
+    }
+
+    .aim-reticle .aim-dot {
+      fill: var(--accent);
+    }
+
+    .aim-reticle.drifting line {
+      stroke: var(--warn);
+    }
+
+    .aim-reticle.drifting .aim-dot {
+      fill: var(--warn);
+    }
+
+    /* Card 2 header controls & live X/Y oscilloscope */
+    .history-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .wave-rows {
+      display: grid;
+      gap: 8px;
+    }
+
+    .wave-row {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+    }
+
+    .wave-side {
+      display: grid;
+      gap: 2px;
+    }
+
+    .wave-p2p {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wave-svg {
+      display: block;
+      inline-size: 100%;
+      block-size: 62px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-raised);
+    }
+
+    .wave-dz-band {
+      fill: color-mix(in oklab, var(--accent) 13%, transparent);
+    }
+
+    .wave-zero {
+      stroke: var(--border-subtle);
+      stroke-width: 1;
+    }
+
+    .wave-thresh {
+      stroke: var(--warn);
+      stroke-width: 0.9;
+      stroke-dasharray: 3 3;
+      opacity: 0.65;
+    }
+
+    .wave-line-x,
+    .wave-line-y {
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linejoin: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .wave-line-x {
+      stroke: var(--accent);
+    }
+
+    .wave-line-y {
+      stroke: var(--extra);
+    }
+
+    .wave-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .wave-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .wl-x,
+    .wl-y {
+      display: inline-block;
+      inline-size: 12px;
+      block-size: 2px;
+    }
+
+    .wl-x {
+      background: var(--accent);
+    }
+
+    .wl-y {
+      background: var(--extra);
+    }
+
+    .wl-note {
+      margin-inline-start: auto;
+      font-variant-numeric: tabular-nums;
     }
   }
 </style>

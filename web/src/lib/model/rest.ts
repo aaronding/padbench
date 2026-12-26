@@ -474,14 +474,15 @@ export class RestTrace {
       return;
     }
     const rest = kept.rest(this.#latest);
-    this.#wanders[this.historyCount % WANDER_KEPT] = rest.wander;
+    const n = this.historyCount;
+    this.#wanders[n % WANDER_KEPT] = rest.wander;
     const b = this.historyBuffer;
-    const base = (this.historyCount % RELEASES_KEPT) * 4;
+    const base = (n % RELEASES_KEPT) * 4;
     b[base] = rest.x;
     b[base + 1] = rest.y;
     b[base + 2] = rest.offset;
     b[base + 3] = rest.wander;
-    this.historyCount++;
+    this.historyCount = n + 1;
     this.historyVersion++;
     // One push makes one release: a stretch that opens again in the same rest is not another,
     // while a push since this stretch began still counts.

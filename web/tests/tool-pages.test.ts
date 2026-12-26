@@ -93,7 +93,8 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   expect(Math.abs(resultBox!.y - historyBox!.y)).toBeLessThan(4);
   expect(historyBox!.x).toBeGreaterThanOrEqual(resultBox!.x + resultBox!.width - 2);
 
-  // At 701px, both reticles sit side by side on row 1 with the controller drawing centered below.
+  // At 701px, the controller drawing sits at the top with both reticles side by side below it,
+  // directly above the Left/Right stick settings.
   await page.setViewportSize({ width: 701, height: 900 });
   const leftReticle = await page.locator('[data-reticle="left"]').boundingBox();
   const rightReticle = await page.locator('[data-reticle="right"]').boundingBox();
@@ -104,7 +105,7 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   expect(Math.abs(leftReticle!.y - rightReticle!.y)).toBeLessThan(4);
   expect(rightReticle!.x).toBeGreaterThan(leftReticle!.x);
   expect(centerPad!.height).toBeGreaterThan(20);
-  expect(centerPad!.y).toBeGreaterThanOrEqual(leftReticle!.y + leftReticle!.height - 2);
+  expect(centerPad!.y + centerPad!.height).toBeLessThanOrEqual(leftReticle!.y + 4);
 
   await page.setViewportSize({ width: 1280, height: 800 });
 
@@ -116,6 +117,12 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   );
   await expect(page.locator('[data-tool-page="drift"] [data-empty-pad]')).toHaveCount(0);
   await expect(page.locator('[data-drift-value="left"]')).toContainText('8%', { timeout: 5_000 });
+
+  // Clicking the Apex 3% preset lowers both dead zones to 3%, flags past-dead-zone, and causes
+  // the in-game aim simulator on L to report drifting.
+  await page.locator('[data-preset="apex"]').click();
+  await page.locator('[data-aim-sim] .side-toggle button').first().click();
+  await expect(page.locator('[data-aim-state]')).toHaveAttribute('data-aim-state', 'drifting');
 
   // Lowering dead zone to 5% with zero releases must warn rather than report "Centering OK".
   const leftSlider = page.getByRole('slider', { name: 'Left stick Dead zone' });
@@ -163,24 +170,36 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
     });
   };
 
-  // Three releases (18% E, 6% W, 2% E): governing 2nd-largest release is 6% W, not 6% paired with E.
+  // Three releases (18% E, 6% W, 2% E): governing 2nd-largest release is 6% W, not 6% paired with E,
+  // and compass coverage records 2 tested directions (E & W).
   await release(1, 0.18, '1');
   await release(-1, -0.06, '2');
   await release(1, 0.02, '3');
 
   await expect(page.locator('[data-drift-value="left"]')).toContainText('6%');
   await expect(page.locator('[data-drift-dir="left"]')).toHaveText('W');
+  await expect(page.locator('[data-dirs="left"]')).toHaveText('2/8');
+  await expect(page.locator('[data-diagnosis]')).toBeVisible();
   await expect(page.locator('[data-recommended-dz]')).toHaveText('6%');
   await expect(page.locator('[data-false-moves]')).toContainText('L 5% (2/3)');
 
-  // Applying recommended dead zone updates the slider to 6% (leaving only the 18% outlier past it).
+  // Applying recommended dead zone updates the slider to 6% (leaving only the 18% outlier past it)
+  // and locks the aim simulator still on the 2% resting stick.
   await page.getByRole('button', { name: 'Apply recommended' }).click();
   await expect(page.locator('[data-false-moves]')).toContainText('L 6% (1/3)');
+  await expect(page.locator('[data-aim-state]')).toHaveAttribute('data-aim-state', 'still');
 
   // Raising dead zone to 18% clears all false moves and brings the guide status to OK.
   await leftSlider.fill('18');
   await expect(page.locator('[data-false-moves]')).toContainText('L 18% (0/3)');
   await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'ok');
+
+  // Switching Card 2 to the Live X/Y oscilloscope tab renders live waveform traces.
+  await page.locator('[data-history-tab="wave"]').click();
+  await expect(page.locator('[data-wave-panel]')).toBeVisible();
+  await expect(page.locator('[data-wave-panel] .wave-line-x').first()).toBeVisible({
+    timeout: 5_000
+  });
 
   // Navigating to the full tester keeps the connected controller intact and exposes the Sticks
   // card's "Full test →" link back to /stick-drift-test.
