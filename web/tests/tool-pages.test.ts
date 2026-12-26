@@ -104,6 +104,18 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   expect(historyBox!.y).toBeGreaterThanOrEqual(mainBox1024!.y + mainBox1024!.height - 2);
   expect(Math.abs(historyBox!.y - snapbackBox!.y)).toBeLessThan(4);
   expect(snapbackBox!.x).toBeGreaterThanOrEqual(historyBox!.x + historyBox!.width - 2);
+  // Copy summary and status pill stay on one line with the title at tablet width.
+  const mainTitle1024 = await page.locator('.main-card .card-head h2').boundingBox();
+  const copyBtn1024 = await page
+    .locator('.main-card .card-head')
+    .getByRole('button', { name: 'Copy summary' })
+    .boundingBox();
+  const statusPill1024 = await page.locator('.main-card [data-dz-status]').boundingBox();
+  expect(mainTitle1024).not.toBeNull();
+  expect(copyBtn1024).not.toBeNull();
+  expect(statusPill1024).not.toBeNull();
+  expect(Math.abs(copyBtn1024!.y - statusPill1024!.y)).toBeLessThan(4);
+  expect(Math.abs(copyBtn1024!.y - mainTitle1024!.y)).toBeLessThan(8);
 
   // At 701px, the controller drawing sits at the top with both reticles side by side below it,
   // directly above the unified Dead zone / Offset per release panel.
@@ -140,6 +152,7 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   expect(snapDesktop!.x).toBeGreaterThanOrEqual(histDesktop!.x + histDesktop!.width - 2);
 
   // Connect controller with left stick already resting 8% east (0 releases).
+  // Reserving the 36px diagnosis slot on standby prevents stick-card layout shift on connect.
   await page.evaluate(() =>
     (window as unknown as { connectPad(axes?: [number, number, number, number]): void }).connectPad(
       [0.08, 0, 0, 0]
@@ -147,6 +160,9 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   );
   await expect(page.locator('[data-tool-page="drift"] [data-empty-pad]')).toHaveCount(0);
   await expect(page.locator('[data-drift-value="left"]')).toContainText('8%', { timeout: 5_000 });
+  const leftAfterConnect = await page.locator('[data-stick-col="left"]').boundingBox();
+  expect(leftAfterConnect).not.toBeNull();
+  expect(Math.abs(leftAfterConnect!.height - leftDesktop!.height)).toBeLessThan(2);
 
   // Clicking the Apex 3% preset lowers both dead zones to 3% and flags the 8% resting stick as
   // past dead zone. Copy summary sits in the main card header beside the status pill.

@@ -1188,8 +1188,11 @@
               {/each}
               <div class="scale-row">
                 {#each SCALE_TICKS as tick (tick)}
-                  <span class:warn-tick={tick === '0.10'}>
-                    {tick === '0.10' ? m.drift_ui_dz_threshold_label() : tick}
+                  <span
+                    class:warn-tick={tick === '0.10'}
+                    title={tick === '0.10' ? m.drift_ui_dz_threshold_label() : undefined}
+                  >
+                    {tick}
                   </span>
                 {/each}
               </div>
@@ -1268,6 +1271,7 @@
 
     <!-- RIGHT / TABLET CARDS: Left stick & Right stick (side by side on desktop, stacked beside main on tablet) -->
     {#each stickRows as row (row.side)}
+      {@const liveDiag = Boolean(controller && row.stick.present)}
       <article
         class="card cut stick-card"
         class:stick-left={row.side === 'left'}
@@ -1335,42 +1339,42 @@
         <!-- Always-visible high-magnification center scatter locked to shared L/R scale -->
         {@render centerZoom(row.side, row.stick, row.dz, sharedZoomScale)}
 
-        <!-- Fixed 36px bottom slot: 1-line diagnosis at rest, slim ±1.0 sine wave while rotating -->
-        {#if controller && row.stick.present}
-          <div
-            class="diag-slot"
-            data-smart-pane={row.side}
-            data-active-pane={row.waveActive ? 'wave' : 'diag'}
-          >
-            {#if row.waveActive}
-              {@render waveTrace(row.side, row.wave, row.dz)}
-            {:else}
-              <div
-                class="stick-diag"
-                class:ok={row.diag.tone === 'ok'}
-                class:warn={row.diag.tone === 'warn'}
-                class:high={row.diag.tone === 'high'}
-                data-diagnosis={row.side}
-                data-diagnosis-kind={row.diag.kind}
-                role="status"
-              >
-                <span class="diag-dot" aria-hidden="true"></span>
-                <strong class="diag-title">{row.diag.title}</strong>
-                <span class="diag-tip-wrap">
-                  <button
-                    type="button"
-                    class="diag-q"
-                    aria-label={m.drift_ui_diag_details()}
-                    title={row.diag.body}
-                  >
-                    ?
-                  </button>
-                  <span class="diag-pop" role="tooltip">{row.diag.body}</span>
-                </span>
-              </div>
-            {/if}
-          </div>
-        {/if}
+        <!-- Fixed 36px bottom slot (always reserved to avoid layout shift on connect):
+             1-line diagnosis at rest, slim ±1.0 sine wave while rotating -->
+        <div
+          class="diag-slot"
+          data-smart-pane={row.side}
+          data-active-pane={liveDiag && row.waveActive ? 'wave' : 'diag'}
+        >
+          {#if liveDiag && row.waveActive}
+            {@render waveTrace(row.side, row.wave, row.dz)}
+          {:else}
+            <div
+              class="stick-diag"
+              class:standby={!liveDiag}
+              class:ok={liveDiag && row.diag.tone === 'ok'}
+              class:warn={liveDiag && row.diag.tone === 'warn'}
+              class:high={liveDiag && row.diag.tone === 'high'}
+              data-diagnosis={liveDiag ? row.side : undefined}
+              data-diagnosis-kind={liveDiag ? row.diag.kind : undefined}
+              role="status"
+            >
+              <span class="diag-dot" aria-hidden="true"></span>
+              <strong class="diag-title">{row.diag.title}</strong>
+              <span class="diag-tip-wrap">
+                <button
+                  type="button"
+                  class="diag-q"
+                  aria-label={m.drift_ui_diag_details()}
+                  title={row.diag.body}
+                >
+                  ?
+                </button>
+                <span class="diag-pop" role="tooltip">{row.diag.body}</span>
+              </span>
+            </div>
+          {/if}
+        </div>
       </article>
     {/each}
 
@@ -1783,24 +1787,32 @@
 
     .card-head {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px 10px;
+      gap: 8px;
+      min-inline-size: 0;
     }
 
     .head-title {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       min-inline-size: 0;
     }
 
     .head-actions {
       display: inline-flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      flex: none;
+    }
+
+    @media (max-width: 28em) {
+      .card-head {
+        flex-wrap: wrap;
+      }
     }
 
     .head-icon {
@@ -1822,8 +1834,8 @@
     .help-q {
       display: inline-grid;
       place-items: center;
-      inline-size: 22px;
-      block-size: 22px;
+      inline-size: 20px;
+      block-size: 20px;
       color: var(--text-muted);
       text-decoration: none;
       flex: none;
@@ -1843,6 +1855,9 @@
       font-size: 14px;
       font-weight: 700;
       color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .head-stack {
@@ -1860,13 +1875,13 @@
     .ok-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 9px;
+      gap: 5px;
+      padding: 3px 7px;
       border: 1px solid var(--border-subtle);
       background: var(--surface-raised);
       color: var(--text-muted);
       font-family: var(--font-mono);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
       white-space: nowrap;
     }
@@ -2322,6 +2337,7 @@
 
     /* Compact Dead Zone panel: Offset per release bars left, Recommended & presets right */
     .dz-panel {
+      container-type: inline-size;
       display: grid;
       gap: 8px;
       padding: 10px 12px;
@@ -2345,7 +2361,7 @@
       min-inline-size: 0;
     }
 
-    @media (max-width: 38em) {
+    @container (max-width: 28rem) {
       .dz-body {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -2403,14 +2419,15 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 5px 10px;
+      gap: 5px;
+      padding: 4px 8px;
       border: 1px solid var(--border-subtle);
       background: var(--surface-raised);
       color: var(--text);
       font-family: var(--font-mono);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
+      white-space: nowrap;
       cursor: pointer;
     }
 
@@ -2829,6 +2846,11 @@
       min-inline-size: 0;
     }
 
+    .stick-diag.standby {
+      border-inline-start-color: var(--border);
+      opacity: 0.72;
+    }
+
     .stick-diag.ok {
       border-inline-start-color: var(--good);
     }
@@ -2847,6 +2869,10 @@
       border-radius: 50%;
       background: var(--accent);
       flex: none;
+    }
+
+    .stick-diag.standby .diag-dot {
+      background: var(--text-muted);
     }
 
     .stick-diag.ok .diag-dot {
