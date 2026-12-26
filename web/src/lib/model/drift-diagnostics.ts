@@ -414,6 +414,7 @@ export class StickDiagnostics {
     const count = this.waveCount;
     if (count < 2) return { xPath: '', yPath: '', peakToPeak: 0 };
     const start = count === WAVE_POINTS ? this.waveHead : 0;
+    const offset = WAVE_POINTS - count;
     const midY = height / 2;
     const halfH = height / 2 - 4;
     const xPts: string[] = [];
@@ -431,7 +432,7 @@ export class StickDiagnostics {
       if (vx > maxX) maxX = vx;
       if (vy < minY) minY = vy;
       if (vy > maxY) maxY = vy;
-      const px = ((i / (WAVE_POINTS - 1)) * width).toFixed(1);
+      const px = (((offset + i) / (WAVE_POINTS - 1)) * width).toFixed(1);
       const cx = Math.max(-scale, Math.min(scale, vx));
       const cy = Math.max(-scale, Math.min(scale, vy));
       const pyX = (midY - (cx / scale) * halfH).toFixed(1);

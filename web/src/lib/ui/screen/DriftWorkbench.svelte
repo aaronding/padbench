@@ -637,7 +637,9 @@
   }
 
   function zoomScaleOf(stick: StickView): number {
-    let maxPt = Math.max(stick.drift ?? 0, stick.moved ? 0 : stick.offset);
+    // Scale strictly from settled resting drift & completed releases so transient motion through
+    // 0.02..0.10 (before stick.moved flips) never flashes either stick's center-zoom magnification.
+    let maxPt = stick.drift ?? 0;
     for (const rel of stick.releases) {
       if (rel.offset > maxPt) maxPt = rel.offset;
     }
@@ -902,63 +904,56 @@
   {@const liveY = cy0 + ((stick.y * liveScaleF) / scale) * rad}
   <div class="pane-wrap" data-zoom={side} data-zoom-scale={scaleStr}>
     <svg class="zoom-svg" viewBox="0 0 240 112" aria-hidden="true">
-      <defs>
-        <clipPath id="zoom-clip-{side}">
-          <rect x="0" y="0" width="240" height="112" />
-        </clipPath>
-      </defs>
-      <g clip-path="url(#zoom-clip-{side})">
-        <circle cx={cx0} cy={cy0} r={dzR} class="zoom-dz" />
-        <line x1="0" y1={cy0} x2="240" y2={cy0} class="axis-line" />
-        <line x1={cx0} y1="0" x2={cx0} y2="112" class="axis-line" />
-        <circle cx={cx0} cy={cy0} r={rad} class="ring-inner" />
-        <circle cx={cx0} cy={cy0} r={rad * 0.5} class="zoom-half-ring" />
-        {#if driftR !== undefined && driftR > 0.5}
-          <circle cx={cx0} cy={cy0} r={driftR} class="drift-ring" class:high={stick.high} />
-        {/if}
-        {#each stick.releases as rel, i (i)}
-          {@const relScaleF = rel.offset > scale ? scale / rel.offset : 1}
-          {@const rx = cx0 + ((rel.x * relScaleF) / scale) * rad}
-          {@const ry = cy0 + ((rel.y * relScaleF) / scale) * rad}
-          {@const tone = dotTone(rel.offset, dz)}
-          <circle
-            cx={rx}
-            cy={ry}
-            r="2.8"
-            class="rel-dot"
-            class:warn={tone === 'warn'}
-            class:bad={tone === 'bad'}
-          />
-        {/each}
-        {#if stick.present}
-          <line
-            x1={cx0}
-            y1={cy0}
-            x2={liveX}
-            y2={liveY}
-            class="live-ray"
-            class:clamped={rLive > scale}
-          />
-          <circle cx={liveX} cy={liveY} r="3.6" class="center-ring" />
-          <circle
-            cx={liveX}
-            cy={liveY}
-            r="1.6"
-            class="center-dot"
-            class:high={stick.high && !stick.moved}
-          />
-        {:else}
-          <circle cx={cx0} cy={cy0} r="3.6" class="center-ring standby" />
-          <circle cx={cx0} cy={cy0} r="1.6" class="center-dot standby" />
-        {/if}
-        <text x="6" y="13" class="zoom-label">{mag}× · ±{scaleStr}</text>
-        <text x={cx0 + rad + 5} y={cy0 + 3} class="zoom-label">{percent.format(scale)}</text>
-        <text x="6" y="105" class="zoom-label">
-          {stick.releases.length > 0
-            ? m.drift_ui_releases_count({ count: integer.format(stick.releases.length) })
-            : m.drift_ui_zoom_scatter()}
-        </text>
-      </g>
+      <circle cx={cx0} cy={cy0} r={dzR} class="zoom-dz" />
+      <line x1="-120" y1={cy0} x2="360" y2={cy0} class="axis-line" />
+      <line x1={cx0} y1="0" x2={cx0} y2="112" class="axis-line" />
+      <circle cx={cx0} cy={cy0} r={rad} class="ring-inner" />
+      <circle cx={cx0} cy={cy0} r={rad * 0.5} class="zoom-half-ring" />
+      {#if driftR !== undefined && driftR > 0.5}
+        <circle cx={cx0} cy={cy0} r={driftR} class="drift-ring" class:high={stick.high} />
+      {/if}
+      {#each stick.releases as rel, i (i)}
+        {@const relScaleF = rel.offset > scale ? scale / rel.offset : 1}
+        {@const rx = cx0 + ((rel.x * relScaleF) / scale) * rad}
+        {@const ry = cy0 + ((rel.y * relScaleF) / scale) * rad}
+        {@const tone = dotTone(rel.offset, dz)}
+        <circle
+          cx={rx}
+          cy={ry}
+          r="2.8"
+          class="rel-dot"
+          class:warn={tone === 'warn'}
+          class:bad={tone === 'bad'}
+        />
+      {/each}
+      {#if stick.present}
+        <line
+          x1={cx0}
+          y1={cy0}
+          x2={liveX}
+          y2={liveY}
+          class="live-ray"
+          class:clamped={rLive > scale}
+        />
+        <circle cx={liveX} cy={liveY} r="3.6" class="center-ring" />
+        <circle
+          cx={liveX}
+          cy={liveY}
+          r="1.6"
+          class="center-dot"
+          class:high={stick.high && !stick.moved}
+        />
+      {:else}
+        <circle cx={cx0} cy={cy0} r="3.6" class="center-ring standby" />
+        <circle cx={cx0} cy={cy0} r="1.6" class="center-dot standby" />
+      {/if}
+      <text x="6" y="13" class="zoom-label">{mag}× · ±{scaleStr}</text>
+      <text x={cx0 + rad + 5} y={cy0 + 3} class="zoom-label">{percent.format(scale)}</text>
+      <text x="6" y="105" class="zoom-label">
+        {stick.releases.length > 0
+          ? m.drift_ui_releases_count({ count: integer.format(stick.releases.length) })
+          : m.drift_ui_zoom_scatter()}
+      </text>
     </svg>
   </div>
 {/snippet}
@@ -3009,6 +3004,7 @@
 
     .zoom-svg {
       block-size: 112px;
+      overflow: hidden;
     }
 
     .wave-svg {

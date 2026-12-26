@@ -178,7 +178,17 @@ describe('drift diagnostics', () => {
 
   it('builds rolling oscilloscope polyline paths and peak-to-peak noise', () => {
     const diag = new StickDiagnostics();
-    for (let i = 0; i < WAVE_POINTS + 10; i++) {
+    // Before the ring buffer fills, waves right-align to x = width so new samples enter from the right.
+    for (let i = 0; i < 10; i++) {
+      diag.sample(0.5 * Math.sin(i / 2), 0, i * WAVE_STEP_US);
+    }
+    const partial = diag.wavePaths(240, 68);
+    const partialPts = partial.xPath.split(' ');
+    expect(partialPts).toHaveLength(10);
+    expect(Number(partialPts[partialPts.length - 1].split(',')[0])).toBeCloseTo(240, 1);
+    expect(Number(partialPts[0].split(',')[0])).toBeGreaterThan(200);
+
+    for (let i = 10; i < WAVE_POINTS + 10; i++) {
       diag.sample(0.02 * Math.sin(i / 5), -0.01 * Math.cos(i / 5), i * WAVE_STEP_US);
     }
     expect(diag.waveCount).toBe(WAVE_POINTS);
