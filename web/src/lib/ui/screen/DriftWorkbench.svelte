@@ -202,13 +202,10 @@
   let leftStick = $state<StickView>(EMPTY_STICK);
   let rightStick = $state<StickView>(EMPTY_STICK);
 
-  type ViewMode = 'auto' | 'zoom' | 'wave';
   const WAVE_HOLD_MS = 1800;
 
-  // Per-stick smart viewport mode: 'auto' shows 5× center zoom at rest and switches to ±1.0 Live
-  // X/Y sine wave while rotating (+ WAVE_HOLD_MS hold after release), or can be pinned manually.
-  let leftViewMode = $state<ViewMode>('auto');
-  let rightViewMode = $state<ViewMode>('auto');
+  // Per-stick smart viewport: shows high-magnification center scatter at rest and automatically
+  // replaces it with the ±1.0 Live X/Y sine wave while rotating (+ WAVE_HOLD_MS hold after stop).
   let leftWaveActive = $state(false);
   let rightWaveActive = $state(false);
   let leftWave = $state<WaveView>(EMPTY_WAVE);
@@ -461,11 +458,11 @@
       if (nextLeftWaveOn !== leftWaveActive) leftWaveActive = nextLeftWaveOn;
       if (nextRightWaveOn !== rightWaveActive) rightWaveActive = nextRightWaveOn;
 
-      // Refresh Live X/Y sine-wave oscilloscope traces (~30 Hz) at 240×92 to match center zoom.
+      // Refresh Live X/Y sine-wave oscilloscope traces (~30 Hz) at 240×112 to match center zoom.
       if (nowMs - lastWaveDrawMs >= 33) {
         lastWaveDrawMs = nowMs;
-        const lw = nextLeft.present ? leftDiag.wavePaths(240, 92, 1) : EMPTY_WAVE;
-        const rw = nextRight.present ? rightDiag.wavePaths(240, 92, 1) : EMPTY_WAVE;
+        const lw = nextLeft.present ? leftDiag.wavePaths(240, 112, 1) : EMPTY_WAVE;
+        const rw = nextRight.present ? rightDiag.wavePaths(240, 112, 1) : EMPTY_WAVE;
         if (lw.xPath !== leftWave.xPath || lw.yPath !== leftWave.yPath) leftWave = lw;
         if (rw.xPath !== rightWave.xPath || rw.yPath !== rightWave.yPath) rightWave = rw;
       }
@@ -636,17 +633,23 @@
     diagResetEpoch++;
     leftDz = DEFAULT_DEADZONE_PCT;
     rightDz = DEFAULT_DEADZONE_PCT;
-    leftViewMode = 'auto';
-    rightViewMode = 'auto';
     hoveredBar = null;
   }
 
   function zoomScaleOf(stick: StickView): number {
-    let maxPt = Math.max(stick.drift ?? 0, stick.moved ? 0 : stick.offset, 0.01);
+    let maxPt = Math.max(stick.drift ?? 0, stick.moved ? 0 : stick.offset);
     for (const rel of stick.releases) {
       if (rel.offset > maxPt) maxPt = rel.offset;
     }
-    return maxPt > 0.044 ? 0.1 : 0.05;
+    if (maxPt <= 0.012) return 0.015;
+    if (maxPt <= 0.02) return 0.025;
+    if (maxPt <= 0.032) return 0.04;
+    if (maxPt <= 0.052) return 0.06;
+    return 0.1;
+  }
+
+  function formatZoomScale(scale: number): string {
+    return scale < 0.03 ? scale.toFixed(3) : scale.toFixed(2);
   }
 
   function applyRecommended(): void {
@@ -785,10 +788,7 @@
       diag: formatDiagnosis(leftStick.diagnosis),
       dz: leftDz,
       setDz: (v: number) => (leftDz = v),
-      viewMode: leftViewMode,
-      setViewMode: (v: ViewMode) => (leftViewMode = v),
-      activePane: (leftViewMode === 'auto' ? (leftWaveActive ? 'wave' : 'zoom') : leftViewMode) as
-        'zoom' | 'wave'
+      activePane: (leftWaveActive ? 'wave' : 'zoom') as 'zoom' | 'wave'
     },
     {
       side: 'right' as Side,
@@ -801,13 +801,7 @@
       diag: formatDiagnosis(rightStick.diagnosis),
       dz: rightDz,
       setDz: (v: number) => (rightDz = v),
-      viewMode: rightViewMode,
-      setViewMode: (v: ViewMode) => (rightViewMode = v),
-      activePane: (rightViewMode === 'auto'
-        ? rightWaveActive
-          ? 'wave'
-          : 'zoom'
-        : rightViewMode) as 'zoom' | 'wave'
+      activePane: (rightWaveActive ? 'wave' : 'zoom') as 'zoom' | 'wave'
     }
   ]);
 </script>
@@ -893,9 +887,11 @@
 
 {#snippet centerZoom(side: Side, stick: StickView, dz: number)}
   {@const scale = zoomScaleOf(stick)}
+  {@const scaleStr = formatZoomScale(scale)}
+  {@const mag = Math.round(DRIFT_RETICLE_SCALE / scale)}
   {@const cx0 = 120}
-  {@const cy0 = 46}
-  {@const rad = 39}
+  {@const cy0 = 56}
+  {@const rad = 49}
   {@const dzR = (dz / (scale * 100)) * rad}
   {@const driftR =
     stick.drift !== undefined ? Math.min(rad, (stick.drift / scale) * rad) : undefined}
@@ -903,17 +899,17 @@
   {@const liveScaleF = rLive > scale ? scale / rLive : 1}
   {@const liveX = cx0 + ((stick.x * liveScaleF) / scale) * rad}
   {@const liveY = cy0 + ((stick.y * liveScaleF) / scale) * rad}
-  <div class="pane-wrap" data-zoom={side} data-zoom-scale={scale.toFixed(2)}>
-    <svg class="zoom-svg" viewBox="0 0 240 92" aria-hidden="true">
+  <div class="pane-wrap" data-zoom={side} data-zoom-scale={scaleStr}>
+    <svg class="zoom-svg" viewBox="0 0 240 112" aria-hidden="true">
       <defs>
         <clipPath id="zoom-clip-{side}">
-          <rect x="0" y="0" width="240" height="92" />
+          <rect x="0" y="0" width="240" height="112" />
         </clipPath>
       </defs>
       <g clip-path="url(#zoom-clip-{side})">
         <line x1="0" y1={cy0} x2="240" y2={cy0} class="axis-line" />
-        <line x1={cx0} y1="0" x2={cx0} y2="92" class="axis-line" />
-        {#if dzR <= 130}
+        <line x1={cx0} y1="0" x2={cx0} y2="112" class="axis-line" />
+        {#if dzR <= 160}
           <circle cx={cx0} cy={cy0} r={dzR} class="zoom-dz" />
         {/if}
         <circle cx={cx0} cy={cy0} r={rad} class="ring-inner" />
@@ -929,7 +925,7 @@
           <circle
             cx={rx}
             cy={ry}
-            r="3.2"
+            r="2.8"
             class="rel-dot"
             class:warn={tone === 'warn'}
             class:bad={tone === 'bad'}
@@ -944,21 +940,21 @@
             class="live-ray"
             class:clamped={rLive > scale}
           />
-          <circle cx={liveX} cy={liveY} r="4.2" class="center-ring" />
+          <circle cx={liveX} cy={liveY} r="3.6" class="center-ring" />
           <circle
             cx={liveX}
             cy={liveY}
-            r="1.9"
+            r="1.6"
             class="center-dot"
             class:high={stick.high && !stick.moved}
           />
         {:else}
-          <circle cx={cx0} cy={cy0} r="4" class="center-ring standby" />
-          <circle cx={cx0} cy={cy0} r="1.9" class="center-dot standby" />
+          <circle cx={cx0} cy={cy0} r="3.6" class="center-ring standby" />
+          <circle cx={cx0} cy={cy0} r="1.6" class="center-dot standby" />
         {/if}
-        <text x="6" y="13" class="zoom-label">±{scale.toFixed(2)}</text>
-        <text x={cx0 + rad + 5} y={cy0 + 3} class="zoom-label">{Math.round(scale * 100)}%</text>
-        <text x="6" y="86" class="zoom-label">
+        <text x="6" y="13" class="zoom-label">{mag}× · ±{scaleStr}</text>
+        <text x={cx0 + rad + 5} y={cy0 + 3} class="zoom-label">{percent.format(scale)}</text>
+        <text x="6" y="105" class="zoom-label">
           {stick.releases.length > 0
             ? m.drift_ui_releases_count({ count: integer.format(stick.releases.length) })
             : m.drift_ui_zoom_scatter()}
@@ -974,13 +970,13 @@
   stick: StickView,
   dz: number
 )}
-  {@const dzHalf = Math.min(42, (dz / 100) * 42)}
+  {@const dzHalf = Math.min(52, (dz / 100) * 52)}
   <div class="pane-wrap" data-wave={side}>
-    <svg class="wave-svg" viewBox="0 0 240 92" preserveAspectRatio="none" aria-hidden="true">
-      <rect x="0" y={46 - dzHalf} width="240" height={dzHalf * 2} class="wave-dz-band" />
-      <line x1="0" y1="46" x2="240" y2="46" class="wave-zero" />
-      <line x1="0" y1="25" x2="240" y2="25" class="wave-guide" />
-      <line x1="0" y1="67" x2="240" y2="67" class="wave-guide" />
+    <svg class="wave-svg" viewBox="0 0 240 112" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y={56 - dzHalf} width="240" height={dzHalf * 2} class="wave-dz-band" />
+      <line x1="0" y1="56" x2="240" y2="56" class="wave-zero" />
+      <line x1="0" y1="30" x2="240" y2="30" class="wave-guide" />
+      <line x1="0" y1="82" x2="240" y2="82" class="wave-guide" />
       {#if wave.xPath}
         <polyline points={wave.xPath} class="wave-line-x" />
       {/if}
@@ -988,7 +984,7 @@
         <polyline points={wave.yPath} class="wave-line-y" />
       {/if}
     </svg>
-    <span class="pane-tag top-start">±1.0</span>
+    <span class="pane-tag top-start">{m.drift_ui_tab_wave()} · ±1.0</span>
     <span class="pane-tag top-end wave-legend">
       <span class="wl-txt-x">{m.stick_x()}</span>
       <span class="wl-txt-y">{m.stick_y()}</span>
@@ -1061,7 +1057,7 @@
 
   <!-- Single-row 50% / 50% split matching / (1 main card left, 2×2 4 cards right) -->
   <div class="split-grid" data-empty-pad={controller ? undefined : ''}>
-    <!-- LEFT 50%: Reticles + Pad + Unified Dead Zone (Recommended + Presets + Offset per Release + False Moves) -->
+    <!-- LEFT 50%: Reticles + Pad + Compact Dead Zone (Offset per Release left, Recommended & Presets right) -->
     <article class="card cut cut-double main-card">
       <div class="card-head">
         <div class="head-title">
@@ -1134,37 +1130,112 @@
         </div>
       </div>
 
-      <!-- Unified Dead Zone + Draggable Offset per Release block directly beneath the reticles -->
+      <!-- Compact Dead Zone panel: Offset per release bars on left, Recommended & presets on right -->
       <div class="dz-panel" role="region" aria-label={m.drift_ui_dz_title()}>
-        <div class="dz-top">
-          <div class="rec-inline" title={m.drift_ui_dz_single_hint()}>
-            <span class="rec-label">{m.drift_ui_dz_recommended()}</span>
-            <span class="rec-big" data-recommended-dz>
-              {recommendedShared !== undefined ? `${recommendedShared}%` : '—%'}
-            </span>
-            <span class="rec-pair">
-              {m.drift_ui_side_l()}
-              <strong>
-                {leftStick.recommendedPct !== undefined ? `${leftStick.recommendedPct}%` : '—%'}
-              </strong>
-              ·
-              {m.drift_ui_side_r()}
-              <strong>
-                {rightStick.recommendedPct !== undefined ? `${rightStick.recommendedPct}%` : '—%'}
-              </strong>
-            </span>
+        <div class="dz-body">
+          <div class="strip-section">
+            <div class="strip-head">
+              <span>{m.drift_ui_dz_per_release()}</span>
+              <span>{m.drift_ui_dz_drag_hint()}</span>
+            </div>
+
+            <div class="strip-chart">
+              {#each stickRows as row (row.side)}
+                {@const dzPos = barPercent(row.dz / 100, DRIFT_BAR_SCALE)}
+                {@const recPct = row.stick.recommendedPct}
+                {@const buckets = bucketReleases(row.stick.releases)}
+                {@const maxBinCount = Math.max(4, ...buckets.map((b) => b.count))}
+                <div class="strip-row" data-strip-row={row.side}>
+                  <span class="row-side">{row.sideShort}</span>
+                  <div class="strip-track">
+                    <span class="safe-band" style:inline-size="{dzPos}%"></span>
+                    <span class="thresh-line" style:inset-inline-start="{THRESHOLD_PCT}%"></span>
+                    {#if recPct !== undefined}
+                      <span
+                        class="rec-line"
+                        style:inset-inline-start="{barPercent(recPct / 100, DRIFT_BAR_SCALE)}%"
+                        data-rec-marker={row.side}
+                      >
+                        {#if Math.abs(recPct - row.dz) >= 4}
+                          <span class="rec-pill">{recPct}%</span>
+                        {/if}
+                      </span>
+                    {/if}
+                    {#each buckets as b (b.bin)}
+                      {@const tone = dotTone(b.maxOffset, row.dz)}
+                      {@const hPct = Math.max(16, Math.min(60, (b.count / maxBinCount) * 60))}
+                      <span
+                        class="strip-bar"
+                        class:warn={tone === 'warn'}
+                        class:bad={tone === 'bad'}
+                        style:inset-inline-start="{(b.bin / MAX_DEADZONE_PCT) * 100}%"
+                        style:inline-size="calc({100 / MAX_DEADZONE_PCT}% - 1px)"
+                        style:block-size="{hPct}%"
+                        data-strip-bin={b.bin}
+                      >
+                        {#if b.count >= 2}
+                          <span class="strip-count">{b.count}</span>
+                        {/if}
+                      </span>
+                    {/each}
+                    <span class="dz-line" style:inset-inline-start="{dzPos}%">
+                      <span class="dz-pill">{row.dz}%</span>
+                      <span class="dz-grip" aria-hidden="true"></span>
+                    </span>
+                    <input
+                      type="range"
+                      class="strip-range"
+                      min="0"
+                      max={MAX_DEADZONE_PCT}
+                      step="1"
+                      value={row.dz}
+                      aria-label="{row.title} {m.drift_ui_deadzone()}"
+                      oninput={(e) => row.setDz(Number(e.currentTarget.value))}
+                    />
+                  </div>
+                </div>
+              {/each}
+              <div class="scale-row">
+                {#each SCALE_TICKS as tick (tick)}
+                  <span class:warn-tick={tick === '0.10'}>
+                    {tick === '0.10' ? m.drift_ui_dz_threshold_label() : tick}
+                  </span>
+                {/each}
+              </div>
+            </div>
           </div>
 
-          <div class="preset-bar" data-presets>
+          <div class="dz-aside">
+            <div class="rec-block" title={m.drift_ui_dz_single_hint()}>
+              <div class="rec-row">
+                <span class="rec-label">{m.drift_ui_dz_recommended()}</span>
+                <span class="rec-big" data-recommended-dz>
+                  {recommendedShared !== undefined ? `${recommendedShared}%` : '—%'}
+                </span>
+              </div>
+              <div class="rec-pair">
+                {m.drift_ui_side_l()}
+                <strong>
+                  {leftStick.recommendedPct !== undefined ? `${leftStick.recommendedPct}%` : '—%'}
+                </strong>
+                ·
+                {m.drift_ui_side_r()}
+                <strong>
+                  {rightStick.recommendedPct !== undefined ? `${rightStick.recommendedPct}%` : '—%'}
+                </strong>
+              </div>
+            </div>
+
             <button
               type="button"
-              class="action-btn"
+              class="action-btn apply-btn"
               disabled={!canApplyRecommended}
               onclick={applyRecommended}
             >
               {m.drift_ui_apply_rec()}
             </button>
-            <div class="preset-chips">
+
+            <div class="preset-chips" data-presets>
               {#each GAME_PRESETS as preset (preset.id)}
                 <button
                   type="button"
@@ -1175,78 +1246,6 @@
                 >
                   {preset.label()} <strong>{preset.dz}%</strong>
                 </button>
-              {/each}
-            </div>
-          </div>
-        </div>
-
-        <div class="strip-section">
-          <div class="strip-head">
-            <span>{m.drift_ui_dz_per_release()}</span>
-            <span>{m.drift_ui_dz_drag_hint()}</span>
-          </div>
-
-          <div class="strip-chart">
-            {#each stickRows as row (row.side)}
-              {@const dzPos = barPercent(row.dz / 100, DRIFT_BAR_SCALE)}
-              {@const recPct = row.stick.recommendedPct}
-              {@const buckets = bucketReleases(row.stick.releases)}
-              {@const maxBinCount = Math.max(4, ...buckets.map((b) => b.count))}
-              <div class="strip-row" data-strip-row={row.side}>
-                <span class="row-side">{row.sideShort}</span>
-                <div class="strip-track">
-                  <span class="safe-band" style:inline-size="{dzPos}%"></span>
-                  <span class="thresh-line" style:inset-inline-start="{THRESHOLD_PCT}%"></span>
-                  {#if recPct !== undefined}
-                    <span
-                      class="rec-line"
-                      style:inset-inline-start="{barPercent(recPct / 100, DRIFT_BAR_SCALE)}%"
-                      data-rec-marker={row.side}
-                    >
-                      {#if Math.abs(recPct - row.dz) >= 4}
-                        <span class="rec-pill">{recPct}%</span>
-                      {/if}
-                    </span>
-                  {/if}
-                  {#each buckets as b (b.bin)}
-                    {@const tone = dotTone(b.maxOffset, row.dz)}
-                    {@const hPct = Math.max(16, Math.min(60, (b.count / maxBinCount) * 60))}
-                    <span
-                      class="strip-bar"
-                      class:warn={tone === 'warn'}
-                      class:bad={tone === 'bad'}
-                      style:inset-inline-start="{(b.bin / MAX_DEADZONE_PCT) * 100}%"
-                      style:inline-size="calc({100 / MAX_DEADZONE_PCT}% - 1px)"
-                      style:block-size="{hPct}%"
-                      data-strip-bin={b.bin}
-                    >
-                      {#if b.count >= 2}
-                        <span class="strip-count">{b.count}</span>
-                      {/if}
-                    </span>
-                  {/each}
-                  <span class="dz-line" style:inset-inline-start="{dzPos}%">
-                    <span class="dz-pill">{row.dz}%</span>
-                    <span class="dz-grip" aria-hidden="true"></span>
-                  </span>
-                  <input
-                    type="range"
-                    class="strip-range"
-                    min="0"
-                    max={MAX_DEADZONE_PCT}
-                    step="1"
-                    value={row.dz}
-                    aria-label="{row.title} {m.drift_ui_deadzone()}"
-                    oninput={(e) => row.setDz(Number(e.currentTarget.value))}
-                  />
-                </div>
-              </div>
-            {/each}
-            <div class="scale-row">
-              {#each SCALE_TICKS as tick (tick)}
-                <span class:warn-tick={tick === '0.10'}>
-                  {tick === '0.10' ? m.drift_ui_dz_threshold_label() : tick}
-                </span>
               {/each}
             </div>
           </div>
@@ -1338,43 +1337,8 @@
             <span class="coord-dz" title={m.drift_ui_deadzone()}>{row.dz}%</span>
           </div>
 
-          <!-- Fixed-height Smart Viewport: 5× Center zoom at rest ↔ Live X/Y sine wave while rotating -->
+          <!-- Auto-swapping viewport: zoomed center scatter at rest, replaced by ±1.0 sine wave while moving -->
           <div class="smart-box" data-smart-pane={row.side} data-active-pane={row.activePane}>
-            <div class="smart-bar">
-              <span class="smart-label">
-                {row.activePane === 'wave' ? m.drift_ui_tab_wave() : m.drift_ui_center_zoom()}
-              </span>
-              <div class="scale-toggle" role="group" aria-label={row.title}>
-                <button
-                  type="button"
-                  class:active={row.viewMode === 'auto'}
-                  aria-pressed={row.viewMode === 'auto'}
-                  data-view-mode="auto"
-                  onclick={() => row.setViewMode('auto')}
-                >
-                  {m.drift_ui_view_auto()}
-                </button>
-                <button
-                  type="button"
-                  class:active={row.viewMode === 'zoom'}
-                  aria-pressed={row.viewMode === 'zoom'}
-                  data-view-mode="zoom"
-                  onclick={() => row.setViewMode('zoom')}
-                >
-                  {m.drift_ui_view_zoom()}
-                </button>
-                <button
-                  type="button"
-                  class:active={row.viewMode === 'wave'}
-                  aria-pressed={row.viewMode === 'wave'}
-                  data-view-mode="wave"
-                  onclick={() => row.setViewMode('wave')}
-                >
-                  {m.drift_ui_view_wave()}
-                </button>
-              </div>
-            </div>
-
             {#if row.activePane === 'wave'}
               {@render waveTrace(row.side, row.wave, row.stick, row.dz)}
             {:else}
@@ -2324,40 +2288,64 @@
       border: 1.5px dashed var(--warn);
     }
 
-    /* Unified Dead Zone + Offset per Release panel beneath the reticles */
+    /* Compact Dead Zone panel: Offset per release bars left, Recommended & presets right */
     .dz-panel {
       display: grid;
-      gap: 10px;
-      padding: 12px 14px;
+      gap: 8px;
+      padding: 10px 12px;
       border: 1px solid var(--border-subtle);
       background: var(--surface-raised);
     }
 
-    .dz-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px 12px;
-      padding-block-end: 10px;
-      border-block-end: 1px solid var(--border-subtle);
+    .dz-body {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(176px, 0.78fr);
+      gap: 12px;
+      align-items: stretch;
     }
 
-    .rec-inline {
+    .dz-aside {
+      display: grid;
+      align-content: space-between;
+      gap: 6px;
+      padding-inline-start: 12px;
+      border-inline-start: 1px solid var(--border-subtle);
+      min-inline-size: 0;
+    }
+
+    @media (max-width: 38em) {
+      .dz-body {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .dz-aside {
+        padding-inline-start: 0;
+        padding-block-start: 10px;
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--border-subtle);
+      }
+    }
+
+    .rec-block {
+      display: grid;
+      gap: 2px;
+    }
+
+    .rec-row {
       display: flex;
-      flex-wrap: wrap;
       align-items: baseline;
-      gap: 6px 8px;
+      justify-content: space-between;
+      gap: 8px;
     }
 
     .rec-label {
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--text-muted);
     }
 
     .rec-big {
       font-family: var(--font-mono);
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 700;
       line-height: 1;
       color: var(--accent-text);
@@ -2365,11 +2353,12 @@
     }
 
     .rec-pair {
-      display: inline-flex;
+      display: flex;
+      justify-content: flex-end;
       align-items: baseline;
       gap: 5px;
       font-family: var(--font-mono);
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
     }
@@ -2381,6 +2370,7 @@
     .action-btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
       padding: 5px 10px;
       border: 1px solid var(--border-subtle);
@@ -2390,6 +2380,13 @@
       font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
+    }
+
+    .apply-btn {
+      inline-size: 100%;
+      padding-block: 4px;
+      background: var(--surface);
+      font-size: 11px;
     }
 
     .action-btn :global(.icon) {
@@ -2409,28 +2406,30 @@
 
     .strip-section {
       display: grid;
-      gap: 8px;
+      align-content: space-between;
+      gap: 6px;
+      min-inline-size: 0;
     }
 
     .strip-head {
       display: flex;
       justify-content: space-between;
       gap: 8px;
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--text-muted);
     }
 
     .strip-chart {
       display: grid;
-      gap: 16px;
-      padding-block: 16px 2px;
+      gap: 14px;
+      padding-block: 14px 0;
     }
 
     .strip-row {
       display: grid;
-      grid-template-columns: 22px minmax(0, 1fr);
+      grid-template-columns: 20px minmax(0, 1fr);
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .row-side {
@@ -2443,7 +2442,7 @@
 
     .strip-track {
       position: relative;
-      block-size: 46px;
+      block-size: 38px;
       border: 1px solid var(--border-subtle);
       background: var(--surface);
     }
@@ -2595,7 +2594,7 @@
     .scale-row {
       display: flex;
       justify-content: space-between;
-      padding-inline-start: 30px;
+      padding-inline-start: 26px;
       font-family: var(--font-mono);
       font-size: 10px;
       color: var(--text-muted);
@@ -2610,11 +2609,11 @@
       display: flex;
       align-items: flex-start;
       gap: 8px;
-      padding: 9px 11px;
+      padding: 8px 10px;
       border: 1px solid var(--border-subtle);
       background: var(--surface-raised);
-      font-size: 12px;
-      line-height: 1.45;
+      font-size: 11.5px;
+      line-height: 1.4;
       color: var(--text-muted);
       font-variant-numeric: tabular-nums;
     }
@@ -2889,27 +2888,21 @@
       transform: translateY(0);
     }
 
-    /* Quick game dead-zone presets & Apply recommended */
-    .preset-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-
+    /* 2×2 game dead-zone preset chips inside dz-aside */
     .preset-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
     }
 
     .preset-chip {
-      padding: 3px 7px;
+      padding: 3px 5px;
       border: 1px solid var(--border-subtle);
       background: var(--surface);
       color: var(--text-muted);
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 10.5px;
+      white-space: nowrap;
       cursor: pointer;
     }
 
@@ -2932,48 +2925,9 @@
       color: var(--accent-text);
     }
 
-    .scale-toggle {
-      display: inline-flex;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface-raised);
-    }
-
-    .scale-toggle button {
-      padding: 1px 6px;
-      border: 0;
-      background: transparent;
-      color: var(--text-muted);
-      font-family: var(--font-mono);
-      font-size: 10px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .scale-toggle button.active {
-      background: var(--accent-soft);
-      color: var(--accent-text);
-    }
-
-    /* Fixed-height per-stick Smart Viewport: 5× Center zoom at rest ↔ Live X/Y wave while moving */
+    /* Fixed-height per-stick auto-swap viewport: high-zoom center scatter at rest ↔ ±1.0 sine wave */
     .smart-box {
-      display: grid;
-      gap: 5px;
       min-inline-size: 0;
-    }
-
-    .smart-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .smart-label {
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      color: var(--text-muted);
-      white-space: nowrap;
     }
 
     .pane-wrap {
@@ -2985,7 +2939,7 @@
     .wave-svg {
       display: block;
       inline-size: 100%;
-      block-size: 92px;
+      block-size: 112px;
       border: 1px solid var(--border-subtle);
       background: var(--surface-raised);
     }

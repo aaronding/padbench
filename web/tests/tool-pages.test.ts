@@ -233,14 +233,29 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-false-moves]')).toContainText('L 18% (0/3)');
   await expect(page.locator('[data-dz-status]')).toHaveAttribute('data-dz-status', 'ok');
 
-  // Smart viewport inside each stick card shows the zoomed center scatter at rest (auto-widened to
-  // ±0.10 for the 6% drifting left stick) and pins cleanly to the ±1.0 Live X/Y sine wave.
+  // Inside the compact Dead zone panel, Recommended & presets sit to the right of the Offset per
+  // release bars so the reticles stay larger than the bottom panel.
+  const stripBox = await page.locator('.dz-panel .strip-section').boundingBox();
+  const asideBox = await page.locator('.dz-panel .dz-aside').boundingBox();
+  expect(stripBox).not.toBeNull();
+  expect(asideBox).not.toBeNull();
+  expect(asideBox!.x).toBeGreaterThanOrEqual(stripBox!.x + stripBox!.width - 2);
+
+  // At rest, the right stick uses tight high-magnification center zoom (±0.015) with no toolbar;
+  // deflecting the left stick automatically replaces its center zoom with the ±1.0 Live X/Y wave.
+  const rightPane = page.locator('[data-smart-pane="right"]');
+  await expect(rightPane).toHaveAttribute('data-active-pane', 'zoom');
+  await expect(rightPane.locator('[data-zoom="right"]')).toHaveAttribute(
+    'data-zoom-scale',
+    '0.015'
+  );
+  await page.evaluate(() =>
+    (window as unknown as { setAxes(a: [number, number, number, number]): void }).setAxes([
+      0.8, 0.4, 0, 0
+    ])
+  );
   const leftPane = page.locator('[data-smart-pane="left"]');
-  await leftPane.locator('[data-view-mode="zoom"]').click();
-  await expect(leftPane).toHaveAttribute('data-active-pane', 'zoom');
-  await expect(leftPane.locator('[data-zoom="left"]')).toHaveAttribute('data-zoom-scale', '0.10');
-  await leftPane.locator('[data-view-mode="wave"]').click();
-  await expect(leftPane).toHaveAttribute('data-active-pane', 'wave');
+  await expect(leftPane).toHaveAttribute('data-active-pane', 'wave', { timeout: 5_000 });
   await expect(leftPane.locator('[data-wave="left"] .wave-line-x')).toBeVisible({
     timeout: 5_000
   });

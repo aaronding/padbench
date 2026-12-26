@@ -1431,10 +1431,6 @@
   "directions_neutral": "回中",
   "wb_connect_prompt": "通过 USB 或蓝牙连接手柄，按任意键开始测试",
   "wb_rate_badge": "~250 Hz / WebHID 1000+ Hz",
-  "drift_ui_view_auto": "自动",
-  "drift_ui_view_zoom": "放大",
-  "drift_ui_view_wave": "波形",
-  "drift_ui_center_zoom": "中心放大",
   "drift_ui_zoom_scatter": "静止散点",
   "drift_ui_diag_details": "诊断详情"
 }

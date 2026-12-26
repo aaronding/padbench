@@ -1433,10 +1433,6 @@
   "directions_neutral": "Neutral",
   "wb_connect_prompt": "Connect via USB or Bluetooth and press any button",
   "wb_rate_badge": "~250 Hz / WebHID 1000+ Hz",
-  "drift_ui_view_auto": "Auto",
-  "drift_ui_view_zoom": "Zoom",
-  "drift_ui_view_wave": "Wave",
-  "drift_ui_center_zoom": "Center zoom",
   "drift_ui_zoom_scatter": "Resting scatter",
   "drift_ui_diag_details": "Diagnosis details"
 }
