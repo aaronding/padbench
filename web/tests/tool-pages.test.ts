@@ -122,11 +122,13 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-tool-page="drift"] [data-empty-pad]')).toHaveCount(0);
   await expect(page.locator('[data-drift-value="left"]')).toContainText('8%', { timeout: 5_000 });
 
-  // Clicking the Apex 3% preset lowers both dead zones to 3%, flags past-dead-zone, and causes
-  // the in-game aim simulator on L to report drifting.
+  // Clicking the Apex 3% preset lowers both dead zones to 3% and flags the 8% resting stick as
+  // past dead zone. Copy summary sits in the workbench header beside the status pill.
+  await expect(
+    page.locator('.main-card .card-head').getByRole('button', { name: 'Copy summary' })
+  ).toBeVisible();
   await page.locator('[data-preset="apex"]').click();
-  await page.locator('[data-aim-sim] .side-toggle button').first().click();
-  await expect(page.locator('[data-aim-state]')).toHaveAttribute('data-aim-state', 'drifting');
+  await expect(page.locator('[data-stick-col="left"]')).toContainText('Past dead zone');
 
   // Dead-zone adjustment lives solely on the draggable Dead zone guide strip chart (no duplicate
   // sliders inside the left stick panels). Lowering to 5% with zero releases must still warn.
@@ -178,7 +180,8 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   };
 
   // Three releases (18% E, 6% W, 2% E): governing 2nd-largest release is 6% W, not 6% paired with E,
-  // and compass coverage records 2 tested directions (E & W). Each stick shows its own diagnosis.
+  // and compass coverage records 2 tested directions (E & W). Each stick shows its own diagnosis,
+  // staying in need_more until at least 4 distinct directions are tested.
   await release(1, 0.18, '1');
   await release(-1, -0.06, '2');
   await release(1, 0.02, '3');
@@ -186,18 +189,19 @@ test('stick drift tool page measures spring-back releases, simulates dead zone, 
   await expect(page.locator('[data-drift-value="left"]')).toContainText('6%');
   await expect(page.locator('[data-drift-dir="left"]')).toHaveText('W');
   await expect(page.locator('[data-dirs="left"]')).toHaveText('2/8');
-  await expect(page.locator('[data-stick-col="left"] [data-diagnosis="left"]')).toBeVisible();
+  await expect(page.locator('[data-stick-col="left"] [data-diagnosis="left"]')).toHaveAttribute(
+    'data-diagnosis-kind',
+    'need_more'
+  );
   await expect(page.locator('[data-stick-col="right"] [data-diagnosis="right"]')).toBeVisible();
   await expect(page.locator('[data-recommended-dz]')).toHaveText('6%');
   await expect(page.locator('[data-rec-marker="left"]')).toBeVisible();
   await expect(page.locator('[data-strip-row="left"] [data-strip-bin]')).toHaveCount(3);
   await expect(page.locator('[data-false-moves]')).toContainText('L 5% (2/3)');
 
-  // Applying recommended dead zone updates the slider to 6% (leaving only the 18% outlier past it)
-  // and locks the aim simulator still on the 2% resting stick.
+  // Applying recommended dead zone updates the slider to 6% (leaving only the 18% outlier past it).
   await page.getByRole('button', { name: 'Apply recommended' }).click();
   await expect(page.locator('[data-false-moves]')).toContainText('L 6% (1/3)');
-  await expect(page.locator('[data-aim-state]')).toHaveAttribute('data-aim-state', 'still');
 
   // Raising dead zone to 18% clears all false moves and brings the guide status to OK.
   await leftSlider.fill('18');

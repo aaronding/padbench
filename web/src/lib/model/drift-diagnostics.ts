@@ -106,7 +106,7 @@ export function diagnoseStick(
   for (const p of paired) seen.add(p.pushDir);
   const testedDirs = seen.size;
 
-  if (paired.length < 4) {
+  if (testedDirs < 4 || paired.length < 4) {
     return {
       kind: 'need_more',
       testedDirs,

@@ -180,6 +180,7 @@ export interface StickSummaryInput {
   readonly driftText: string;
   readonly directionText: string;
   readonly wanderText: string;
+  readonly snapbackText: string;
   readonly releasesText: string;
   readonly recommendedText: string;
   readonly deadZoneText: string;
@@ -195,6 +196,7 @@ export interface DriftSummaryTemplates {
     drift: string;
     dir: string;
     wander: string;
+    snapback: string;
     releases: string;
     rec: string;
     dz: string;
@@ -226,6 +228,7 @@ export function formatDriftSummary(
         drift: stick.driftText,
         dir: stick.directionText,
         wander: stick.wanderText,
+        snapback: stick.snapbackText,
         releases: stick.releasesText,
         rec: stick.recommendedText,
         dz: stick.deadZoneText,

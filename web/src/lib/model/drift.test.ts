@@ -122,6 +122,7 @@ describe('drift helpers', () => {
           driftText: '4.2%',
           directionText: '東',
           wanderText: '±0.003',
+          snapbackText: '3.1%',
           releasesText: '6',
           recommendedText: '6%',
           deadZoneText: '10%',
@@ -134,6 +135,7 @@ describe('drift helpers', () => {
           driftText: '約6.8%',
           directionText: '西',
           wanderText: '±0.004',
+          snapbackText: '8.4%',
           releasesText: '6',
           recommendedText: '8%',
           deadZoneText: '10%',
@@ -144,13 +146,14 @@ describe('drift helpers', () => {
       {
         header: ({ controller, source }) => `PadBench ドリフトテスト — ${controller} (${source})`,
         recommended: ({ pct }) => `推奨デッドゾーン: ${pct}`,
-        stick: ({ label, drift, dir, wander, releases: count, rec, dz, hits, total }) =>
-          `${label}: ドリフト ${drift} · 方向 ${dir} · ジッター ${wander} · リリース ${count} · 推奨 ${rec} · 誤入力(${dz}): ${hits}/${total}`
+        stick: ({ label, drift, dir, wander, snapback, releases: count, rec, dz, hits, total }) =>
+          `${label}: ドリフト ${drift} · 方向 ${dir} · ジッター ${wander} · スナップバック ${snapback} · リリース ${count} · 推奨 ${rec} · 誤入力(${dz}): ${hits}/${total}`
       }
     );
     expect(text).toContain('PadBench ドリフトテスト — Sony DualSense (WebHID)');
     expect(text).toContain('推奨デッドゾーン: 8%');
     expect(text).toContain('左スティック: ドリフト 4.2% · 方向 東');
+    expect(text).toContain('スナップバック 3.1%');
     expect(text).toContain('右スティック: ドリフト 約6.8% · 方向 西');
     expect(text).not.toContain('Recommended dead zone');
     expect(text).not.toContain('False moves');

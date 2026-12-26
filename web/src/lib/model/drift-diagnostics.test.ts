@@ -100,6 +100,17 @@ describe('drift diagnostics', () => {
 
   it('classifies all root-cause failure modes accurately', () => {
     expect(diagnoseStick([makeRelease('n', 0.08, 0)], undefined).kind).toBe('need_more');
+    expect(
+      diagnoseStick(
+        [
+          makeRelease('n', 0.01, 0),
+          makeRelease('n', 0.01, 0),
+          makeRelease('s', 0.01, 0),
+          makeRelease('s', 0.01, 0)
+        ],
+        undefined
+      ).kind
+    ).toBe('need_more');
 
     // Healthy centering.
     expect(

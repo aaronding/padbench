@@ -157,7 +157,12 @@
   ] as const;
 
   const SNAPBACK_SCALE = 0.5;
-  const SNAPBACK_TICKS = ['0%', '15%', '25%', '50%'] as const;
+  const SNAPBACK_TICKS = [
+    { label: '0%', pos: 0, edge: 'start' as const },
+    { label: '15%', pos: barPercent(SNAPBACK_WARN, SNAPBACK_SCALE), edge: 'mid' as const },
+    { label: '25%', pos: barPercent(SNAPBACK_HIGH, SNAPBACK_SCALE), edge: 'mid' as const },
+    { label: '50%', pos: 100, edge: 'end' as const }
+  ] as const;
 
   const controllers = getControllers();
   const screen = getScreen();
@@ -192,7 +197,7 @@
           (controllers.linkOf(controller) !== undefined || controller.info.source === 'gamepad')))
   );
 
-  // Interactive per-stick dead-zone simulator sliders (%).
+  // Interactive per-stick dead-zone values (%).
   let leftDz = $state(DEFAULT_DEADZONE_PCT);
   let rightDz = $state(DEFAULT_DEADZONE_PCT);
 
@@ -205,12 +210,6 @@
   let leftWave = $state<WaveView>(EMPTY_WAVE);
   let rightWave = $state<WaveView>(EMPTY_WAVE);
 
-  // Live in-game aim-creep simulator state.
-  let aimSide = $state<Side>('right');
-  let aimX = $state(0);
-  let aimY = $state(0);
-  let aimTrail = $state<readonly [number, number][]>([]);
-  let aimEpoch = $state(0);
   let diagResetEpoch = $state(0);
 
   // Hover state for per-release history bar tooltip.
@@ -290,13 +289,7 @@
     return m.sticks_estimate_unread();
   });
 
-  // Keep aimSide pointing at a stick this controller actually has.
-  $effect(() => {
-    if (aimSide === 'right' && !hasStick('right') && hasStick('left')) aimSide = 'left';
-    else if (aimSide === 'left' && !hasStick('left') && hasStick('right')) aimSide = 'right';
-  });
-
-  // Live animation loop + high-rate WebHID/engine report tap for diagnostics, snapback, aim preview & waveform.
+  // Live animation loop + high-rate WebHID/engine report tap for diagnostics, snapback & waveform.
   $effect(() => {
     const pad = controller;
     void diagResetEpoch;
@@ -345,13 +338,7 @@
     let leftCompleted: Rest[] = [];
     let rightCompleted: Rest[] = [];
 
-    let prevFrameMs = performance.now();
-    let lastTrailMs = 0;
     let lastWaveDrawMs = 0;
-    let curAimX = 0;
-    let curAimY = 0;
-    let trailBuf: [number, number][] = [];
-    let lastAimEpoch = aimEpoch;
 
     function readSide(
       side: Side,
@@ -453,44 +440,13 @@
     const tick = () => {
       const nowMs = performance.now();
       const now = nowMs * 1000;
-      const dt = Math.min(0.05, Math.max(0, (nowMs - prevFrameMs) / 1000));
-      prevFrameMs = nowMs;
 
       const nextLeft = readSide('left', leftXIdx, leftYIdx, leftApprox, leftDiag, now);
       const nextRight = readSide('right', rightXIdx, rightYIdx, rightApprox, rightDiag, now);
       if (!sameStick(leftStick, nextLeft)) leftStick = nextLeft;
       if (!sameStick(rightStick, nextRight)) rightStick = nextRight;
 
-      // Update live aim-creep simulator from the selected stick's post-dead-zone output.
-      if (aimEpoch !== lastAimEpoch) {
-        lastAimEpoch = aimEpoch;
-        curAimX = 0;
-        curAimY = 0;
-        trailBuf = [];
-        aimX = 0;
-        aimY = 0;
-        aimTrail = [];
-      }
-      const simStick = aimSide === 'left' ? nextLeft : nextRight;
-      const simDz = aimSide === 'left' ? leftDz : rightDz;
-      if (simStick.present) {
-        const simOut = applyRadialDeadZone(simStick.x, simStick.y, simDz);
-        if (!simOut.inside && dt > 0) {
-          const speed = 1.45;
-          curAimX = Math.max(-0.9, Math.min(0.9, curAimX + simOut.x * speed * dt));
-          curAimY = Math.max(-0.85, Math.min(0.85, curAimY + simOut.y * speed * dt));
-          aimX = curAimX;
-          aimY = curAimY;
-          if (nowMs - lastTrailMs >= 35) {
-            lastTrailMs = nowMs;
-            trailBuf.push([curAimX, curAimY]);
-            if (trailBuf.length > 26) trailBuf.shift();
-            aimTrail = trailBuf.slice();
-          }
-        }
-      }
-
-      // Refresh Live X/Y sine-wave oscilloscope traces below each stick (~30 Hz, or immediately on zoom toggle).
+      // Refresh Live X/Y sine-wave oscilloscope traces (~30 Hz, or immediately on zoom toggle).
       const zoomChanged = waveZoom !== lastWaveZoom;
       if (zoomChanged || nowMs - lastWaveDrawMs >= 33) {
         lastWaveZoom = waveZoom;
@@ -556,12 +512,6 @@
     if (overallStatus === 'ok') return m.drift_ui_dz_status_ok();
     return m.wb_standby();
   });
-
-  const activeSimOut = $derived(aimSide === 'left' ? leftOut : rightOut);
-  const activeSimPresent = $derived(aimSide === 'left' ? leftStick.present : rightStick.present);
-  const aimDrifting = $derived(activeSimPresent && !activeSimOut.inside);
-  const aimCx = $derived(120 + aimX * 112);
-  const aimCy = $derived(38 + aimY * 34);
 
   function formatDiagnosis(d: StickDiagnosis): {
     kind: StickDiagnosis['kind'];
@@ -664,13 +614,6 @@
     return Math.abs(value) < 0.0005 ? '0.000' : signedDecimal.format(value);
   }
 
-  function recenterAim(): void {
-    aimEpoch++;
-    aimX = 0;
-    aimY = 0;
-    aimTrail = [];
-  }
-
   function applyPreset(dz: number): void {
     leftDz = dz;
     rightDz = dz;
@@ -682,7 +625,6 @@
     leftDz = DEFAULT_DEADZONE_PCT;
     rightDz = DEFAULT_DEADZONE_PCT;
     hoveredBar = null;
-    recenterAim();
   }
 
   function applyRecommended(): void {
@@ -709,6 +651,7 @@
       driftText: formatDriftValue(stick),
       directionText: stick.present ? DIR_LABELS[stick.direction]() : '—',
       wanderText: formatWanderValue(stick),
+      snapbackText: formatSnapbackValue(stick),
       releasesText: integer.format(stick.releaseCount),
       recommendedText:
         stick.recommendedPct === undefined ? '—' : wholePercent.format(stick.recommendedPct / 100),
@@ -1035,16 +978,22 @@
             <Icon name="help" />
           </a>
         </div>
-        <span
-          class="ok-pill"
-          class:ok={overallStatus === 'ok'}
-          class:warn={overallStatus === 'warn'}
-          class:high={overallStatus === 'high'}
-          data-dz-status={overallStatus}
-        >
-          <span class="ok-dot"></span>
-          {overallStatusText}
-        </span>
+        <div class="head-actions">
+          <button type="button" class="action-btn" disabled={!controller} onclick={copySummary}>
+            <Icon name="copy" />
+            <span>{copied ? m.drift_ui_copied() : m.drift_ui_copy_summary()}</span>
+          </button>
+          <span
+            class="ok-pill"
+            class:ok={overallStatus === 'ok'}
+            class:warn={overallStatus === 'warn'}
+            class:high={overallStatus === 'high'}
+            data-dz-status={overallStatus}
+          >
+            <span class="ok-dot"></span>
+            {overallStatusText}
+          </span>
+        </div>
       </div>
 
       {#if controller && !hasAnyStick}
@@ -1227,7 +1176,7 @@
                 {/if}
                 {#each buckets as b (b.bin)}
                   {@const tone = dotTone(b.maxOffset, row.dz)}
-                  {@const hPct = Math.max(20, Math.min(82, (b.count / maxBinCount) * 82))}
+                  {@const hPct = Math.max(16, Math.min(60, (b.count / maxBinCount) * 60))}
                   <span
                     class="strip-bar"
                     class:warn={tone === 'warn'}
@@ -1278,7 +1227,7 @@
       {/if}
     </article>
 
-    <!-- RIGHT COLUMN: Dead-Zone Guide + Aim Simulator & Release History / Live X-Y Wave -->
+    <!-- RIGHT COLUMN: Dead-Zone Guide, Per-Release History, and Snapback -->
     <div class="right-col">
       <article class="card cut result-card">
         <div class="card-head">
@@ -1323,15 +1272,6 @@
           >
             {m.drift_ui_apply_rec()}
           </button>
-          <button
-            type="button"
-            class="action-btn copy-btn"
-            disabled={!controller}
-            onclick={copySummary}
-          >
-            <Icon name="copy" />
-            <span>{copied ? m.drift_ui_copied() : m.drift_ui_copy_summary()}</span>
-          </button>
         </div>
 
         <!-- Quick game dead-zone presets -->
@@ -1350,80 +1290,6 @@
               </button>
             {/each}
           </div>
-        </div>
-
-        <!-- Live in-game crosshair / camera-creep simulator -->
-        <div class="aim-box" data-aim-sim>
-          <div class="aim-head">
-            <span class="aim-title">{m.drift_sim_title()}</span>
-            <div class="aim-controls">
-              <div class="side-toggle" role="group" aria-label={m.drift_sim_title()}>
-                <button
-                  type="button"
-                  class:active={aimSide === 'left'}
-                  aria-pressed={aimSide === 'left'}
-                  onclick={() => {
-                    aimSide = 'left';
-                    recenterAim();
-                  }}
-                >
-                  {m.drift_ui_side_l()}
-                </button>
-                <button
-                  type="button"
-                  class:active={aimSide === 'right'}
-                  aria-pressed={aimSide === 'right'}
-                  onclick={() => {
-                    aimSide = 'right';
-                    recenterAim();
-                  }}
-                >
-                  {m.drift_ui_side_r()}
-                </button>
-              </div>
-              <span
-                class="aim-pill"
-                class:drifting={aimDrifting}
-                class:still={activeSimPresent && !aimDrifting}
-                data-aim-state={aimDrifting ? 'drifting' : activeSimPresent ? 'still' : 'standby'}
-              >
-                {aimDrifting
-                  ? m.drift_sim_drifting()
-                  : activeSimPresent
-                    ? m.drift_sim_still()
-                    : m.wb_standby()}
-              </span>
-              <button
-                type="button"
-                class="recenter-btn"
-                disabled={aimX === 0 && aimY === 0}
-                onclick={recenterAim}
-              >
-                {m.drift_sim_recenter()}
-              </button>
-            </div>
-          </div>
-          <svg class="aim-viewport" viewBox="0 0 240 76" aria-hidden="true">
-            <line x1="120" y1="0" x2="120" y2="76" class="aim-grid" />
-            <line x1="0" y1="38" x2="240" y2="38" class="aim-grid" />
-            <circle cx="120" cy="38" r="14" class="aim-target" />
-            <circle cx="120" cy="38" r="2.2" class="aim-origin" />
-            {#if aimTrail.length > 1}
-              <polyline
-                class="aim-trail"
-                points={aimTrail
-                  .map(([tx, ty]) => `${(120 + tx * 112).toFixed(1)},${(38 + ty * 34).toFixed(1)}`)
-                  .join(' ')}
-              />
-            {/if}
-            <g class="aim-reticle" class:drifting={aimDrifting}>
-              <line x1={aimCx - 9} y1={aimCy} x2={aimCx - 3} y2={aimCy} />
-              <line x1={aimCx + 3} y1={aimCy} x2={aimCx + 9} y2={aimCy} />
-              <line x1={aimCx} y1={aimCy - 9} x2={aimCx} y2={aimCy - 3} />
-              <line x1={aimCx} y1={aimCy + 3} x2={aimCx} y2={aimCy + 9} />
-              <circle cx={aimCx} cy={aimCy} r="2" class="aim-dot" />
-            </g>
-          </svg>
         </div>
 
         <div class="verdict-line" class:warn={leftOutsideDz || rightOutsideDz} data-false-moves>
@@ -1577,8 +1443,15 @@
             </div>
           {/each}
           <div class="snap-scale">
-            {#each SNAPBACK_TICKS as tick (tick)}
-              <span>{tick}</span>
+            {#each SNAPBACK_TICKS as tick (tick.label)}
+              <span
+                class="snap-tick"
+                class:mid={tick.edge === 'mid'}
+                class:end={tick.edge === 'end'}
+                style:inset-inline-start="{tick.pos}%"
+              >
+                {tick.label}
+              </span>
             {/each}
           </div>
         </div>
@@ -1834,6 +1707,13 @@
       align-items: center;
       gap: 8px;
       min-inline-size: 0;
+    }
+
+    .head-actions {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
 
     .head-icon {
@@ -2459,10 +2339,6 @@
       cursor: default;
     }
 
-    .copy-btn {
-      margin-inline-start: auto;
-    }
-
     .strip-section {
       display: grid;
       gap: 8px;
@@ -2501,7 +2377,7 @@
 
     .strip-track {
       position: relative;
-      block-size: 40px;
+      block-size: 46px;
       border: 1px solid var(--border-subtle);
       background: var(--surface);
     }
@@ -2942,149 +2818,27 @@
       color: var(--accent-text);
     }
 
-    /* Live in-game crosshair / camera-creep simulator */
-    .aim-box {
-      display: grid;
-      gap: 6px;
-      padding: 9px 10px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface-raised);
-    }
-
-    .aim-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-
-    .aim-title {
-      font-size: 11.5px;
-      font-weight: 650;
-      color: var(--text);
-    }
-
-    .aim-controls {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .side-toggle,
     .scale-toggle {
       display: inline-flex;
       border: 1px solid var(--border-subtle);
       background: var(--surface);
     }
 
-    .side-toggle button,
     .scale-toggle button {
-      padding: 2px 7px;
+      padding: 1px 6px;
       border: 0;
       background: transparent;
       color: var(--text-muted);
       font-family: var(--font-mono);
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
     }
 
-    .side-toggle button.active,
     .scale-toggle button.active {
       background: var(--accent-soft);
       color: var(--accent-text);
-    }
-
-    .aim-pill {
-      padding: 1px 6px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface);
-      color: var(--text-muted);
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .aim-pill.still {
-      border-color: var(--good);
-      color: var(--good);
-    }
-
-    .aim-pill.drifting {
-      border-color: var(--warn);
-      background: color-mix(in oklab, var(--warn) 12%, transparent);
-      color: var(--warn);
-    }
-
-    .recenter-btn {
-      padding: 2px 7px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface);
-      color: var(--text);
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .recenter-btn:disabled {
-      opacity: 0.45;
-      cursor: default;
-    }
-
-    .aim-viewport {
-      display: block;
-      inline-size: 100%;
-      block-size: 74px;
-      border: 1px solid var(--border-subtle);
-      background: var(--surface);
-    }
-
-    .aim-grid {
-      stroke: var(--border-subtle);
-      stroke-width: 1;
-      stroke-dasharray: 2.5 2.5;
-    }
-
-    .aim-target {
-      fill: none;
-      stroke: color-mix(in oklab, var(--border) 55%, transparent);
-      stroke-width: 1;
-    }
-
-    .aim-origin {
-      fill: var(--text-muted);
-      opacity: 0.45;
-    }
-
-    .aim-trail {
-      fill: none;
-      stroke: var(--warn);
-      stroke-width: 1.5;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      opacity: 0.65;
-    }
-
-    .aim-reticle line {
-      stroke: var(--accent);
-      stroke-width: 1.5;
-      stroke-linecap: round;
-    }
-
-    .aim-reticle .aim-dot {
-      fill: var(--accent);
-    }
-
-    .aim-reticle.drifting line {
-      stroke: var(--warn);
-    }
-
-    .aim-reticle.drifting .aim-dot {
-      fill: var(--warn);
     }
 
     /* Live X/Y sine-wave oscilloscope traces inside .visual-stage */
@@ -3116,11 +2870,6 @@
       inset-inline-end: 5px;
       color: var(--text-muted);
       white-space: nowrap;
-    }
-
-    .scale-toggle button {
-      padding: 1px 6px;
-      font-size: 10px;
     }
 
     .wave-svg {
@@ -3297,13 +3046,28 @@
     }
 
     .snap-scale {
-      display: flex;
-      justify-content: space-between;
-      padding-inline-start: 30px;
-      padding-inline-end: 100px;
+      position: relative;
+      block-size: 14px;
+      margin-inline-start: 30px;
+      margin-inline-end: 100px;
       font-family: var(--font-mono);
       font-size: 10px;
       color: var(--text-muted);
+    }
+
+    .snap-tick {
+      position: absolute;
+      inset-block-start: 0;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .snap-tick.mid {
+      transform: translateX(-50%);
+    }
+
+    .snap-tick.end {
+      transform: translateX(-100%);
     }
 
     .snap-api-note {
